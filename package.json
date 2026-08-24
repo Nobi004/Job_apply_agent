@@ -1,0 +1,13 @@
+{
+  "name": "job-apply-agent",
+  "version": "1.0.0",
+  "description": "Automated job search and application system",
+  "main": "resume.generator.js",
+  "scripts": {
+    "generate": "node resume.generator.js",
+    "generate:temp": "node resume.generator.js resume.config.temp.js"
+  },
+  "dependencies": {
+    "docx": "^9.1.1"
+  }
+}
