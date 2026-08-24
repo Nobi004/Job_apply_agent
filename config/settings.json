@@ -1,0 +1,54 @@
+{
+  "user": {
+    "name": "MD. MAHMUDUN NOBI",
+    "email": "mdmnb435@gmail.com",
+    "phone": "+8801913619685",
+    "location": "Dhaka, Bangladesh",
+    "title": "AI Engineer"
+  },
+  "search": {
+    "bangladesh": {
+      "linkedin": true,
+      "wellfound": true,
+      "facebook_groups": true,
+      "bdtechjobs": true,
+      "bdjobs": true
+    },
+    "remote": {
+      "yc_was": true,
+      "wellfound": true,
+      "remoteok": true,
+      "remotive": true,
+      "startup_jobs": true
+    },
+    "keywords": [
+      "AI Engineer",
+      "ML Engineer",
+      "Data Scientist",
+      "Gen AI",
+      "LLM Engineer",
+      "NLP Engineer",
+      "Computer Vision"
+    ],
+    "min_match_score": 70
+  },
+  "apply": {
+    "auto_apply": true,
+    "max_applications_per_day": 20,
+    "require_cover_letter": true
+  },
+  "alerts": {
+    "telegram": {
+      "enabled": false,
+      "bot_token": "YOUR_BOT_TOKEN",
+      "chat_id": "YOUR_CHAT_ID"
+    }
+  },
+  "apify": {
+    "token": "YOUR_APIFY_TOKEN"
+  },
+  "schedule": {
+    "search_time": "09:00",
+    "timezone": "Asia/Dhaka"
+  }
+}

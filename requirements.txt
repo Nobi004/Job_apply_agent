@@ -1,0 +1,10 @@
+playwright
+requests
+beautifulsoup4
+aiohttp
+python-telegram-bot
+flask
+schedule
+python-dotenv
+python-docx
+docx2pdf
