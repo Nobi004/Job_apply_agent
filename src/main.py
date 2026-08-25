@@ -4,6 +4,8 @@ Job Search System - Main Entry Point
 Usage:
     python -m src.main              # Run daily search
     python -m src.main --dashboard  # Run web dashboard
+    python -m src.main --bot        # Run Telegram bot
+    python -m src.main --all        # Run dashboard + bot
 """
 import asyncio
 import sys
@@ -103,9 +105,39 @@ def run_dashboard():
     run_dashboard(port=5000, debug=True)
 
 
+def run_bot():
+    from .telegram_bot import JobSearchBot
+    print("Starting Telegram bot...")
+    bot = JobSearchBot()
+    bot.run()
+
+
+def run_all():
+    """Run dashboard and bot together."""
+    import threading
+    from .tracker.dashboard import run_dashboard
+    from .telegram_bot import JobSearchBot
+
+    # Run bot in a separate thread
+    bot = JobSearchBot()
+    bot_thread = threading.Thread(target=bot.run, daemon=True)
+    bot_thread.start()
+    print("Telegram bot started in background")
+
+    # Run dashboard in main thread
+    print("Starting dashboard on http://localhost:5000")
+    run_dashboard(port=5000, debug=False)
+
+
 def main():
     if "--dashboard" in sys.argv:
         run_dashboard()
+    elif "--bot" in sys.argv:
+        run_bot()
+    elif "--all" in sys.argv:
+        run_all()
+    elif "--search-only" in sys.argv:
+        asyncio.run(run_daily())
     else:
         asyncio.run(run_daily())
 
