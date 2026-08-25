@@ -4,6 +4,7 @@ data/resumes/
 data/cover_letters/
 data/facebook_auth.json
 temp_*.json
+*.db
 
 # Python
 __pycache__/
@@ -11,16 +12,21 @@ __pycache__/
 *.pyo
 .env
 venv/
+.venv/
 *.egg-info/
 dist/
 build/
+*.so
 
 # Node
 node_modules/
+package-lock.json
 
 # IDE
 .vscode/
 .idea/
+*.swp
+*.swo
 
 # OS
 .DS_Store
@@ -29,3 +35,21 @@ Desktop.ini
 
 # Logs
 *.log
+logs/
+
+# Testing
+.coverage
+htmlcov/
+.pytest_cache/
+.mypy_cache/
+
+# Docker
+.docker/
+
+# Render
+render.yaml
+
+# Environment
+.env
+.env.local
+.env.production
