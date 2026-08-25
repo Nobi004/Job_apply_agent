@@ -7,8 +7,13 @@ from ..base import BaseScraper
 class YCWASScraper(BaseScraper):
     ACTOR_ID = "nomad-agent/ycombinator-was-scraper"
 
+    def __init__(self, config=None):
+        self.config = config or {}
+
     async def search(self, keywords: List[str]) -> List[Dict]:
         token = os.getenv("APIFY_TOKEN", "")
+        if not token and self.config:
+            token = self.config.get("apify", {}).get("token", "")
         if not token:
             print("  [YC WAS] APIFY_TOKEN not set, skipping")
             return []

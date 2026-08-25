@@ -26,7 +26,7 @@ class JobAggregator:
         if remote.get("remotive"):
             self.remote_scrapers.append(RemotiveScraper())
         if remote.get("yc_was"):
-            self.remote_scrapers.append(YCWASScraper())
+            self.remote_scrapers.append(YCWASScraper(config))
         if remote.get("wellfound"):
             self.remote_scrapers.append(WellfoundScraper())
         if remote.get("startup_jobs"):
