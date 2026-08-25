@@ -139,6 +139,7 @@ class ResumeGenerator:
         return temp_path
 
     def _convert_to_pdf(self, docx_path: Path, pdf_path: Path):
+        import time
         if not docx_path.exists():
             return
         try:
@@ -151,8 +152,9 @@ class ResumeGenerator:
             return
         except (subprocess.CalledProcessError, FileNotFoundError):
             pass
+        time.sleep(1)
         try:
             from docx2pdf import convert
             convert(str(docx_path), str(pdf_path))
-        except ImportError:
-            print("  [Resume] PDF conversion skipped (install LibreOffice or docx2pdf)")
+        except Exception as e:
+            print(f"  [Resume] PDF conversion failed: {e}")

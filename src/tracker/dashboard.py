@@ -2,7 +2,7 @@ from flask import Flask, render_template, jsonify
 
 from .database import get_all_jobs, get_stats
 
-app = Flask(__name__, template_folder=str(__import__("pathlib").Path(__file__).parent.parent / "templates"))
+app = Flask(__name__, template_folder=str(__import__("pathlib").Path(__file__).parent.parent.parent / "templates"))
 
 
 @app.route("/")
