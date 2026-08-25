@@ -30,7 +30,7 @@
       "NLP Engineer",
       "Computer Vision"
     ],
-    "min_match_score": 70
+    "min_match_score": 50
   },
   "apply": {
     "auto_apply": true,
