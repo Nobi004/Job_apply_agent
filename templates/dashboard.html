@@ -6,28 +6,47 @@
     <title>Job Search Dashboard</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f0f2f5; color: #1a1a2e; }
-        .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
-        .header { background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); color: white; padding: 30px; border-radius: 12px; margin-bottom: 24px; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0f172a; color: #e2e8f0; }
+        .container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+        .header { background: linear-gradient(135deg, #1e293b 0%, #334155 100%); color: white; padding: 30px; border-radius: 12px; margin-bottom: 24px; border: 1px solid #334155; }
         .header h1 { font-size: 1.8em; margin-bottom: 8px; }
         .header p { opacity: 0.8; }
         .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
-        .stat-card { background: white; padding: 24px; border-radius: 12px; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
-        .stat-value { font-size: 2.2em; font-weight: 700; color: #1a1a2e; }
-        .stat-label { color: #666; margin-top: 4px; font-size: 0.9em; }
-        .table-container { background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
-        .table-header { padding: 20px 24px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; }
+        .stat-card { background: #1e293b; padding: 24px; border-radius: 12px; text-align: center; border: 1px solid #334155; }
+        .stat-value { font-size: 2.2em; font-weight: 700; color: #60a5fa; }
+        .stat-label { color: #94a3b8; margin-top: 4px; font-size: 0.9em; }
+        .table-container { background: #1e293b; border-radius: 12px; overflow: hidden; border: 1px solid #334155; }
+        .table-header { padding: 20px 24px; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; }
         .table-header h2 { font-size: 1.2em; }
         table { width: 100%; border-collapse: collapse; }
-        th { background: #f8f9fa; padding: 14px 16px; text-align: left; font-weight: 600; font-size: 0.85em; text-transform: uppercase; color: #666; }
-        td { padding: 14px 16px; border-bottom: 1px solid #f0f0f0; }
-        tr:hover { background: #f8f9fa; }
-        .status-applied { color: #10b981; font-weight: 600; }
-        .status-pending { color: #f59e0b; font-weight: 600; }
-        .score { background: #e0e7ff; color: #3730a3; padding: 4px 10px; border-radius: 20px; font-weight: 600; font-size: 0.85em; }
-        .btn { background: #3b82f6; color: white; padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer; text-decoration: none; font-size: 0.85em; }
-        .btn:hover { background: #2563eb; }
-        .source { background: #f3f4f6; padding: 4px 8px; border-radius: 4px; font-size: 0.8em; color: #555; }
+        th { background: #1e293b; padding: 14px 16px; text-align: left; font-weight: 600; font-size: 0.85em; text-transform: uppercase; color: #94a3b8; border-bottom: 1px solid #334155; }
+        td { padding: 14px 16px; border-bottom: 1px solid #334155; }
+        tr:hover { background: #1e293b; }
+        .status-applied { color: #34d399; font-weight: 600; }
+        .status-pending { color: #fbbf24; font-weight: 600; }
+        .score { background: #1e3a5f; color: #60a5fa; padding: 4px 10px; border-radius: 20px; font-weight: 600; font-size: 0.85em; }
+        .btn { padding: 8px 12px; border: none; border-radius: 6px; cursor: pointer; text-decoration: none; font-size: 0.8em; font-weight: 500; transition: all 0.2s; }
+        .btn-primary { background: #3b82f6; color: white; }
+        .btn-primary:hover { background: #2563eb; }
+        .btn-success { background: #10b981; color: white; }
+        .btn-success:hover { background: #059669; }
+        .btn-warning { background: #f59e0b; color: #1e293b; }
+        .btn-warning:hover { background: #d97706; }
+        .btn-info { background: #6366f1; color: white; }
+        .btn-info:hover { background: #4f46e5; }
+        .btn-sm { padding: 6px 10px; font-size: 0.75em; }
+        .source { background: #334155; padding: 4px 8px; border-radius: 4px; font-size: 0.8em; color: #94a3b8; }
+        .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+        .toast { position: fixed; top: 20px; right: 20px; background: #10b981; color: white; padding: 12px 20px; border-radius: 8px; display: none; z-index: 1000; box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
+        .toast.show { display: block; animation: slideIn 0.3s ease; }
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 999; }
+        .modal.show { display: flex; align-items: center; justify-content: center; }
+        .modal-content { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 24px; max-width: 500px; width: 90%; }
+        .modal-content h3 { margin-bottom: 16px; color: #60a5fa; }
+        .modal-content pre { background: #0f172a; padding: 12px; border-radius: 8px; font-size: 0.85em; overflow-x: auto; white-space: pre-wrap; }
+        .modal-content .btn { margin-top: 16px; }
+        .modal-actions { display: flex; gap: 8px; margin-top: 16px; }
     </style>
 </head>
 <body>
@@ -44,7 +63,7 @@
             </div>
             <div class="stat-card">
                 <div class="stat-value">{{ stats.matched }}</div>
-                <div class="stat-label">Matched (>=70%)</div>
+                <div class="stat-label">Matched (>=50%)</div>
             </div>
             <div class="stat-card">
                 <div class="stat-value">{{ stats.applied }}</div>
@@ -70,7 +89,7 @@
                         <th>Source</th>
                         <th>Score</th>
                         <th>Status</th>
-                        <th>Action</th>
+                        <th>Actions</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -85,15 +104,21 @@
                             {{ 'Applied' if job.applied else 'Pending' }}
                         </td>
                         <td>
-                            {% if job.url %}
-                            <a href="{{ job.url }}" target="_blank" class="btn">View</a>
-                            {% endif %}
+                            <div class="actions">
+                                {% if job.url %}
+                                <a href="{{ job.url }}" target="_blank" class="btn btn-primary btn-sm" title="Open job page">Open</a>
+                                {% endif %}
+                                <button class="btn btn-warning btn-sm" onclick="showPrefillModal({{ job.id }}, '{{ job.title|escape }}', '{{ job.company|escape }}')" title="Show pre-fill info">Pre-fill</button>
+                                {% if not job.applied %}
+                                <button class="btn btn-success btn-sm" onclick="markApplied({{ job.id }})" title="Mark as applied">Apply</button>
+                                {% endif %}
+                            </div>
                         </td>
                     </tr>
                     {% endfor %}
                     {% if not jobs %}
                     <tr>
-                        <td colspan="7" style="text-align: center; padding: 40px; color: #999;">
+                        <td colspan="7" style="text-align: center; padding: 40px; color: #64748b;">
                             No jobs found yet. Run the daily search to populate.
                         </td>
                     </tr>
@@ -102,5 +127,98 @@
             </table>
         </div>
     </div>
+
+    <div id="toast" class="toast"></div>
+
+    <div id="modal" class="modal">
+        <div class="modal-content">
+            <h3 id="modal-title">Pre-fill Info</h3>
+            <p id="modal-job" style="margin-bottom: 12px; color: #94a3b8;"></p>
+            <pre id="modal-data"></pre>
+            <div class="modal-actions">
+                <button class="btn btn-primary" onclick="copyToClipboard()">Copy to Clipboard</button>
+                <button class="btn btn-info" onclick="openJobUrl()">Open Job Page</button>
+                <button class="btn btn-warning" onclick="closeModal()">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentJobUrl = '';
+        let currentJobId = null;
+
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+
+        async function markApplied(jobId) {
+            try {
+                const resp = await fetch(`/api/job/${jobId}/mark-applied`, { method: 'POST' });
+                if (resp.ok) {
+                    showToast('Marked as applied!');
+                    setTimeout(() => location.reload(), 1000);
+                }
+            } catch (e) {
+                showToast('Error: ' + e.message);
+            }
+        }
+
+        async function showPrefillModal(jobId, title, company) {
+            currentJobId = jobId;
+            try {
+                const resp = await fetch(`/api/job/${jobId}/prefill`, { method: 'POST' });
+                const data = await resp.json();
+                if (data.success) {
+                    document.getElementById('modal-title').textContent = 'Pre-fill Info';
+                    document.getElementById('modal-job').textContent = `${title} at ${company}`;
+                    const fd = data.form_data;
+                    document.getElementById('modal-data').textContent =
+                        `First Name: ${fd.first_name}\n` +
+                        `Last Name: ${fd.last_name}\n` +
+                        `Email: ${fd.email}\n` +
+                        `Phone: ${fd.phone}\n` +
+                        `Location: ${fd.location}\n` +
+                        `Resume: ${fd.resume_path || 'Not generated'}`;
+                    currentJobUrl = fd.job_url;
+                    document.getElementById('modal').classList.add('show');
+                }
+            } catch (e) {
+                showToast('Error: ' + e.message);
+            }
+        }
+
+        async function copyToClipboard() {
+            const text = document.getElementById('modal-data').textContent;
+            try {
+                await navigator.clipboard.writeText(text);
+                showToast('Copied to clipboard!');
+            } catch (e) {
+                const textarea = document.createElement('textarea');
+                textarea.value = text;
+                document.body.appendChild(textarea);
+                textarea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textarea);
+                showToast('Copied to clipboard!');
+            }
+        }
+
+        function openJobUrl() {
+            if (currentJobUrl) {
+                window.open(currentJobUrl, '_blank');
+            }
+        }
+
+        function closeModal() {
+            document.getElementById('modal').classList.remove('show');
+        }
+
+        document.getElementById('modal').addEventListener('click', function(e) {
+            if (e.target === this) closeModal();
+        });
+    </script>
 </body>
 </html>
