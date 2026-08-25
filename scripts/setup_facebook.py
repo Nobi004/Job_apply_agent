@@ -1,9 +1,7 @@
 #!/usr/bin/env python3
 """
 Setup Facebook authentication for scraping.
-1. Browser opens -> log in manually
-2. Press Enter in terminal
-3. Session saved to data/facebook_auth.json
+Browser opens -> log in -> auto-detects login -> saves session.
 """
 import json
 import asyncio
@@ -22,12 +20,21 @@ async def setup_facebook():
 
         await page.goto("https://www.facebook.com")
         print("\n1. Log in to Facebook manually in the browser window.")
-        print("2. Press Enter here when done.\n")
-        input()
+        print("2. Wait for this script to detect your login (auto-detects).\n")
 
-        cookies = await context.cookies()
+        for _ in range(120):
+            await asyncio.sleep(2)
+            cookies = await context.cookies()
+            cookie_names = [c["name"] for c in cookies]
+            if "c_user" in cookie_names and "xs" in cookie_names:
+                print("Login detected!")
+                break
+        else:
+            print("Timed out waiting for login.")
+            await browser.close()
+            return
+
         AUTH_PATH.parent.mkdir(exist_ok=True)
-
         with open(AUTH_PATH, "w", encoding="utf-8") as f:
             json.dump({"cookies": cookies}, f)
 
