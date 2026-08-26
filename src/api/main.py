@@ -11,6 +11,7 @@ from .routes import (
 )
 from .routes.auth import router as auth_router
 from .routes.billing import router as billing_router
+from .routes.dashboard import router as dashboard_router
 
 app = FastAPI(
     title="CareerOS API",
@@ -24,6 +25,7 @@ app = FastAPI(
 app.include_router(health_router)
 app.include_router(auth_router)
 app.include_router(billing_router)
+app.include_router(dashboard_router)
 app.include_router(jobs_router)
 app.include_router(applications_router)
 app.include_router(career_router)
