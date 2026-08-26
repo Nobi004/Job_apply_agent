@@ -2,7 +2,7 @@
 from datetime import datetime
 from typing import List, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 
 class ContactCreate(BaseModel):
@@ -17,6 +17,8 @@ class ContactCreate(BaseModel):
 
 class ContactResponse(BaseModel):
     """Contact response schema."""
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     name: str
     role: Optional[str] = None
@@ -27,9 +29,6 @@ class ContactResponse(BaseModel):
     discovery_source: Optional[str] = None
     last_contacted_at: Optional[datetime] = None
     created_at: Optional[datetime] = None
-
-    class Config:
-        from_attributes = True
 
 
 class OutreachRequest(BaseModel):
@@ -52,6 +51,8 @@ class OutreachResponse(BaseModel):
 
 class FollowUpResponse(BaseModel):
     """Follow-up schedule response."""
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     contact_name: str
     company: Optional[str] = None
@@ -59,9 +60,6 @@ class FollowUpResponse(BaseModel):
     scheduled_date: datetime
     priority: str
     status: str
-
-    class Config:
-        from_attributes = True
 
 
 class FollowUpCreate(BaseModel):
