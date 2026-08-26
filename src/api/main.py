@@ -1,4 +1,6 @@
 """FastAPI application entry point."""
+import os
+
 from fastapi import FastAPI
 
 from .routes import (
@@ -13,6 +15,7 @@ from .routes.auth import router as auth_router
 from .routes.billing import router as billing_router
 from .routes.dashboard import router as dashboard_router
 from .routes.notifications import router as notifications_router
+from .middleware import RateLimitMiddleware, SecurityHeadersMiddleware
 
 app = FastAPI(
     title="CareerOS API",
@@ -22,7 +25,20 @@ app = FastAPI(
     redoc_url="/redoc",
 )
 
-# Include routers
+# ── Middleware (order matters: last added = first executed) ──────────────
+app.add_middleware(SecurityHeadersMiddleware)
+app.add_middleware(RateLimitMiddleware, max_requests=100, window_seconds=60)
+
+# ── Sentry (optional) ───────────────────────────────────────────────────
+_sentry_dsn = os.environ.get("SENTRY_DSN", "")
+if _sentry_dsn:
+    try:
+        from ..monitoring.sentry_setup import init_sentry
+        init_sentry(dsn=_sentry_dsn, environment=os.environ.get("ENVIRONMENT", "production"))
+    except Exception:
+        pass
+
+# ── Routers ─────────────────────────────────────────────────────────────
 app.include_router(health_router)
 app.include_router(auth_router)
 app.include_router(billing_router)
@@ -39,6 +55,6 @@ app.include_router(notifications_router)
 def root():
     return {
         "name": "CareerOS API",
-        "version": "5.0.0",
+        "version": "6.0.0",
         "docs": "/docs",
     }

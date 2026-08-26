@@ -29,6 +29,12 @@ uvicorn[standard]
 python-jose[cryptography]
 passlib[bcrypt]
 pydantic
+apscheduler
 
 # API
 python-multipart
+
+# Production Hardening
+redis
+sentry-sdk[fastapi]
+prometheus-client

@@ -162,6 +162,7 @@ class AIInterviewPrep:
             ]
 
         return {
+            "source": "ai",
             "behavioral_questions": behavioral,
             "technical_questions": technical,
             "questions_for_interviewer": questions_for_them,
@@ -170,6 +171,7 @@ class AIInterviewPrep:
 
     def _fallback_prep_kit(self, job_title: str, company: str) -> Dict[str, Any]:
         return {
+            "source": "fallback",
             "behavioral_questions": [
                 {"question": "Tell me about yourself", "answer_framework": "Present → Past → Future", "key_points": ["Current role", "Relevant experience", "Why this role"]},
                 {"question": "Why do you want to work here?", "answer_framework": "Company research + personal alignment", "key_points": ["Mission", "Technical challenges", "Growth"]},

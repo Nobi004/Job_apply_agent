@@ -67,7 +67,7 @@ class AIJobParser:
             return self._parse_json_response(response.content)
         except Exception as e:
             logger.warning("LLM job parsing failed: %s", e)
-            return self._fallback_parse(job_description)
+            return self._fallback_parse(job_description, source="fallback")
 
     def extract_skills(self, job_description: str) -> Dict[str, Any]:
         """Extract just the skills from a job description."""
@@ -99,13 +99,17 @@ class AIJobParser:
         json_match = re.search(r'\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}', content, re.DOTALL)
         if json_match:
             try:
-                return json.loads(json_match.group())
+                data = json.loads(json_match.group())
+                data["source"] = "ai"
+                return data
             except json.JSONDecodeError:
                 pass
 
         # Try the entire content
         try:
-            return json.loads(content)
+            data = json.loads(content)
+            data["source"] = "ai"
+            return data
         except json.JSONDecodeError:
             pass
 
@@ -114,9 +118,11 @@ class AIJobParser:
         fixed = re.sub(r',\s*}', '}', fixed)
         fixed = re.sub(r',\s*]', ']', fixed)
         try:
-            return json.loads(fixed)
+            data = json.loads(fixed)
+            data["source"] = "ai"
+            return data
         except json.JSONDecodeError:
-            return self._fallback_parse(content)
+            return self._fallback_parse(content, source="fallback")
 
     def _parse_json_array(self, content: str) -> list:
         content = content.strip()
@@ -128,7 +134,7 @@ class AIJobParser:
                 pass
         return []
 
-    def _fallback_parse(self, text: str) -> Dict[str, Any]:
+    def _fallback_parse(self, text: str, source: str = "fallback") -> Dict[str, Any]:
         text_lower = text.lower()
 
         # Basic skill extraction
@@ -145,6 +151,7 @@ class AIJobParser:
         is_remote = any(kw in text_lower for kw in ["remote", "work from home", "distributed"])
 
         return {
+            "source": source,
             "title": "",
             "company": "",
             "location": "Remote" if is_remote else "",

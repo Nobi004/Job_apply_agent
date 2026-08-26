@@ -138,6 +138,7 @@ class AIJobExplainer:
                 explanation_lines.append(clean)
 
         return {
+            "source": "ai",
             "explanation": " ".join(explanation_lines) or content[:500],
             "strengths": strengths[:5],
             "gaps": gaps[:3],
@@ -174,6 +175,7 @@ class AIJobExplainer:
             recommendation = "Consider carefully before applying"
 
         return {
+            "source": "fallback",
             "explanation": explanation,
             "strengths": strengths,
             "gaps": gaps,

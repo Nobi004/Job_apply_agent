@@ -18,6 +18,7 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         xss_protection: str = "1; mode=block",
         strict_transport_security: str = "max-age=31536000; includeSubDomains",
         referrer_policy: str = "strict-origin-when-cross-origin",
+        content_security_policy: str = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'",
     ):
         super().__init__(app)
         self.headers = {
@@ -26,6 +27,7 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
             "X-XSS-Protection": xss_protection,
             "Strict-Transport-Security": strict_transport_security,
             "Referrer-Policy": referrer_policy,
+            "Content-Security-Policy": content_security_policy,
         }
 
     async def dispatch(self, request: Request, call_next: Callable) -> Response:

@@ -65,3 +65,24 @@ def scheduled_digest_job(
             logger.info("No digest function or email configured — skipping")
     except Exception as e:
         logger.error("Scheduled digest failed: %s", e)
+
+
+def scheduled_career_strategy(
+    strategy_func: Optional[Any] = None,
+    notification_func: Optional[Any] = None,
+):
+    """Scheduled job: run career strategy analysis and send insights.
+
+    This is a template function that gets wired up with the actual
+    CareerStrategyAgent when the scheduler is configured.
+    """
+    logger.info("Running scheduled career strategy analysis...")
+    try:
+        if strategy_func:
+            strategy = strategy_func()
+            if notification_func and strategy:
+                notification_func(strategy)
+        else:
+            logger.info("No strategy function configured — skipping")
+    except Exception as e:
+        logger.error("Scheduled career strategy failed: %s", e)
