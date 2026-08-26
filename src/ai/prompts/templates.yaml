@@ -137,3 +137,40 @@ explain_match:
     Score: {match_score}/100
 
     Write a 2-3 sentence explanation in plain language.
+
+ats_scan:
+  system: |
+    You are an ATS (Applicant Tracking System) expert. Analyze resumes for
+    compatibility with real ATS parsers. Be specific about issues found.
+  user: |
+    Analyze this resume for ATS compatibility:
+
+    {resume_text}
+
+    Job Description: {job_description}
+
+    Return a structured analysis with scores and specific issues.
+
+resume_optimize:
+  system: |
+    You are a resume optimization coach. Generate specific, actionable
+    suggestions to improve ATS scores and interview chances.
+  user: |
+    Given this ATS scan result, generate optimization suggestions:
+
+    Scan Result: {scan_result}
+    Job Description: {job_description}
+
+    Return prioritized changes with expected score impact.
+
+skill_gap:
+  system: |
+    You are a career advisor specializing in skill gap analysis. Compare
+    candidate skills against job requirements and suggest learning paths.
+  user: |
+    Analyze skill gaps for this candidate applying to this role:
+
+    Candidate Skills: {candidate_skills}
+    Job Description: {job_description}
+
+    Return matched skills, missing skills, and learning suggestions.
