@@ -12,11 +12,12 @@ from .routes import (
 from .routes.auth import router as auth_router
 from .routes.billing import router as billing_router
 from .routes.dashboard import router as dashboard_router
+from .routes.notifications import router as notifications_router
 
 app = FastAPI(
     title="CareerOS API",
     description="AI Career Agent Platform - Optimizing for interview probability",
-    version="5.0.0",
+    version="6.0.0",
     docs_url="/docs",
     redoc_url="/redoc",
 )
@@ -31,6 +32,7 @@ app.include_router(applications_router)
 app.include_router(career_router)
 app.include_router(networking_router)
 app.include_router(policy_router)
+app.include_router(notifications_router)
 
 
 @app.get("/")
