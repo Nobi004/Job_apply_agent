@@ -35,6 +35,18 @@ def load_config() -> dict:
     config.setdefault("alerts", {})["telegram"] = telegram_secrets
     config["apify"] = {"token": _get_secret("APIFY_TOKEN")}
 
+    # LLM configuration
+    config["llm"] = {
+        "provider": os.getenv("LLM_PROVIDER", "ollama"),
+        "model": os.getenv("LLM_MODEL", ""),
+        "api_key": _get_secret("LLM_API_KEY"),
+        "base_url": os.getenv("OLLAMA_BASE_URL", "http://localhost:11434"),
+        "max_tokens": int(os.getenv("LLM_MAX_TOKENS", "2000")),
+        "temperature": float(os.getenv("LLM_TEMPERATURE", "0.7")),
+        "daily_budget_usd": float(os.getenv("LLM_DAILY_BUDGET", "5.00")),
+        "cache_enabled": os.getenv("LLM_CACHE_ENABLED", "true").lower() == "true",
+    }
+
     return config
 
 

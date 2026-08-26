@@ -11,6 +11,12 @@ python-docx
 docx2pdf
 apify-client
 
+# LLM / AI
+openai
+anthropic
+litellm
+pyyaml
+
 # Database
 psycopg2-binary
 sqlalchemy
@@ -18,3 +24,11 @@ alembic
 
 # Production
 gunicorn
+fastapi
+uvicorn[standard]
+python-jose[cryptography]
+passlib[bcrypt]
+pydantic
+
+# API
+python-multipart
