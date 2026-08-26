@@ -2,13 +2,21 @@
 import hashlib
 import re
 from datetime import datetime
-from typing import Optional
+from typing import Dict, Optional
 
 
 def generate_job_id(title: str, company: str, url: str) -> str:
     """Generate a unique job ID from title, company, and URL."""
     content = f"{title.lower().strip()}|{company.lower().strip()}|{url.lower().strip()}"
     return hashlib.md5(content.encode()).hexdigest()
+
+
+def make_job_key(job: Dict) -> str:
+    """Generate a deduplication key for a job dict."""
+    title = job.get("title", "").lower().strip()
+    company = job.get("company", "").lower().strip()
+    url = job.get("url", "").lower().strip()
+    return generate_job_id(title, company, url)
 
 
 def clean_html(text: str) -> str:
