@@ -1,40 +1,49 @@
-import requests
+"""BDTechJobs scraper — async aiohttp with retry."""
+import logging
 from typing import List, Dict
+
 from bs4 import BeautifulSoup
 
 from ..base import BaseScraper
 
+logger = logging.getLogger(__name__)
+
 
 class BDTechJobsScraper(BaseScraper):
-    BASE_URL = "https://bdtechjobs.com"
+    BASE_URL = "https://bdtechjobs.com/jobs"
 
     async def search(self, keywords: List[str]) -> List[Dict]:
+        html = await self._fetch(self.BASE_URL)
+        if not html:
+            return []
+
+        soup = BeautifulSoup(html, "html.parser")
+        listings = soup.select(".job-listing, .job-card, article")
+
         results = []
-        headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
+        for listing in listings:
+            title_el = listing.select_one("h2, h3, .job-title, a")
+            if not title_el:
+                continue
 
-        try:
-            response = requests.get(f"{self.BASE_URL}/jobs", headers=headers, timeout=15)
-            if response.status_code != 200:
-                return results
+            title = title_el.get_text(strip=True)
+            if not any(kw.lower() in title.lower() for kw in keywords):
+                continue
 
-            soup = BeautifulSoup(response.text, "html.parser")
+            link_el = listing.select_one("a[href]")
+            href = link_el.get("href", "") if link_el else ""
+            if href and not href.startswith("http"):
+                href = f"https://bdtechjobs.com{href}"
 
-            for listing in soup.select(".job-card, .job-item, article"):
-                title_el = listing.select_one("h3, h2, .job-title, a")
-                company_el = listing.select_one(".company, .company-name")
-                link = listing.find("a", href=True)
+            company_el = listing.select_one(".company, .employer")
+            company = company_el.get_text(strip=True) if company_el else ""
 
-                if title_el:
-                    title = title_el.text.strip()
-                    if any(kw.lower() in title.lower() for kw in keywords):
-                        results.append(self.normalize_job({
-                            "title": title,
-                            "company": company_el.text.strip() if company_el else "",
-                            "location": "Bangladesh",
-                            "url": f"{self.BASE_URL}{link['href']}" if link and link.get("href", "").startswith("/") else (link["href"] if link else ""),
-                            "remote": False,
-                        }))
-        except Exception as e:
-            print(f"  [BDTechJobs] Error: {e}")
+            results.append(self.normalize_job({
+                "title": title,
+                "company": company,
+                "location": "Bangladesh",
+                "url": href,
+                "remote": False,
+            }))
 
         return results
