@@ -18,6 +18,7 @@ from .routes.notifications import router as notifications_router
 from .routes.ats import router as ats_router
 from .routes.intelligence import router as intelligence_router
 from .routes.outreach import router as outreach_router
+from .routes.orchestration import router as orchestration_router
 from .middleware import RateLimitMiddleware, SecurityHeadersMiddleware
 
 app = FastAPI(
@@ -55,6 +56,7 @@ app.include_router(notifications_router)
 app.include_router(ats_router)
 app.include_router(intelligence_router)
 app.include_router(outreach_router)
+app.include_router(orchestration_router)
 
 
 @app.get("/")
