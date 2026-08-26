@@ -19,11 +19,13 @@ class Contact(Base):
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     company_id = Column(Integer, ForeignKey("companies.id"))
+    company_name = Column(Text)  # Denormalized for quick access
     name = Column(Text, nullable=False)
     role = Column(Text)  # recruiter, hiring_manager, engineer, referral
     email = Column(Text)
     linkedin_url = Column(Text)
     notes = Column(Text)
+    discovery_source = Column(Text, default="manual")  # manual, linkedin, referral, job_posting
     last_contacted_at = Column(DateTime)
     created_at = Column(DateTime, default=datetime.utcnow)
 
