@@ -12,6 +12,8 @@ from src.networking.interview_prep import (
     QuestionCategory,
     CompanyResearch,
 )
+from src.db import init_models, create_session
+from src.models.networking import Contact, FollowUpSchedule as FollowUpModel
 
 
 class TestFollowUpEngine:
@@ -256,3 +258,118 @@ class TestInterviewPrepEngine:
             if q.category == QuestionCategory.QUESTIONS_FOR_THEM
         ]
         assert len(questions_for_them) >= 5
+
+
+@pytest.fixture
+def db_session():
+    """Create a fresh database session for follow-up DB tests."""
+    from src.models.base import Base
+    from src.db import get_engine
+    engine = get_engine()
+    Base.metadata.drop_all(engine)
+    Base.metadata.create_all(engine)
+
+    session = create_session()
+    yield session
+    session.close()
+
+
+class TestFollowUpEngineDB:
+    """Tests for database-backed follow-up engine."""
+
+    def test_schedule_followup_db(self, db_session):
+        engine = FollowUpEngine(session=db_session)
+        schedule = engine.schedule_followup(
+            contact_id=1,
+            contact_name="John",
+            company="Google",
+            job_title="AI Engineer",
+        )
+        db_session.commit()
+
+        assert schedule.id is not None
+        assert schedule.contact_name == "John"
+        assert schedule.status == "pending"
+
+    def test_get_pending_followups_db(self, db_session):
+        engine = FollowUpEngine(session=db_session)
+        engine.schedule_followup(
+            contact_id=1, contact_name="A", company="X", job_title="R",
+        )
+        engine.schedule_followup(
+            contact_id=2, contact_name="B", company="Y", job_title="S",
+        )
+        db_session.commit()
+
+        pending = engine.get_pending_followups()
+        assert len(pending) == 2
+
+    def test_mark_sent_db(self, db_session):
+        engine = FollowUpEngine(session=db_session)
+        schedule = engine.schedule_followup(
+            contact_id=1, contact_name="A", company="X", job_title="R",
+        )
+        db_session.commit()
+
+        result = engine.mark_sent(schedule.id)
+        assert result.status == "sent"
+        assert result.sent_at is not None
+
+    def test_mark_completed_db(self, db_session):
+        engine = FollowUpEngine(session=db_session)
+        schedule = engine.schedule_followup(
+            contact_id=1, contact_name="A", company="X", job_title="R",
+        )
+        db_session.commit()
+
+        engine.mark_sent(schedule.id)
+        result = engine.mark_completed(schedule.id)
+        assert result.status == "completed"
+
+    def test_get_stats_db(self, db_session):
+        engine = FollowUpEngine(session=db_session)
+        s1 = engine.schedule_followup(
+            contact_id=1, contact_name="A", company="X", job_title="R",
+        )
+        engine.schedule_followup(
+            contact_id=2, contact_name="B", company="Y", job_title="S",
+        )
+        db_session.commit()
+
+        engine.mark_sent(s1.id)
+        db_session.commit()
+
+        stats = engine.get_stats()
+        assert stats["total"] == 2
+        assert stats["pending"] == 1
+        assert stats["sent"] == 1
+
+    def test_get_followup_history_db(self, db_session):
+        engine = FollowUpEngine(session=db_session)
+        engine.schedule_followup(
+            contact_id=1, contact_name="A", company="X", job_title="R",
+        )
+        engine.schedule_followup(
+            contact_id=2, contact_name="B", company="Y", job_title="S",
+        )
+        db_session.commit()
+
+        history = engine.get_followup_history()
+        assert len(history) == 2
+
+        filtered = engine.get_followup_history(contact_id=1)
+        assert len(filtered) == 1
+
+    def test_generate_message_db(self, db_session):
+        engine = FollowUpEngine(session=db_session)
+        schedule = engine.schedule_followup(
+            contact_id=1,
+            contact_name="John",
+            company="Google",
+            job_title="AI Engineer",
+        )
+        db_session.commit()
+
+        message = engine.generate_followup_message(schedule, user_name="Nobi")
+        assert "John" in message
+        assert "Google" in message

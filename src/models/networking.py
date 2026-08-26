@@ -1,6 +1,7 @@
 from datetime import datetime
 
 from sqlalchemy import (
+    Boolean,
     Column,
     DateTime,
     ForeignKey,
@@ -69,3 +70,23 @@ class Interview(Base):
     feedback = Column(Text)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class FollowUpSchedule(Base):
+    """Follow-up schedule persisted to database."""
+
+    __tablename__ = "followup_schedules"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    contact_id = Column(Integer, ForeignKey("contacts.id"), nullable=False)
+    contact_name = Column(Text, nullable=False)
+    company = Column(Text)
+    job_title = Column(Text)
+    outreach_type = Column(Text, default="follow_up")
+    scheduled_date = Column(DateTime, nullable=False)
+    priority = Column(Text, default="medium")  # low, medium, high, urgent
+    status = Column(Text, default="pending")  # pending, sent, completed, skipped, overdue
+    message_template = Column(Text)
+    notes = Column(Text)
+    sent_at = Column(DateTime)
+    created_at = Column(DateTime, default=datetime.utcnow)
