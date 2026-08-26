@@ -3,6 +3,7 @@ import hashlib
 import re
 from datetime import datetime
 from typing import Dict, Optional
+from urllib.parse import urlparse, urlunparse, parse_qs, urlencode
 
 
 def generate_job_id(title: str, company: str, url: str) -> str:
@@ -15,8 +16,25 @@ def make_job_key(job: Dict) -> str:
     """Generate a deduplication key for a job dict."""
     title = job.get("title", "").lower().strip()
     company = job.get("company", "").lower().strip()
-    url = job.get("url", "").lower().strip()
+    url = normalize_url(job.get("url", ""))
     return generate_job_id(title, company, url)
+
+
+def normalize_url(url: str) -> str:
+    """Normalize a URL by stripping trailing slash, query params, and hash."""
+    if not url:
+        return ""
+    parsed = urlparse(url.strip())
+    # Strip query params and fragment, normalize path
+    path = parsed.path.rstrip("/") or "/"
+    return urlunparse((
+        parsed.scheme,
+        parsed.netloc.lower(),
+        path,
+        "",  # params
+        "",  # query
+        "",  # fragment
+    ))
 
 
 def clean_html(text: str) -> str:

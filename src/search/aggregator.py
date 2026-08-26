@@ -1,5 +1,7 @@
+"""Job aggregator with inter-source delays and scraper health tracking."""
 import asyncio
-from typing import List, Dict
+import logging
+from typing import Dict, List
 
 from ..config import load_config
 from .remote.remoteok import RemoteOKScraper
@@ -11,6 +13,8 @@ from .bangladesh.linkedin_bd import LinkedInBDScraper
 from .bangladesh.facebook_groups import FacebookGroupsScraper
 from .bangladesh.bdtechjobs import BDTechJobsScraper
 
+logger = logging.getLogger(__name__)
+
 
 class JobAggregator:
     def __init__(self, config: dict = None):
@@ -19,6 +23,7 @@ class JobAggregator:
         self.config = config
         self.remote_scrapers = []
         self.bd_scrapers = []
+        self.health: Dict[str, Dict] = {}
 
         remote = config.get("search", {}).get("remote", {})
         if remote.get("remoteok"):
@@ -40,35 +45,68 @@ class JobAggregator:
         if bd.get("bdtechjobs"):
             self.bd_scrapers.append(BDTechJobsScraper())
 
-    async def search_remote(self, keywords: List[str]) -> List[Dict]:
-        print(f"  Searching {len(self.remote_scrapers)} remote sources...")
-        tasks = [s.search(keywords) for s in self.remote_scrapers]
-        results = await asyncio.gather(*tasks, return_exceptions=True)
+    async def _run_scraper(self, scraper, keywords: List[str]) -> List[Dict]:
+        """Run a single scraper with rate limiting and error tracking."""
+        name = scraper.__class__.__name__
+        try:
+            # Apply source-specific delay before request
+            if scraper.rate_limit_delay > 0:
+                await asyncio.sleep(scraper.rate_limit_delay)
 
+            jobs = await scraper.search(keywords)
+            self.health[name] = {
+                "status": "ok",
+                "jobs_found": len(jobs),
+                "error": None,
+            }
+            return jobs
+        except Exception as e:
+            logger.error(f"{name} failed: {e}")
+            self.health[name] = {
+                "status": "error",
+                "jobs_found": 0,
+                "error": str(e),
+            }
+            return []
+
+    async def search_remote(self, keywords: List[str]) -> List[Dict]:
+        """Search all remote sources sequentially with delays."""
+        logger.info(f"Searching {len(self.remote_scrapers)} remote sources...")
         all_jobs = []
-        for i, result in enumerate(results):
-            if isinstance(result, list):
-                all_jobs.extend(result)
-                print(f"    {self.remote_scrapers[i].__class__.__name__}: {len(result)} jobs")
-            elif isinstance(result, Exception):
-                print(f"    {self.remote_scrapers[i].__class__.__name__}: ERROR - {result}")
+
+        for scraper in self.remote_scrapers:
+            jobs = await self._run_scraper(scraper, keywords)
+            all_jobs.extend(jobs)
+            name = scraper.__class__.__name__
+            logger.info(f"  {name}: {len(jobs)} jobs")
+
         return all_jobs
 
     async def search_bangladesh(self, keywords: List[str]) -> List[Dict]:
-        print(f"  Searching {len(self.bd_scrapers)} Bangladesh sources...")
-        tasks = [s.search(keywords) for s in self.bd_scrapers]
-        results = await asyncio.gather(*tasks, return_exceptions=True)
-
+        """Search all Bangladesh sources sequentially with delays."""
+        logger.info(f"Searching {len(self.bd_scrapers)} Bangladesh sources...")
         all_jobs = []
-        for i, result in enumerate(results):
-            if isinstance(result, list):
-                all_jobs.extend(result)
-                print(f"    {self.bd_scrapers[i].__class__.__name__}: {len(result)} jobs")
-            elif isinstance(result, Exception):
-                print(f"    {self.bd_scrapers[i].__class__.__name__}: ERROR - {result}")
+
+        for scraper in self.bd_scrapers:
+            jobs = await self._run_scraper(scraper, keywords)
+            all_jobs.extend(jobs)
+            name = scraper.__class__.__name__
+            logger.info(f"  {name}: {len(jobs)} jobs")
+
         return all_jobs
 
     async def search_all(self, keywords: List[str]) -> List[Dict]:
+        """Search all sources and return combined results."""
         remote_jobs = await self.search_remote(keywords)
         bd_jobs = await self.search_bangladesh(keywords)
         return remote_jobs + bd_jobs
+
+    async def close(self):
+        """Close all scraper sessions."""
+        all_scrapers = self.remote_scrapers + self.bd_scrapers
+        for scraper in all_scrapers:
+            await scraper.close()
+
+    def get_health(self) -> Dict[str, Dict]:
+        """Return scraper health status from last run."""
+        return self.health
