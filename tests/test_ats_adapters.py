@@ -169,7 +169,7 @@ class TestFactory:
         assert isinstance(adapter, LeverAdapter)
 
     def test_get_unsupported_adapter(self):
-        adapter = get_adapter(ATSType.WORKDAY)
+        adapter = get_adapter(ATSType.SUCCESSFACTORS)
         assert adapter is None
 
     def test_supported_types(self):
