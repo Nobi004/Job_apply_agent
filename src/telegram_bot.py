@@ -22,14 +22,16 @@ from .config import load_config, load_user_data
 from .search.aggregator import JobAggregator
 from .matching.scorer import JobScorer
 from .matching.deduplicator import deduplicate, filter_applied
-from .tracker.database import save_job, get_all_jobs, mark_applied, get_job_by_id
 from .apply.resume_generator import ResumeGenerator
 from .apply.cover_letter import CoverLetterGenerator
 from .db import create_session, init_models
+from .repositories.job_repo import JobRepository
+from .repositories.application_repo import ApplicationRepository
 from .networking.crm import NetworkingCRM
 from .networking.outreach import OutreachGenerator, OutreachContext, OutreachType
 from .networking.followup import FollowUpEngine, FollowUpPriority
 from .networking.interview_prep import InterviewPrepEngine
+from .models.application import ApplicationStatus
 
 logger = logging.getLogger(__name__)
 
@@ -176,8 +178,15 @@ class JobSearchBot:
                 j for j in jobs if j["match_score"] >= min_score
             ]
 
-            for job in matched:
-                save_job(job)
+            init_models()
+            session = create_session()
+            try:
+                job_repo = JobRepository(session)
+                for job in matched:
+                    job_repo.save(job)
+                session.commit()
+            finally:
+                session.close()
 
             keyboard = [
                 [
@@ -211,12 +220,16 @@ class JobSearchBot:
         self, update: Update, context: ContextTypes.DEFAULT_TYPE
     ):
         """Handle /status command - show statistics."""
-        jobs = get_all_jobs()
-        matched = len(jobs)
-        applied = len(
-            [j for j in jobs if j.get("applied", False)]
-        )
-        pending = matched - applied
+        init_models()
+        session = create_session()
+        try:
+            job_repo = JobRepository(session)
+            stats = job_repo.get_stats()
+            matched = stats["total_jobs"]
+            applied = stats["applied"]
+            pending = stats["pending"]
+        finally:
+            session.close()
 
         status_text = (
             f"📊 *Job Search Status*\n\n"
@@ -250,9 +263,16 @@ class JobSearchBot:
         self, update: Update, context: ContextTypes.DEFAULT_TYPE
     ):
         """Handle /jobs command - list matched jobs."""
-        jobs = get_all_jobs()
+        init_models()
+        session = create_session()
+        try:
+            job_repo = JobRepository(session)
+            jobs = job_repo.get_all()
+            jobs_dicts = [job_repo.to_dict(j) for j in jobs]
+        finally:
+            session.close()
 
-        if not jobs:
+        if not jobs_dicts:
             await update.message.reply_text(
                 "📋 No jobs found yet.\n\n"
                 "Use /search to find jobs first."
@@ -261,7 +281,7 @@ class JobSearchBot:
 
         # Show top 10 jobs
         jobs_sorted = sorted(
-            jobs, key=lambda x: x.get("match_score", 0), reverse=True
+            jobs_dicts, key=lambda x: x.get("match_score", 0), reverse=True
         )[:10]
 
         jobs_text = "📋 *Top Matched Jobs*\n\n"
@@ -307,7 +327,14 @@ class JobSearchBot:
             return
 
         job_id = context.args[0]
-        job = get_job_by_id(int(job_id) if job_id.isdigit() else job_id)
+        init_models()
+        session = create_session()
+        try:
+            job_repo = JobRepository(session)
+            job_model = job_repo.get_by_id(int(job_id) if job_id.isdigit() else job_id)
+            job = job_repo.to_dict(job_model) if job_model else None
+        finally:
+            session.close()
 
         if not job:
             await update.message.reply_text(
@@ -384,7 +411,14 @@ class JobSearchBot:
             return
 
         job_id = context.args[0]
-        mark_applied(int(job_id) if job_id.isdigit() else job_id)
+        init_models()
+        session = create_session()
+        try:
+            job_repo = JobRepository(session)
+            job_repo.mark_applied(int(job_id) if job_id.isdigit() else job_id)
+            session.commit()
+        finally:
+            session.close()
 
         await update.message.reply_text(
             f"✅ Job {job_id} marked as applied!",
@@ -403,7 +437,14 @@ class JobSearchBot:
             return
 
         job_id = context.args[0]
-        job = get_job_by_id(int(job_id) if job_id.isdigit() else job_id)
+        init_models()
+        session = create_session()
+        try:
+            job_repo = JobRepository(session)
+            job_model = job_repo.get_by_id(int(job_id) if job_id.isdigit() else job_id)
+            job = job_repo.to_dict(job_model) if job_model else None
+        finally:
+            session.close()
 
         if not job:
             await update.message.reply_text(
@@ -649,11 +690,15 @@ class JobSearchBot:
 
         elif data == "status":
             # Show status
-            jobs = get_all_jobs()
-            matched = len(jobs)
-            applied = len(
-                [j for j in jobs if j.get("applied", False)]
-            )
+            init_models()
+            session = create_session()
+            try:
+                job_repo = JobRepository(session)
+                stats = job_repo.get_stats()
+                matched = stats["total_jobs"]
+                applied = stats["applied"]
+            finally:
+                session.close()
             await query.edit_message_text(
                 f"📊 *Status*\n\n"
                 f"Matched: {matched}\n"
@@ -664,7 +709,14 @@ class JobSearchBot:
 
         elif data == "jobs":
             # Show jobs
-            jobs = get_all_jobs()
+            init_models()
+            session = create_session()
+            try:
+                job_repo = JobRepository(session)
+                all_jobs = job_repo.get_all()
+                jobs = [job_repo.to_dict(j) for j in all_jobs]
+            finally:
+                session.close()
             if not jobs:
                 await query.edit_message_text("No jobs found.")
                 return
@@ -728,7 +780,14 @@ class JobSearchBot:
 
         elif data.startswith("markapplied_"):
             job_id = data.replace("markapplied_", "")
-            mark_applied(int(job_id) if job_id.isdigit() else job_id)
+            init_models()
+            session = create_session()
+            try:
+                job_repo = JobRepository(session)
+                job_repo.mark_applied(int(job_id) if job_id.isdigit() else job_id)
+                session.commit()
+            finally:
+                session.close()
             await query.edit_message_text(
                 f"✅ Job {job_id} marked as applied!"
             )

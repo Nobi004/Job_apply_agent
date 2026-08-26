@@ -10,7 +10,7 @@ from .candidate import (
 )
 from .job import Company, Job, JobRequirement
 from .application import Application, ApplicationEvent, ApplicationDocument, ApplicationStatus
-from .networking import Contact, OutreachMessage, Interview
+from .networking import Contact, OutreachMessage, Interview, FollowUpSchedule
 from .policy import AgentPolicy, Outcome
 
 __all__ = [
@@ -36,6 +36,7 @@ __all__ = [
     "Contact",
     "OutreachMessage",
     "Interview",
+    "FollowUpSchedule",
     # Policy
     "AgentPolicy",
     "Outcome",
