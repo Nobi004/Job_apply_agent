@@ -5,6 +5,7 @@ from .career import router as career_router
 from .networking import router as networking_router
 from .policy import router as policy_router
 from .health import router as health_router
+from .ats import router as ats_router
 
 __all__ = [
     "jobs_router",
@@ -13,4 +14,5 @@ __all__ = [
     "networking_router",
     "policy_router",
     "health_router",
+    "ats_router",
 ]

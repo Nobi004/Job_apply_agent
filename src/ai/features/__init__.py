@@ -6,6 +6,9 @@ from .outreach import AIOutreachGenerator
 from .interview import AIInterviewPrep
 from .job_parser import AIJobParser
 from .explainer import AIJobExplainer
+from .ats_scanner import ATSScanner
+from .resume_optimizer import ResumeOptimizer
+from .skill_gap_analyzer import SkillGapAnalyzer
 
 __all__ = [
     "AICoverLetterGenerator",
@@ -15,4 +18,7 @@ __all__ = [
     "AIInterviewPrep",
     "AIJobParser",
     "AIJobExplainer",
+    "ATSScanner",
+    "ResumeOptimizer",
+    "SkillGapAnalyzer",
 ]
