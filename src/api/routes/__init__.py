@@ -7,6 +7,7 @@ from .policy import router as policy_router
 from .health import router as health_router
 from .ats import router as ats_router
 from .intelligence import router as intelligence_router
+from .outreach import router as outreach_router
 
 __all__ = [
     "jobs_router",
@@ -17,4 +18,5 @@ __all__ = [
     "health_router",
     "ats_router",
     "intelligence_router",
+    "outreach_router",
 ]
