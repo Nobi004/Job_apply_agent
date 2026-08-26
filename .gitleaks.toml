@@ -1,0 +1,22 @@
+# Gitleaks configuration
+# See: https://github.com/gitleaks/gitleaks#configuration
+
+title = "Gitleaks Configuration"
+
+# Global allowlist - skip common false positives
+[allowlist]
+  description = "Global allowlist"
+  paths = [
+    '''\.env\.example$''',
+    '''\.secrets\.baseline$''',
+    '''pre-commit-config\.yaml$''',
+    '''package-lock\.json$''',
+    '''render\.yaml$''',
+  ]
+  # Allow placeholder patterns in config templates
+  regexes = [
+    '''(?i)your[_-].*[_-](token|key|secret|password)''',
+    '''(?i)placeholder''',
+    '''(?i)example\.com''',
+    '''(?i)CHANGE.THIS''',
+  ]
