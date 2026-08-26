@@ -8,6 +8,7 @@ from .health import router as health_router
 from .ats import router as ats_router
 from .intelligence import router as intelligence_router
 from .outreach import router as outreach_router
+from .orchestration import router as orchestration_router
 
 __all__ = [
     "jobs_router",
@@ -19,4 +20,5 @@ __all__ = [
     "ats_router",
     "intelligence_router",
     "outreach_router",
+    "orchestration_router",
 ]
