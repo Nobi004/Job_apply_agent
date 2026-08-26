@@ -25,6 +25,11 @@ from .matching.deduplicator import deduplicate, filter_applied
 from .tracker.database import save_job, get_all_jobs, mark_applied, get_job_by_id
 from .apply.resume_generator import ResumeGenerator
 from .apply.cover_letter import CoverLetterGenerator
+from .db import create_session, init_models
+from .networking.crm import NetworkingCRM
+from .networking.outreach import OutreachGenerator, OutreachContext, OutreachType
+from .networking.followup import FollowUpEngine, FollowUpPriority
+from .networking.interview_prep import InterviewPrepEngine
 
 logger = logging.getLogger(__name__)
 
@@ -58,6 +63,12 @@ class JobSearchBot:
         self.app.add_handler(CommandHandler("applied", self.applied_command))
         self.app.add_handler(CommandHandler("resume", self.resume_command))
         self.app.add_handler(CommandHandler("dashboard", self.dashboard_command))
+        # Networking commands
+        self.app.add_handler(CommandHandler("contacts", self.contacts_command))
+        self.app.add_handler(CommandHandler("addcontact", self.addcontact_command))
+        self.app.add_handler(CommandHandler("outreach", self.outreach_command))
+        self.app.add_handler(CommandHandler("followups", self.followups_command))
+        self.app.add_handler(CommandHandler("interviewprep", self.interviewprep_command))
         self.app.add_handler(
             CallbackQueryHandler(self.button_callback)
         )
@@ -120,13 +131,19 @@ class JobSearchBot:
             "/apply <id> - Get job details for applying\n"
             "/applied <id> - Mark job as applied\n"
             "/resume <id> - Generate resume for a job\n"
-            "/dashboard - Open web dashboard\n"
+            "/dashboard - Open web dashboard\n\n"
+            "👥 *Networking:*\n"
+            "/contacts - List networking contacts\n"
+            "/addcontact <name> [role] [company] - Add a contact\n"
+            "/outreach <name> [company] [role] - Generate outreach message\n"
+            "/followups - View pending follow-ups\n"
+            "/interviewprep <company> <role> - Generate interview prep kit\n\n"
             "/help - Show this message\n\n"
             "💡 *Tips:*\n"
             "- Use /search to find new jobs\n"
-            "- Use /jobs to see matched jobs\n"
-            "- Use /apply <id> to get job details\n"
-            "- Use /applied <id> when you've applied"
+            "- Use /contacts to manage your network\n"
+            "- Use /outreach to draft personalized messages\n"
+            "- Use /interviewprep before interviews"
         )
         await update.message.reply_text(
             help_text, parse_mode="Markdown"
@@ -423,6 +440,193 @@ class JobSearchBot:
             f"🌐 *Dashboard*\n\n"
             f"[Open Dashboard]({dashboard_url})\n\n"
             f"View and manage your job applications.",
+            parse_mode="Markdown",
+        )
+
+    async def contacts_command(
+        self, update: Update, context: ContextTypes.DEFAULT_TYPE
+    ):
+        """Handle /contacts command - list networking contacts."""
+        init_models()
+        session = create_session()
+        try:
+            crm = NetworkingCRM(session)
+            contacts = crm.list_contacts()
+
+            if not contacts:
+                await update.message.reply_text(
+                    "👥 No contacts yet.\n\n"
+                    "Use /addcontact <name> to add one."
+                )
+                return
+
+            contacts_text = "👥 *Networking Contacts*\n\n"
+            for i, c in enumerate(contacts[:10], 1):
+                role = f" | {c.role}" if c.role else ""
+                company = f" @ {c.company_name}" if c.company_name else ""
+                contacts_text += f"{i}. *{c.name}*{role}{company}\n"
+
+            stats = crm.get_networking_stats()
+            contacts_text += (
+                f"\n📊 Total: {stats['total_contacts']} contacts"
+            )
+
+            await update.message.reply_text(
+                contacts_text, parse_mode="Markdown"
+            )
+        finally:
+            session.close()
+
+    async def addcontact_command(
+        self, update: Update, context: ContextTypes.DEFAULT_TYPE
+    ):
+        """Handle /addcontact <name> [role] [company] command."""
+        if not context.args:
+            await update.message.reply_text(
+                "Usage: /addcontact <name> [role] [company]\n\n"
+                "Example: /addcontact John recruiter Google"
+            )
+            return
+
+        name = context.args[0]
+        role = context.args[1] if len(context.args) > 1 else ""
+        company = context.args[2] if len(context.args) > 2 else ""
+
+        init_models()
+        session = create_session()
+        try:
+            crm = NetworkingCRM(session)
+            contact = crm.add_contact(
+                name=name, role=role, company_name=company,
+                notes="Added via Telegram"
+            )
+
+            await update.message.reply_text(
+                f"✅ *Contact Added!*\n\n"
+                f"👤 {contact.name}\n"
+                f"💼 {contact.role or 'N/A'}\n"
+                f"🏢 {contact.company_name or 'N/A'}\n"
+                f"🆔 ID: {contact.id}",
+                parse_mode="Markdown",
+            )
+        finally:
+            session.close()
+
+    async def outreach_command(
+        self, update: Update, context: ContextTypes.DEFAULT_TYPE
+    ):
+        """Handle /outreach command - generate outreach message."""
+        if not context.args:
+            await update.message.reply_text(
+                "Usage: /outreach <contact_name> [company] [job_title]\n\n"
+                "Example: /outreach John Google AI Engineer"
+            )
+            return
+
+        contact_name = context.args[0]
+        company = context.args[1] if len(context.args) > 1 else ""
+        job_title = context.args[2] if len(context.args) > 2 else ""
+
+        generator = OutreachGenerator()
+        context_data = OutreachContext(
+            outreach_type=OutreachType.RECRUITER_INTRO,
+            contact_name=contact_name,
+            company=company,
+            job_title=job_title,
+            user_name=self.config["user"]["name"],
+            user_title=self.user_data.get("professional", {}).get(
+                "current_title", "Software Engineer"
+            ),
+        )
+        message = generator.generate(context_data)
+
+        await update.message.reply_text(
+            f"✉️ *Outreach Message*\n\n"
+            f"*To:* {contact_name}\n"
+            f"*Company:* {company or 'N/A'}\n\n"
+            f"---\n\n"
+            f"{message.body}\n\n"
+            f"---\n\n"
+            f"💡 Personalization: {message.personalization_score:.0%}",
+            parse_mode="Markdown",
+        )
+
+    async def followups_command(
+        self, update: Update, context: ContextTypes.DEFAULT_TYPE
+    ):
+        """Handle /followups command - show pending follow-ups."""
+        engine = FollowUpEngine()
+        pending = engine.get_pending_followups()
+        overdue = engine.get_overdue_followups()
+
+        if not pending and not overdue:
+            await update.message.reply_text(
+                "📅 No pending follow-ups.\n\n"
+                "Follow-ups are scheduled when you send outreach."
+            )
+            return
+
+        text = "📅 *Follow-ups*\n\n"
+
+        if overdue:
+            text += "⚠️ *Overdue:*\n"
+            for s in overdue[:5]:
+                text += f"• {s.contact_name} ({s.company})\n"
+            text += "\n"
+
+        text += "*Upcoming:*\n"
+        for s in pending[:5]:
+            text += (
+                f"• {s.contact_name} ({s.company}) - "
+                f"{s.scheduled_date.strftime('%b %d')}\n"
+            )
+
+        stats = engine.get_stats()
+        text += f"\n📊 Stats: {stats['pending']} pending, {stats['sent']} sent"
+
+        await update.message.reply_text(text, parse_mode="Markdown")
+
+    async def interviewprep_command(
+        self, update: Update, context: ContextTypes.DEFAULT_TYPE
+    ):
+        """Handle /interviewprep command - generate interview prep kit."""
+        if not context.args:
+            await update.message.reply_text(
+                "Usage: /interviewprep <company> <role>\n\n"
+                "Example: /interviewprep Google AI Engineer"
+            )
+            return
+
+        company = context.args[0]
+        role = context.args[1] if len(context.args) > 1 else "Engineer"
+
+        engine = InterviewPrepEngine()
+        kit = engine.generate_prep_kit(
+            company, role,
+            is_ai_role="ai" in role.lower() or "ml" in role.lower(),
+        )
+
+        tech_topics = ", ".join(kit.technical_topics[:5])
+        behavioral_count = len([
+            q for q in kit.questions
+            if q.category.value == "behavioral"
+        ])
+        technical_count = len([
+            q for q in kit.questions
+            if q.category.value == "technical"
+        ])
+
+        await update.message.reply_text(
+            f"🎯 *Interview Prep Kit*\n\n"
+            f"*Company:* {company}\n"
+            f"*Role:* {role}\n\n"
+            f"📝 *Questions:*\n"
+            f"• Behavioral: {behavioral_count}\n"
+            f"• Technical: {technical_count}\n\n"
+            f"🔧 *Topics to Review:*\n"
+            f"{tech_topics}\n\n"
+            f"✅ Checklist: {len(kit.preparation_checklist)} items\n"
+            f"💡 Day-of tips: {len(kit.day_of_tips)} tips",
             parse_mode="Markdown",
         )
 
