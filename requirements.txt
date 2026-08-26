@@ -9,9 +9,12 @@ schedule
 python-dotenv
 python-docx
 docx2pdf
+apify-client
 
 # Database
 psycopg2-binary
+sqlalchemy
+alembic
 
 # Production
 gunicorn
