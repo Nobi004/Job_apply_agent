@@ -1,0 +1,36 @@
+"""FastAPI application entry point."""
+from fastapi import FastAPI
+
+from .routes import (
+    health_router,
+    jobs_router,
+    applications_router,
+    career_router,
+    networking_router,
+    policy_router,
+)
+
+app = FastAPI(
+    title="CareerOS API",
+    description="AI Career Agent Platform - Optimizing for interview probability",
+    version="5.0.0",
+    docs_url="/docs",
+    redoc_url="/redoc",
+)
+
+# Include routers
+app.include_router(health_router)
+app.include_router(jobs_router)
+app.include_router(applications_router)
+app.include_router(career_router)
+app.include_router(networking_router)
+app.include_router(policy_router)
+
+
+@app.get("/")
+def root():
+    return {
+        "name": "CareerOS API",
+        "version": "5.0.0",
+        "docs": "/docs",
+    }
