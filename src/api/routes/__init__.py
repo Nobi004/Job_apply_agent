@@ -1,0 +1,16 @@
+"""Routes/__init__.py"""
+from .jobs import router as jobs_router
+from .applications import router as applications_router
+from .career import router as career_router
+from .networking import router as networking_router
+from .policy import router as policy_router
+from .health import router as health_router
+
+__all__ = [
+    "jobs_router",
+    "applications_router",
+    "career_router",
+    "networking_router",
+    "policy_router",
+    "health_router",
+]

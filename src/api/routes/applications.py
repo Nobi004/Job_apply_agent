@@ -1,0 +1,173 @@
+"""Application routes."""
+from typing import Optional, List
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.orm import Session
+
+from ...db import init_models
+from ...repositories.application_repo import ApplicationRepository
+from ...models.application import ApplicationStatus
+from ..deps import get_db
+from ..schemas.application import (
+    ApplicationResponse,
+    ApplicationCreate,
+    StatusUpdate,
+    EventResponse,
+)
+
+router = APIRouter(prefix="/applications", tags=["applications"])
+
+
+def get_repo(db: Session = Depends(get_db)) -> ApplicationRepository:
+    init_models()
+    return ApplicationRepository(db)
+
+
+@router.get("", response_model=List[ApplicationResponse])
+def list_applications(
+    status: Optional[str] = None,
+    page: int = Query(1, ge=1),
+    limit: int = Query(20, ge=1, le=100),
+    repo: ApplicationRepository = Depends(get_repo),
+):
+    """List applications with optional status filter."""
+    if status:
+        try:
+            status_enum = ApplicationStatus(status)
+        except ValueError:
+            raise HTTPException(status_code=400, detail=f"Invalid status: {status}")
+        apps = repo.get_by_status(status_enum)
+    else:
+        apps = repo.get_all()
+
+    offset = (page - 1) * limit
+    page_apps = apps[offset : offset + limit]
+
+    return [
+        ApplicationResponse(
+            id=app.id,
+            job_id=app.job_id,
+            status=app.status.value if hasattr(app.status, "value") else app.status,
+            resume_path=app.resume_path,
+            cover_letter_path=app.cover_letter_path,
+            quality_score=app.quality_score,
+            notes=app.notes,
+            applied_at=app.applied_at,
+            response_at=app.response_at,
+            interview_at=app.interview_at,
+            offer_at=app.offer_at,
+            created_at=app.created_at,
+            updated_at=app.updated_at,
+            job_title=app.job.title if app.job else None,
+            company_name=app.job.company_name if app.job else None,
+        )
+        for app in page_apps
+    ]
+
+
+@router.post("", response_model=ApplicationResponse, status_code=201)
+def create_application(
+    data: ApplicationCreate,
+    repo: ApplicationRepository = Depends(get_repo),
+):
+    """Create a new application."""
+    existing = repo.get_by_job_id(data.job_id)
+    if existing:
+        raise HTTPException(status_code=409, detail="Application already exists for this job")
+
+    # Check if job exists
+    from ...repositories.job_repo import JobRepository
+    job_repo = JobRepository(repo.session)
+    job = job_repo.get_by_id(data.job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+
+    app = repo.create(job_id=data.job_id, notes=data.notes or "")
+    return ApplicationResponse(
+        id=app.id,
+        job_id=app.job_id,
+        status=app.status.value if hasattr(app.status, "value") else app.status,
+        notes=app.notes,
+        created_at=app.created_at,
+        updated_at=app.updated_at,
+        job_title=app.job.title if app.job else None,
+        company_name=app.job.company_name if app.job else None,
+    )
+
+
+@router.get("/{app_id}", response_model=ApplicationResponse)
+def get_application(app_id: int, repo: ApplicationRepository = Depends(get_repo)):
+    """Get application by ID."""
+    app = repo.get_by_id(app_id)
+    if not app:
+        raise HTTPException(status_code=404, detail="Application not found")
+    return ApplicationResponse(
+        id=app.id,
+        job_id=app.job_id,
+        status=app.status.value if hasattr(app.status, "value") else app.status,
+        resume_path=app.resume_path,
+        cover_letter_path=app.cover_letter_path,
+        quality_score=app.quality_score,
+        notes=app.notes,
+        applied_at=app.applied_at,
+        response_at=app.response_at,
+        interview_at=app.interview_at,
+        offer_at=app.offer_at,
+        created_at=app.created_at,
+        updated_at=app.updated_at,
+        job_title=app.job.title if app.job else None,
+        company_name=app.job.company_name if app.job else None,
+    )
+
+
+@router.patch("/{app_id}/status", response_model=ApplicationResponse)
+def update_status(
+    app_id: int,
+    data: StatusUpdate,
+    repo: ApplicationRepository = Depends(get_repo),
+):
+    """Update application status."""
+    try:
+        new_status = ApplicationStatus(data.status)
+    except ValueError:
+        raise HTTPException(status_code=400, detail=f"Invalid status: {data.status}")
+
+    app = repo.get_by_id(app_id)
+    if not app:
+        raise HTTPException(status_code=404, detail="Application not found")
+
+    try:
+        app = repo.transition(app_id, new_status, data.trigger, data.details or "")
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    if not app:
+        raise HTTPException(status_code=404, detail="Application not found after transition")
+
+    return ApplicationResponse(
+        id=app.id,
+        job_id=app.job_id,
+        status=app.status.value if hasattr(app.status, "value") else app.status,
+        resume_path=app.resume_path,
+        cover_letter_path=app.cover_letter_path,
+        quality_score=app.quality_score,
+        notes=app.notes,
+        applied_at=app.applied_at,
+        response_at=app.response_at,
+        interview_at=app.interview_at,
+        offer_at=app.offer_at,
+        created_at=app.created_at,
+        updated_at=app.updated_at,
+        job_title=app.job.title if app.job else None,
+        company_name=app.job.company_name if app.job else None,
+    )
+
+
+@router.get("/{app_id}/events", response_model=list[EventResponse])
+def get_events(app_id: int, repo: ApplicationRepository = Depends(get_repo)):
+    """Get audit trail for an application."""
+    app = repo.get_by_id(app_id)
+    if not app:
+        raise HTTPException(status_code=404, detail="Application not found")
+    events = repo.get_events(app_id)
+    return [EventResponse.model_validate(e.__dict__) for e in events]

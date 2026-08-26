@@ -1,0 +1,177 @@
+"""Networking routes."""
+from typing import List
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.orm import Session
+
+from ...db import init_models
+from ...networking.crm import NetworkingCRM
+from ...networking.outreach import OutreachGenerator, OutreachContext, OutreachType
+from ...networking.followup import FollowUpEngine
+from ...networking.interview_prep import InterviewPrepEngine
+from ..deps import get_db
+from ..schemas.networking import (
+    ContactCreate,
+    ContactResponse,
+    OutreachRequest,
+    OutreachResponse,
+    FollowUpResponse,
+    FollowUpCreate,
+    InterviewPrepResponse,
+)
+
+router = APIRouter(prefix="/networking", tags=["networking"])
+
+
+def get_crm(db: Session = Depends(get_db)) -> NetworkingCRM:
+    init_models()
+    return NetworkingCRM(db)
+
+
+def _contact_response(c) -> ContactResponse:
+    return ContactResponse(
+        id=c.id, name=c.name, role=c.role, company_name=c.company_name,
+        email=c.email, linkedin_url=c.linkedin_url, notes=c.notes,
+        discovery_source=c.discovery_source, last_contacted_at=c.last_contacted_at,
+        created_at=c.created_at,
+    )
+
+
+@router.get("/contacts", response_model=List[ContactResponse])
+def list_contacts(
+    company: str = Query(None),
+    page: int = Query(1, ge=1),
+    limit: int = Query(20, ge=1, le=100),
+    crm: NetworkingCRM = Depends(get_crm),
+):
+    """List contacts with optional company filter."""
+    contacts = crm.list_contacts(company_name=company)
+    return [_contact_response(c) for c in contacts]
+
+
+@router.post("/contacts", response_model=ContactResponse, status_code=201)
+def create_contact(
+    data: ContactCreate,
+    crm: NetworkingCRM = Depends(get_crm),
+):
+    """Create a new contact."""
+    contact = crm.add_contact(
+        name=data.name,
+        role=data.role or "",
+        company_name=data.company_name or "",
+        email=data.email or "",
+        linkedin_url=data.linkedin_url or "",
+        notes=data.notes or "",
+    )
+    return _contact_response(contact)
+
+
+@router.get("/contacts/{contact_id}", response_model=ContactResponse)
+def get_contact(contact_id: int, crm: NetworkingCRM = Depends(get_crm)):
+    """Get contact by ID."""
+    contact = crm.get_contact(contact_id)
+    if not contact:
+        raise HTTPException(status_code=404, detail="Contact not found")
+    return _contact_response(contact)
+
+
+@router.delete("/contacts/{contact_id}", status_code=204)
+def delete_contact(contact_id: int, crm: NetworkingCRM = Depends(get_crm)):
+    """Delete a contact."""
+    contact = crm.get_contact(contact_id)
+    if not contact:
+        raise HTTPException(status_code=404, detail="Contact not found")
+    crm.delete_contact(contact_id)
+
+
+@router.post("/outreach/generate", response_model=OutreachResponse)
+def generate_outreach(data: OutreachRequest):
+    """Generate outreach message."""
+    try:
+        outreach_type = OutreachType(data.outreach_type)
+    except ValueError:
+        outreach_type = OutreachType.RECRUITER_INTRO
+
+    generator = OutreachGenerator()
+    context = OutreachContext(
+        outreach_type=outreach_type,
+        contact_name=data.contact_name,
+        company=data.company,
+        job_title=data.job_title,
+    )
+    result = generator.generate(context)
+    return OutreachResponse(
+        subject=result.subject,
+        body=result.body,
+        outreach_type=result.outreach_type.value if hasattr(result.outreach_type, "value") else result.outreach_type,
+        tone=result.tone,
+        personalization_score=result.personalization_score,
+        suggestions=result.suggestions,
+    )
+
+
+@router.get("/followups", response_model=List[FollowUpResponse])
+def list_followups(
+    status: str = Query("pending"),
+    db: Session = Depends(get_db),
+):
+    """List follow-up schedules."""
+    init_models()
+    from ...models.networking import FollowUpSchedule
+    query = db.query(FollowUpSchedule).filter(FollowUpSchedule.status == status)
+    followups = query.all()
+    return [FollowUpResponse.model_validate(f.__dict__) for f in followups]
+
+
+@router.post("/followups", response_model=FollowUpResponse, status_code=201)
+def create_followup(
+    data: FollowUpCreate,
+    db: Session = Depends(get_db),
+):
+    """Create a follow-up schedule."""
+    init_models()
+    engine = FollowUpEngine()
+    followup = engine.schedule_followup(
+        contact_id=data.contact_id,
+        contact_name=data.contact_name,
+        company=data.company,
+        job_title=data.job_title,
+        priority=data.priority,
+        notes=data.notes,
+    )
+    # Persist to DB
+    from ...models.networking import FollowUpSchedule
+    schedule = FollowUpSchedule(
+        contact_id=data.contact_id,
+        contact_name=data.contact_name,
+        company=data.company,
+        job_title=data.job_title,
+        priority=data.priority,
+        scheduled_date=followup.scheduled_date,
+        notes=data.notes,
+    )
+    db.add(schedule)
+    db.commit()
+    db.refresh(schedule)
+    return FollowUpResponse.model_validate(schedule.__dict__)
+
+
+@router.post("/interview-prep", response_model=InterviewPrepResponse)
+def generate_interview_prep(data: dict):
+    """Generate interview prep kit."""
+    engine = InterviewPrepEngine()
+    kit = engine.generate_prep_kit(
+        company=data.get("company", ""),
+        role=data.get("role", ""),
+    )
+    behavioral = [q for q in kit.questions if q.category.value == "behavioral"]
+    technical = [q for q in kit.questions if q.category.value == "technical"]
+    return InterviewPrepResponse(
+        company=kit.company,
+        role=kit.role,
+        behavioral_count=len(behavioral),
+        technical_count=len(technical),
+        technical_topics=kit.technical_topics[:5],
+        checklist_count=len(kit.preparation_checklist),
+        tips_count=len(kit.day_of_tips),
+    )
