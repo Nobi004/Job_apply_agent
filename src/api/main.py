@@ -16,6 +16,7 @@ from .routes.billing import router as billing_router
 from .routes.dashboard import router as dashboard_router
 from .routes.notifications import router as notifications_router
 from .routes.ats import router as ats_router
+from .routes.intelligence import router as intelligence_router
 from .middleware import RateLimitMiddleware, SecurityHeadersMiddleware
 
 app = FastAPI(
@@ -51,6 +52,7 @@ app.include_router(networking_router)
 app.include_router(policy_router)
 app.include_router(notifications_router)
 app.include_router(ats_router)
+app.include_router(intelligence_router)
 
 
 @app.get("/")
