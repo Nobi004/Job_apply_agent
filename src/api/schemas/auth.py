@@ -1,7 +1,7 @@
 """Auth API schemas."""
 from typing import Optional
 
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, ConfigDict, EmailStr
 
 
 class UserCreate(BaseModel):
@@ -20,15 +20,14 @@ class UserLogin(BaseModel):
 
 class UserResponse(BaseModel):
     """User response (no password)."""
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     email: str
     username: str
     full_name: Optional[str] = ""
     is_active: bool = True
     is_admin: bool = False
-
-    class Config:
-        from_attributes = True
 
 
 class TokenResponse(BaseModel):
@@ -40,11 +39,10 @@ class TokenResponse(BaseModel):
 
 class SubscriptionResponse(BaseModel):
     """Subscription response."""
+    model_config = ConfigDict(from_attributes=True)
+
     plan: str
     status: str
     monthly_applications: int
     max_applications_per_month: int
     price_monthly: float
-
-    class Config:
-        from_attributes = True

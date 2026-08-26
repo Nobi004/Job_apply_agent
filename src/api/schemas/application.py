@@ -2,11 +2,13 @@
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 
 class ApplicationResponse(BaseModel):
     """Application response schema."""
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     job_id: int
     status: str
@@ -22,9 +24,6 @@ class ApplicationResponse(BaseModel):
     updated_at: Optional[datetime] = None
     job_title: Optional[str] = None
     company_name: Optional[str] = None
-
-    class Config:
-        from_attributes = True
 
 
 class ApplicationCreate(BaseModel):
@@ -42,6 +41,8 @@ class StatusUpdate(BaseModel):
 
 class EventResponse(BaseModel):
     """Application event response."""
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     from_status: Optional[str] = None
     to_status: str
@@ -49,18 +50,14 @@ class EventResponse(BaseModel):
     details: Optional[str] = None
     created_at: Optional[datetime] = None
 
-    class Config:
-        from_attributes = True
-
 
 class DocumentResponse(BaseModel):
     """Application document response."""
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     doc_type: str
     file_path: str
     quality_score: Optional[int] = None
     truth_level: Optional[str] = None
     created_at: Optional[datetime] = None
-
-    class Config:
-        from_attributes = True

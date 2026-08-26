@@ -2,11 +2,13 @@
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 
 class JobResponse(BaseModel):
     """Job response schema."""
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     title: str
     company_name: str
@@ -30,9 +32,6 @@ class JobResponse(BaseModel):
     career_growth: Optional[float] = 0
     created_at: Optional[datetime] = None
     interview_probability: Optional[float] = None
-
-    class Config:
-        from_attributes = True
 
 
 class JobListResponse(BaseModel):
