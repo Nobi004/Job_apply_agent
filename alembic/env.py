@@ -1,32 +1,37 @@
-"""Alembic env.py — migration environment configuration."""
+"""Alembic environment configuration."""
 from logging.config import fileConfig
+
 from sqlalchemy import engine_from_config, pool
 from alembic import context
+
+from src.models.base import Base
+
+# Import all models so Alembic can detect them
+from src.models.user import User, Subscription, AuditLog
+from src.models.job import Job
+from src.models.application import Application
+from src.models.networking import Contact, FollowUp
+from src.models.policy import Policy
+from src.models.candidate import CandidateProfile
+from src.models.usage import UserUsage, OutreachTemplate, MarketSnapshot, SavedSearch
 
 config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# Import all models for autogenerate
-import sys
-import os
-sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
-from src.models.base import Base
-from src.models import job, application, policy, networking, user  # noqa
-
 target_metadata = Base.metadata
 
 
-def run_migrations_offline() -> None:
+def run_migrations_offline():
     url = config.get_main_option("sqlalchemy.url")
     context.configure(url=url, target_metadata=target_metadata, literal_binds=True)
     with context.begin_transaction():
         context.run_migrations()
 
 
-def run_migrations_online() -> None:
+def run_migrations_online():
     connectable = engine_from_config(
-        config.get_section(config.config_ini_section, {}),
+        config.get_section(config.config_ini_section),
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
     )
