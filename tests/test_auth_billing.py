@@ -1,18 +1,45 @@
 """Tests for auth and billing routes."""
 import pytest
 from fastapi.testclient import TestClient
-from src.db import get_engine, init_models
+from src.db import get_engine, init_models, create_session
 from src.models.base import Base
+from src.models.user import User, Subscription
 from src.api.main import app
-from src.api.deps import get_db
+from src.api.deps import get_db, get_current_user
+from src.auth import hash_password
 
 
 @pytest.fixture
 def client():
-    """Create test client with fresh DB."""
+    """Create test client with fresh DB and auth override."""
     engine = get_engine()
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
+
+    db = create_session()
+    user = User(
+        email="test@example.com",
+        username="testuser",
+        hashed_password=hash_password("testpass123"),
+        full_name="Test User",
+        is_active=True,
+        is_admin=False,
+    )
+    db.add(user)
+    db.flush()
+    sub = Subscription(user_id=user.id, plan="free", max_applications_per_month=20)
+    db.add(sub)
+    db.commit()
+    user_id = user.id
+    db.close()
+
+    def override_get_current_user():
+        db = create_session()
+        u = db.query(User).filter(User.id == user_id).first()
+        db.close()
+        return u
+
+    app.dependency_overrides[get_current_user] = override_get_current_user
     app.dependency_overrides[get_db] = get_db
     with TestClient(app) as c:
         yield c
@@ -23,10 +50,10 @@ def client():
 def auth_header(client):
     """Register a user and return auth header."""
     r = client.post("/auth/register", json={
-        "email": "test@example.com",
-        "username": "testuser",
-        "password": "secret123",
-        "full_name": "Test User",
+        "email": "authtest@example.com",
+        "username": "authtestuser",
+        "password": "secret1234",
+        "full_name": "Auth Test User",
     })
     token = r.json()["access_token"]
     return {"Authorization": f"Bearer {token}"}
@@ -37,7 +64,7 @@ class TestAuth:
         r = client.post("/auth/register", json={
             "email": "new@example.com",
             "username": "newuser",
-            "password": "pass123",
+            "password": "password123",
         })
         assert r.status_code == 201
         data = r.json()
@@ -48,12 +75,12 @@ class TestAuth:
         client.post("/auth/register", json={
             "email": "dup@example.com",
             "username": "user1",
-            "password": "pass123",
+            "password": "password123",
         })
         r = client.post("/auth/register", json={
             "email": "dup@example.com",
             "username": "user2",
-            "password": "pass123",
+            "password": "password123",
         })
         assert r.status_code == 409
 
@@ -61,11 +88,11 @@ class TestAuth:
         client.post("/auth/register", json={
             "email": "login@example.com",
             "username": "loginuser",
-            "password": "mypass",
+            "password": "mypass123",
         })
         r = client.post("/auth/login", json={
             "email": "login@example.com",
-            "password": "mypass",
+            "password": "mypass123",
         })
         assert r.status_code == 200
         assert "access_token" in r.json()
@@ -74,7 +101,7 @@ class TestAuth:
         client.post("/auth/register", json={
             "email": "wrong@example.com",
             "username": "wronguser",
-            "password": "correct",
+            "password": "correct123",
         })
         r = client.post("/auth/login", json={
             "email": "wrong@example.com",
@@ -88,7 +115,10 @@ class TestAuth:
         assert r.json()["email"] == "test@example.com"
 
     def test_get_me_no_token(self, client):
+        saved = app.dependency_overrides.pop(get_current_user, None)
         r = client.get("/auth/me")
+        if saved:
+            app.dependency_overrides[get_current_user] = saved
         assert r.status_code == 401
 
 

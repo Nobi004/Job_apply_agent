@@ -16,3 +16,6 @@ ignore_missing_imports = true
 testpaths = ["tests"]
 asyncio_mode = "auto"
 addopts = "-v --tb=short"
+env = [
+    "JWT_SECRET_KEY=test-secret-key-for-testing-only-32chars!",
+]

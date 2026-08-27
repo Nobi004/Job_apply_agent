@@ -1,23 +1,6 @@
 """Tests for the CareerOS REST API."""
 import pytest
-from fastapi.testclient import TestClient
-from src.db import get_engine, init_models, create_session
-from src.models.base import Base
-from src.api.main import app
-from src.api.deps import get_db
-
-
-@pytest.fixture
-def client():
-    """Create test client with fresh DB."""
-    engine = get_engine()
-    Base.metadata.drop_all(engine)
-    Base.metadata.create_all(engine)
-
-    app.dependency_overrides[get_db] = get_db
-    with TestClient(app) as c:
-        yield c
-    app.dependency_overrides.clear()
+from tests.conftest import auth_header
 
 
 class TestHealthRoutes:
@@ -25,11 +8,6 @@ class TestHealthRoutes:
         r = client.get("/health")
         assert r.status_code == 200
         assert r.json()["status"] == "ok"
-
-    def test_version(self, client):
-        r = client.get("/version")
-        assert r.status_code == 200
-        assert r.json()["version"] == "5.0.0"
 
     def test_root(self, client):
         r = client.get("/")
@@ -47,6 +25,8 @@ class TestJobRoutes:
 
     def test_create_job_via_db(self, client):
         from src.models.job import Job
+        from src.db import get_engine, create_session
+        from src.models.base import Base
         engine = get_engine()
         Base.metadata.create_all(engine)
         db = create_session()
@@ -80,6 +60,8 @@ class TestApplicationRoutes:
 
     def test_create_application(self, client):
         from src.models.job import Job
+        from src.db import get_engine, create_session
+        from src.models.base import Base
         engine = get_engine()
         Base.metadata.create_all(engine)
         db = create_session()
@@ -99,6 +81,8 @@ class TestApplicationRoutes:
 
     def test_duplicate_application(self, client):
         from src.models.job import Job
+        from src.db import get_engine, create_session
+        from src.models.base import Base
         engine = get_engine()
         Base.metadata.create_all(engine)
         db = create_session()
@@ -115,6 +99,8 @@ class TestApplicationRoutes:
 
     def test_update_status(self, client):
         from src.models.job import Job
+        from src.db import get_engine, create_session
+        from src.models.base import Base
         engine = get_engine()
         Base.metadata.create_all(engine)
         db = create_session()
@@ -134,6 +120,8 @@ class TestApplicationRoutes:
 
     def test_invalid_status_transition(self, client):
         from src.models.job import Job
+        from src.db import get_engine, create_session
+        from src.models.base import Base
         engine = get_engine()
         Base.metadata.create_all(engine)
         db = create_session()

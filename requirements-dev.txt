@@ -3,6 +3,7 @@ pytest>=7.0
 pytest-cov>=4.0
 pytest-asyncio>=0.21
 pytest-mock>=3.10
+pytest-env>=0.8
 
 # Linting
 flake8>=6.0
