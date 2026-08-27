@@ -4,16 +4,22 @@ services:
   web:
     build: .
     ports:
-      - "5000:5000"
+      - "8000:8000"
     environment:
-      - FLASK_ENV=development
-      - DATABASE_URL=sqlite:///data/jobs.db
+      - ENVIRONMENT=development
+      - DATABASE_URL=sqlite:///data/careeros.db
+      - LLM_PROVIDER=${LLM_PROVIDER:-ollama}
+      - LLM_MODEL=${LLM_MODEL:-llama3}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - SENTRY_DSN=${SENTRY_DSN:-}
+      - REDIS_URL=${REDIS_URL:-}
     volumes:
       - ./data:/app/data
       - ./config:/app/config
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -24,7 +30,7 @@ services:
     environment:
       - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}
       - TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID}
-      - DATABASE_URL=sqlite:///data/jobs.db
+      - DATABASE_URL=sqlite:///data/careeros.db
     volumes:
       - ./data:/app/data
       - ./config:/app/config
