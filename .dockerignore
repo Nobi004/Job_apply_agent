@@ -1,0 +1,55 @@
+# Version control
+.git
+.gitignore
+
+# Python
+__pycache__
+*.pyc
+*.pyo
+*.egg-info
+dist
+build
+.eggs
+
+# Virtual environments
+venv
+.venv
+env
+
+# IDE
+.vscode
+.idea
+*.swp
+*.swo
+
+# Testing
+.pytest_cache
+.coverage
+htmlcov
+.mypy_cache
+
+# Data (mounted as volume)
+data/
+*.db
+
+# Documentation
+docs/
+*.md
+LICENSE
+
+# Docker
+docker-compose*.yml
+.dockerignore
+
+# Config with secrets
+.env
+.env.*
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Dev tools
+conftest.py
+tests/
+requirements-dev.txt

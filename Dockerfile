@@ -4,9 +4,8 @@ FROM python:3.11-slim AS builder
 WORKDIR /app
 
 # Install system dependencies
-RUN apt-get update && apt-get install -y \
+RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
-    curl \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Python dependencies
@@ -14,24 +13,38 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
 
 # Runtime stage
-FROM python:3.11-slim
+FROM python:3.11-slim AS runtime
+
+# Security: set environment variables to prevent Python from buffering stdout/stderr
+ENV PYTHONUNBUFFERED=1
+ENV PYTHONDONTWRITEBYTECODE=1
 
 WORKDIR /app
+
+# Install runtime system dependencies (minimal)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libreoffice \
+    poppler-utils \
+    curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && apt-get clean
 
 # Copy installed dependencies
 COPY --from=builder /install /usr/local
 
-# Install runtime system dependencies
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    libreoffice \
-    poppler-utils \
-    && rm -rf /var/lib/apt/lists/*
-
 # Copy application code
-COPY . .
+COPY src/ ./src/
+COPY requirements.txt .
 
-# Create data directory
-RUN mkdir -p data
+# Create data directory with proper permissions
+RUN mkdir -p data && chmod 755 data
+
+# Security: create non-root user
+RUN groupadd -r careeros && useradd -r -g careeros -d /app -s /sbin/nologin careeros \
+    && chown -R careeros:careeros /app
+
+# Switch to non-root user
+USER careeros
 
 # Expose port
 EXPOSE 8000
@@ -40,5 +53,5 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
     CMD curl -f http://localhost:8000/health || exit 1
 
-# Run the application with FastAPI + uvicorn
-CMD ["uvicorn", "src.api.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "4"]
+# Run the application
+CMD ["uvicorn", "src.api.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2", "--limit-concurrency", "100", "--timeout-keep-alive", "30"]
