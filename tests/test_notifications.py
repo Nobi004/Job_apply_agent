@@ -411,11 +411,44 @@ class TestScheduledJobs:
 # ─────────────────────────────────────────────────────
 
 from fastapi.testclient import TestClient
+from src.db import get_engine, create_session
+from src.models.base import Base
+from src.models.user import User, Subscription
 from src.api.main import app
+from src.api.deps import get_current_user
+from src.auth import hash_password
 
 
 class TestNotificationRoutes:
     def _client(self):
+        engine = get_engine()
+        Base.metadata.drop_all(engine)
+        Base.metadata.create_all(engine)
+
+        db = create_session()
+        user = User(
+            email="testnotif@example.com",
+            username="testnotif",
+            hashed_password=hash_password("testpass123"),
+            full_name="Test Notif User",
+            is_active=True,
+            is_admin=False,
+        )
+        db.add(user)
+        db.flush()
+        sub = Subscription(user_id=user.id, plan="free", max_applications_per_month=100)
+        db.add(sub)
+        db.commit()
+        user_id = user.id
+        db.close()
+
+        def override():
+            db = create_session()
+            u = db.query(User).filter(User.id == user_id).first()
+            db.close()
+            return u
+
+        app.dependency_overrides[get_current_user] = override
         return TestClient(app)
 
     def test_get_preferences(self):

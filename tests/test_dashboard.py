@@ -6,16 +6,43 @@ from src.models.base import Base
 from src.models.job import Job
 from src.models.application import Application
 from src.models.application import Application, ApplicationStatus
+from src.models.user import User, Subscription
 from src.api.main import app
-from src.api.deps import get_db
+from src.api.deps import get_db, get_current_user
+from src.auth import hash_password
 
 
 @pytest.fixture
 def client():
-    """Create test client with fresh DB."""
+    """Create test client with fresh DB and auth override."""
     engine = get_engine()
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
+
+    db = create_session()
+    user = User(
+        email="test@example.com",
+        username="testuser",
+        hashed_password=hash_password("testpass123"),
+        full_name="Test User",
+        is_active=True,
+        is_admin=False,
+    )
+    db.add(user)
+    db.flush()
+    sub = Subscription(user_id=user.id, plan="free", max_applications_per_month=100)
+    db.add(sub)
+    db.commit()
+    user_id = user.id
+    db.close()
+
+    def override_get_current_user():
+        db = create_session()
+        u = db.query(User).filter(User.id == user_id).first()
+        db.close()
+        return u
+
+    app.dependency_overrides[get_current_user] = override_get_current_user
     app.dependency_overrides[get_db] = get_db
     with TestClient(app) as c:
         yield c

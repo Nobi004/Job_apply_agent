@@ -1,7 +1,8 @@
 """FastAPI application entry point."""
 import os
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, Request
+from fastapi.responses import JSONResponse
 
 from .routes import (
     health_router,
@@ -20,11 +21,15 @@ from .routes.intelligence import router as intelligence_router
 from .routes.outreach import router as outreach_router
 from .routes.orchestration import router as orchestration_router
 from .middleware import RateLimitMiddleware, SecurityHeadersMiddleware
+from .deps import get_current_user, require_admin
+
+# Auth dependency for router-level protection
+_auth_required = Depends(get_current_user)
 
 app = FastAPI(
     title="CareerOS API",
     description="AI Career Agent Platform - Optimizing for interview probability",
-    version="6.0.0",
+    version="8.0.0",
     docs_url="/docs",
     redoc_url="/redoc",
 )
@@ -43,26 +48,44 @@ if _sentry_dsn:
         pass
 
 # ── Routers ─────────────────────────────────────────────────────────────
+# Public routes (no auth)
 app.include_router(health_router)
 app.include_router(auth_router)
-app.include_router(billing_router)
-app.include_router(dashboard_router)
-app.include_router(jobs_router)
-app.include_router(applications_router)
-app.include_router(career_router)
-app.include_router(networking_router)
-app.include_router(policy_router)
-app.include_router(notifications_router)
-app.include_router(ats_router)
-app.include_router(intelligence_router)
-app.include_router(outreach_router)
-app.include_router(orchestration_router)
+
+# Protected routes (require valid JWT)
+app.include_router(billing_router, dependencies=[_auth_required])
+app.include_router(dashboard_router, dependencies=[_auth_required])
+app.include_router(jobs_router, dependencies=[_auth_required])
+app.include_router(applications_router, dependencies=[_auth_required])
+app.include_router(career_router, dependencies=[_auth_required])
+app.include_router(networking_router, dependencies=[_auth_required])
+app.include_router(policy_router, dependencies=[_auth_required])
+app.include_router(notifications_router, dependencies=[_auth_required])
+app.include_router(ats_router, dependencies=[_auth_required])
+app.include_router(intelligence_router, dependencies=[_auth_required])
+app.include_router(outreach_router, dependencies=[_auth_required])
+app.include_router(orchestration_router, dependencies=[_auth_required])
+
+
+# ── Global exception handler ───────────────────────────────────────────
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    """Catch-all exception handler — never expose internals."""
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "Internal server error"},
+    )
 
 
 @app.get("/")
 def root():
     return {
         "name": "CareerOS API",
-        "version": "6.0.0",
+        "version": "8.0.0",
         "docs": "/docs",
     }
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}

@@ -3,10 +3,11 @@ from __future__ import annotations
 
 from typing import Generator
 
-from fastapi import Depends
+from fastapi import Depends, Header, HTTPException
 from sqlalchemy.orm import Session
 
 from ..db import create_session, init_models
+from ..auth import decode_access_token
 
 
 def get_db() -> Generator[Session, None, None]:
@@ -21,3 +22,54 @@ def get_db() -> Generator[Session, None, None]:
         raise
     finally:
         session.close()
+
+
+def get_current_user_id(authorization: str = Header(None)) -> int:
+    """Extract user ID from JWT token. Raises 401 if invalid."""
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Not authenticated")
+
+    token = authorization.replace("Bearer ", "")
+    payload = decode_access_token(token)
+    if not payload:
+        raise HTTPException(status_code=401, detail="Invalid or expired token")
+
+    user_id = payload.get("sub")
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Invalid token payload")
+
+    return int(user_id)
+
+
+def get_current_user(
+    authorization: str = Header(None),
+    db: Session = Depends(get_db),
+):
+    """Extract current user from JWT token. Raises 401 if invalid."""
+    from ..models.user import User
+
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Not authenticated")
+
+    token = authorization.replace("Bearer ", "")
+    payload = decode_access_token(token)
+    if not payload:
+        raise HTTPException(status_code=401, detail="Invalid or expired token")
+
+    user_id = payload.get("sub")
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Invalid token payload")
+
+    user = db.query(User).filter(User.id == int(user_id)).first()
+    if not user or not user.is_active:
+        raise HTTPException(status_code=401, detail="User not found or inactive")
+    return user
+
+
+def require_admin(
+    current_user=Depends(get_current_user),
+):
+    """Require admin role. Raises 403 if not admin."""
+    if not current_user.is_admin:
+        raise HTTPException(status_code=403, detail="Admin access required")
+    return current_user
