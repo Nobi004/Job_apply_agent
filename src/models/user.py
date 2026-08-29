@@ -45,9 +45,9 @@ class AuditLog(Base):
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     user_id = Column(Integer, nullable=True, index=True)
-    action = Column(String(100), nullable=False)
+    action = Column(String(100), nullable=False, index=True)
     resource = Column(String(100), nullable=False)
     resource_id = Column(String(100), nullable=True)
     details = Column(String(1000), default="")
     ip_address = Column(String(45), nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)

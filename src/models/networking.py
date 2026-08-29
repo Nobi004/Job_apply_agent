@@ -39,8 +39,8 @@ class OutreachMessage(Base):
     __tablename__ = "outreach_messages"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    contact_id = Column(Integer, ForeignKey("contacts.id"), nullable=False)
-    application_id = Column(Integer, ForeignKey("applications_v2.id"))
+    contact_id = Column(Integer, ForeignKey("contacts.id"), nullable=False, index=True)
+    application_id = Column(Integer, ForeignKey("applications_v2.id"), index=True)
     message_type = Column(Text, nullable=False)  # recruiter_intro, referral_request, follow_up, thank_you
     subject = Column(Text)
     body = Column(Text, nullable=False)
@@ -58,7 +58,7 @@ class Interview(Base):
     __tablename__ = "interviews"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    application_id = Column(Integer, ForeignKey("applications_v2.id"), nullable=False)
+    application_id = Column(Integer, ForeignKey("applications_v2.id"), nullable=False, index=True)
     interview_type = Column(Text)  # phone_screen, technical, behavioral, final
     scheduled_at = Column(DateTime)
     duration_minutes = Column(Integer)

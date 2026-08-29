@@ -41,11 +41,11 @@ class Job(Base):
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     title = Column(Text, nullable=False)
-    company_id = Column(Integer, ForeignKey("companies.id"))
+    company_id = Column(Integer, ForeignKey("companies.id"), index=True)
     company_name = Column(Text, nullable=False)  # Denormalized for quick access
     location = Column(Text)
-    url = Column(Text, unique=True)
-    source = Column(Text)
+    url = Column(Text, unique=True, index=True)
+    source = Column(Text, index=True)
     description = Column(Text)
     salary_min = Column(Float)
     salary_max = Column(Float)
@@ -69,12 +69,12 @@ class Job(Base):
     company_fit = Column(Float, default=0)
     sponsorship_fit = Column(Float, default=0)
     career_growth = Column(Float, default=0)
-    total_score = Column(Float, default=0)
+    total_score = Column(Float, default=0, index=True)
 
     # Metadata
     applied = Column(Boolean, default=False)
     applied_at = Column(DateTime)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
     # Relationships
