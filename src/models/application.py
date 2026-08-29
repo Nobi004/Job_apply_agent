@@ -39,8 +39,8 @@ class Application(Base):
     __tablename__ = "applications_v2"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    job_id = Column(Integer, ForeignKey("jobs_v2.id"), nullable=False)
-    status = Column(Enum(ApplicationStatus), default=ApplicationStatus.DISCOVERED)
+    job_id = Column(Integer, ForeignKey("jobs_v2.id"), nullable=False, index=True)
+    status = Column(Enum(ApplicationStatus), default=ApplicationStatus.DISCOVERED, index=True)
     resume_path = Column(Text)
     cover_letter_path = Column(Text)
     resume_version = Column(Text)  # Which resume variant was used
@@ -50,7 +50,7 @@ class Application(Base):
     response_at = Column(DateTime)
     interview_at = Column(DateTime)
     offer_at = Column(DateTime)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
     # Relationships
