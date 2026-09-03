@@ -10,6 +10,7 @@ from ..models.application import Application, ApplicationStatus
 from ..repositories.application_repo import ApplicationRepository
 from ..intelligence.package_assembler import PackageAssembler
 from ..intelligence.application_package import ApplicationPackage
+from ..events.triggers import event_bus, Events
 
 logger = logging.getLogger(__name__)
 
@@ -47,6 +48,13 @@ class ApplicationService:
             notes=notes,
         )
         self._session.commit()
+
+        event_bus.emit(
+            Events.APPLICATION_CREATED,
+            data={"application_id": app.id, "job_id": job_id, "status": status.value},
+            source="ApplicationService",
+        )
+
         return app
 
     def generate_package(
@@ -160,6 +168,11 @@ class ApplicationService:
         )
         if app:
             self._session.commit()
+            event_bus.emit(
+                Events.APPLICATION_APPROVED,
+                data={"application_id": application_id, "job_id": app.job_id},
+                source="ApplicationService",
+            )
         return app
 
     def submit(
@@ -176,6 +189,11 @@ class ApplicationService:
         )
         if app:
             self._session.commit()
+            event_bus.emit(
+                Events.APPLICATION_SUBMITTED,
+                data={"application_id": application_id, "job_id": app.job_id},
+                source="ApplicationService",
+            )
         return app
 
     def verify(
@@ -222,6 +240,11 @@ class ApplicationService:
 
         if app:
             self._session.commit()
+            event_bus.emit(
+                Events.APPLICATION_REJECTED,
+                data={"application_id": application_id, "job_id": app.job_id, "reason": reason},
+                source="ApplicationService",
+            )
         return app
 
     def get_application(self, application_id: int) -> Optional[Application]:
