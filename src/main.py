@@ -24,10 +24,7 @@ from .matching.fit_scorer import JobFitScorer
 from .matching.explainer import JobExplainer
 from .matching.priority import ApplicationPriorityCalculator
 from .matching.deduplicator import deduplicate, filter_applied
-from .apply.resume_generator import ResumeGenerator
-from .apply.cover_letter import CoverLetterGenerator
-from .apply.quality import ApplicationQualityScorer
-from .apply.approval_queue import ApprovalQueue
+from .apply.resume_engine import ResumeEvidenceEngine
 from .alerts.telegram import TelegramAlerter
 
 from .db import create_session, init_models
@@ -96,8 +93,6 @@ async def run_daily() -> Dict:
         fit_scorer = JobFitScorer(candidate_profile, candidate_skills)
         explainer = JobExplainer()
         priority_calc = ApplicationPriorityCalculator()
-        quality_scorer = ApplicationQualityScorer()
-        approval_queue = ApprovalQueue()
 
         # 1. Search
         print("\n[1/12] Searching for jobs...")
@@ -172,104 +167,55 @@ async def run_daily() -> Dict:
 
         # 7. Save to database + create Application records
         print("\n[7/12] Saving to database...")
+        from .application.service import ApplicationService
+        app_service = ApplicationService(session)
+
         for job in matched:
             job_id = job_repo.save(job)
             if job_id:
                 job["id"] = job_id
-                # Create Application record
-                existing_app = app_repo.get_by_job_id(job_id)
-                if not existing_app:
-                    app = app_repo.create(
-                        job_id=job_id,
-                        status=ApplicationStatus.QUALIFIED,
-                        notes=job.get("explanation_short", ""),
-                    )
-                    job["application_id"] = app.id
+                app = app_service.create_application(
+                    job_id=job_id,
+                    notes=job.get("explanation_short", ""),
+                )
+                job["application_id"] = app.id
 
-        # 8. Generate resumes and cover letters
-        print("\n[8/12] Generating documents...")
-        resume_gen = ResumeGenerator()
-        cover_gen = CoverLetterGenerator()
-
+        # 8. Generate application packages via PackageAssembler
+        print("\n[8/12] Generating application packages...")
         max_apps = config["apply"]["max_applications_per_day"]
+
         for job in matched[:max_apps]:
             try:
-                resume_paths = resume_gen.generate(job)
-                cover_path = cover_gen.generate(job)
-                job["resume_path"] = resume_paths.get("pdf", "")
-                job["cover_letter_path"] = cover_path
-
-                # Update application with document paths
                 app_id = job.get("application_id")
-                if app_id:
-                    app = app_repo.get_by_id(app_id)
-                    if app:
-                        app.resume_path = job["resume_path"]
-                        app.cover_letter_path = job["cover_letter_path"]
-                        session.flush()
+                if not app_id:
+                    continue
 
-                print(f"  Generated: {job.get('company', 'Unknown')}")
+                match_report = job.get("match_report")
+                evidence_mapping = job.get("evidence_mapping")
+
+                package = app_service.generate_package(
+                    application_id=app_id,
+                    job=job,
+                    match_report=match_report,
+                    evidence_mapping=evidence_mapping,
+                    candidate_profile=candidate_profile,
+                    candidate_skills=candidate_skills,
+                )
+
+                job["resume_path"] = package.resume_path or ""
+                job["cover_letter_path"] = package.cover_letter_path or ""
+                job["package_status"] = package.status
+
+                print(f"  Package: {job.get('company', 'Unknown')} ({package.status}, quality: {package.quality_score:.0f})")
             except Exception as e:
-                print(f"  Error generating for {job.get('company', 'Unknown')}: {e}")
+                print(f"  Package generation failed for {job.get('company', 'Unknown')}: {e}")
 
-        # 9. Quality check and approval queue
-        print("\n[9/12] Quality checking and queuing...")
-        for job in matched[:max_apps]:
-            resume_text = ""
-            cover_text = ""
-            try:
-                if job.get("resume_path"):
-                    with open(job["resume_path"], encoding="utf-8", errors="ignore") as f:
-                        resume_text = f.read()
-                if job.get("cover_letter_path"):
-                    with open(job["cover_letter_path"], encoding="utf-8", errors="ignore") as f:
-                        cover_text = f.read()
-            except Exception:
-                pass
-
-            quality = quality_scorer.score(
-                job=job,
-                resume_text=resume_text,
-                cover_letter_text=cover_text,
-                candidate_skills=candidate_skills,
-            )
-            job["quality_score"] = quality.to_dict()
-
-            # Update application with quality score
-            app_id = job.get("application_id")
-            if app_id:
-                app = app_repo.get_by_id(app_id)
-                if app:
-                    app.quality_score = quality.overall_score
-                    app_repo.transition(
-                        app_id,
-                        ApplicationStatus.PREPARED,
-                        trigger="agent_action",
-                        details=f"Quality score: {quality.overall_score}",
-                    )
-                    session.flush()
-
-            if resume_text:
-                approval_queue.add_document(
-                    doc_type="resume",
-                    job_title=job.get("title", ""),
-                    company=job.get("company", ""),
-                    content=resume_text,
-                    job_url=job.get("url"),
-                    quality_score=quality.overall_score,
-                )
-            if cover_text:
-                approval_queue.add_document(
-                    doc_type="cover_letter",
-                    job_title=job.get("title", ""),
-                    company=job.get("company", ""),
-                    content=cover_text,
-                    job_url=job.get("url"),
-                    quality_score=quality.overall_score,
-                )
-
-        queue_stats = approval_queue.get_stats()
-        print(f"  Queued: {queue_stats['pending']} documents pending review")
+        # 9. Summary of generated packages
+        print("\n[9/12] Package summary...")
+        waiting = app_service.list_applications(
+            status=ApplicationStatus.WAITING_FOR_REVIEW
+        )
+        print(f"  {len(waiting)} applications ready for review")
 
         # 10. Contact discovery from job descriptions
         print("\n[10/12] Discovering contacts...")
