@@ -22,7 +22,8 @@ from src.models.user import User, Subscription, AuditLog
 from src.models.job import Company, Job, JobRequirement
 from src.models.application import Application, ApplicationEvent, ApplicationDocument
 from src.models.networking import Contact, OutreachMessage, Interview, FollowUpSchedule
-from src.models.policy import AgentPolicy, Outcome
+from src.models.policy import AgentPolicy
+from src.models.outcome import Outcome
 from src.models.candidate import CandidateProfile
 from src.models.usage import UserUsage, OutreachTemplate, MarketSnapshot, SavedSearch
 
