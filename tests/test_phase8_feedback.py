@@ -1,0 +1,96 @@
+"""Tests for Phase 8.3 — Feedback model and repository."""
+import os
+os.environ["TESTING"] = "1"
+
+import pytest
+from src.db import init_models, create_session
+from src.models.feedback import MatchFeedback
+from src.repositories.feedback_repo import FeedbackRepository
+
+
+@pytest.fixture
+def db_session():
+    from src.models.base import Base
+    from src.db import get_engine
+    engine = get_engine()
+    Base.metadata.drop_all(engine)
+    Base.metadata.create_all(engine)
+    session = create_session()
+    yield session
+    session.close()
+
+
+class TestMatchFeedbackModel:
+    def test_create(self, db_session):
+        repo = FeedbackRepository(db_session)
+        fb = repo.create(
+            candidate_id=1, match_id=10, job_id=20, rating=4,
+            reason="Good match on skills",
+        )
+        assert fb.id is not None
+        assert fb.rating == 4
+        assert fb.reason == "Good match on skills"
+
+    def test_invalid_rating(self, db_session):
+        repo = FeedbackRepository(db_session)
+        with pytest.raises(ValueError, match="Rating must be between 1 and 5"):
+            repo.create(candidate_id=1, match_id=10, job_id=20, rating=6)
+
+    def test_get_by_id(self, db_session):
+        repo = FeedbackRepository(db_session)
+        fb = repo.create(candidate_id=1, match_id=10, job_id=20, rating=5)
+        found = repo.get_by_id(fb.id)
+        assert found.id == fb.id
+
+    def test_get_by_match(self, db_session):
+        repo = FeedbackRepository(db_session)
+        repo.create(candidate_id=1, match_id=10, job_id=20, rating=4)
+        repo.create(candidate_id=1, match_id=10, job_id=21, rating=3)
+        fb_list = repo.get_by_match(10)
+        assert len(fb_list) == 2
+
+    def test_get_by_candidate(self, db_session):
+        repo = FeedbackRepository(db_session)
+        repo.create(candidate_id=1, match_id=10, job_id=20, rating=4)
+        repo.create(candidate_id=1, match_id=11, job_id=21, rating=5)
+        repo.create(candidate_id=2, match_id=12, job_id=22, rating=2)
+        fb_list = repo.get_by_candidate(1)
+        assert len(fb_list) == 2
+
+    def test_average_rating(self, db_session):
+        repo = FeedbackRepository(db_session)
+        repo.create(candidate_id=1, match_id=10, job_id=20, rating=3)
+        repo.create(candidate_id=1, match_id=11, job_id=21, rating=5)
+        avg = repo.get_average_rating()
+        assert avg == 4.0
+
+    def test_average_rating_by_candidate(self, db_session):
+        repo = FeedbackRepository(db_session)
+        repo.create(candidate_id=1, match_id=10, job_id=20, rating=2)
+        repo.create(candidate_id=2, match_id=11, job_id=21, rating=5)
+        avg = repo.get_average_rating(candidate_id=1)
+        assert avg == 2.0
+
+    def test_action_distribution(self, db_session):
+        repo = FeedbackRepository(db_session)
+        repo.create(candidate_id=1, match_id=10, job_id=20, rating=4, preferred_action="apply")
+        repo.create(candidate_id=1, match_id=11, job_id=21, rating=5, preferred_action="apply")
+        repo.create(candidate_id=1, match_id=12, job_id=22, rating=2, preferred_action="skip")
+        dist = repo.get_action_distribution()
+        assert dist["apply"] == 2
+        assert dist["skip"] == 1
+
+    def test_recommendation_rate(self, db_session):
+        repo = FeedbackRepository(db_session)
+        repo.create(candidate_id=1, match_id=10, job_id=20, rating=4, recommendation_followed=1)
+        repo.create(candidate_id=1, match_id=11, job_id=21, rating=3, recommendation_followed=1)
+        repo.create(candidate_id=1, match_id=12, job_id=22, rating=2, recommendation_followed=0)
+        rate = repo.get_recommendation_rate()
+        assert rate == 66.7
+
+    def test_missing_signals_summary(self, db_session):
+        repo = FeedbackRepository(db_session)
+        repo.create(candidate_id=1, match_id=10, job_id=20, rating=4, missing_signals="leadership")
+        repo.create(candidate_id=1, match_id=11, job_id=21, rating=5)
+        signals = repo.get_missing_signals_summary()
+        assert signals == ["leadership"]
