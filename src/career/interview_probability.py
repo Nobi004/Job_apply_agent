@@ -2,6 +2,7 @@
 
 Predicts the probability of getting an interview based on
 historical outcomes, job characteristics, and timing.
+Now uses learned weights from CalibrationEngine instead of hardcoded defaults.
 """
 import logging
 from collections import defaultdict
@@ -11,6 +12,7 @@ from typing import Dict, List, Optional
 from sqlalchemy.orm import Session
 
 from ..models.application import Application, ApplicationStatus
+from ..learning.calibration import CalibrationEngine
 
 logger = logging.getLogger(__name__)
 
@@ -20,6 +22,8 @@ class InterviewProbabilityPredictor:
 
     def __init__(self, session: Session):
         self.session = session
+        self._calibration = CalibrationEngine(session)
+        self._weights = self._calibration.get_weights()
 
     def predict(
         self,
@@ -117,7 +121,12 @@ class InterviewProbabilityPredictor:
         return 0.08
 
     def _source_factor(self, source: str) -> float:
-        """Historical interview rate by source."""
+        """Historical interview rate by source — uses learned weights."""
+        source_weights = self._weights.get("source_weights", {})
+        if source in source_weights:
+            return source_weights[source]
+
+        # Fallback: calculate from application history
         stats = (
             self.session.query(
                 Application.status,
@@ -126,10 +135,8 @@ class InterviewProbabilityPredictor:
             .all()
         )
 
-        # Calculate source-specific rate
         source_apps = []
         for (status,) in stats:
-            # This is simplified — in production you'd join with jobs table
             source_apps.append(status)
 
         # Default factors by source type
@@ -193,12 +200,28 @@ class InterviewProbabilityPredictor:
         return "Low probability — skip or deprioritize"
 
     def get_best_timing(self) -> Dict:
-        """Recommend the best day/hour to apply based on historical data."""
-        # Simplified recommendation based on common patterns
+        """Recommend the best day/hour to apply based on learned timing weights."""
+        timing_weights = self._weights.get("timing_weights", {})
+
+        # Determine best time period from learned weights
+        time_scores = {
+            "morning": timing_weights.get("morning", 0.20),
+            "afternoon": timing_weights.get("afternoon", 0.15),
+            "evening": timing_weights.get("evening", 0.10),
+        }
+        best_period = max(time_scores, key=time_scores.get)
+
+        period_to_hours = {
+            "morning": [9, 10, 11],
+            "afternoon": [14, 15, 16],
+            "evening": [19, 20, 21],
+        }
+
         return {
             "best_days": ["Tuesday", "Wednesday", "Thursday"],
-            "best_hours": [9, 10, 11],
+            "best_hours": period_to_hours.get(best_period, [9, 10, 11]),
             "worst_days": ["Saturday", "Sunday"],
             "worst_hours": [0, 1, 2, 22, 23],
-            "note": "Based on general hiring patterns. Will improve with your data.",
+            "best_period": best_period,
+            "note": f"Based on learned timing weights. Best period: {best_period}",
         }
