@@ -156,31 +156,31 @@ class TestStructuredLogging:
         assert "timestamp" in parsed
 
     def test_context_filter(self):
-        from src.logging_config import ContextFilter
+        from src.logging_config import set_request_context, clear_request_context
         import logging
 
-        f = ContextFilter()
+        set_request_context(request_id="test123")
+        from src.logging_config import _context_filter
         record = logging.LogRecord(
             name="test", level=logging.INFO, pathname="", lineno=0,
             msg="test", args=(), exc_info=None,
         )
-        f.set_context(job_id=123, company="Google")
-        f.filter(record)
+        _context_filter.filter(record)
 
-        assert record.job_id == 123
-        assert record.company == "Google"
+        assert record.request_id == "test123"
+        clear_request_context()
 
     def test_clear_context(self):
-        from src.logging_config import ContextFilter
+        from src.logging_config import set_request_context, clear_request_context
         import logging
 
-        f = ContextFilter()
-        f.set_context(job_id=123)
-        f.clear_context()
+        set_request_context(request_id="to_clear")
+        clear_request_context()
 
+        from src.logging_config import _context_filter
         record = logging.LogRecord(
             name="test", level=logging.INFO, pathname="", lineno=0,
             msg="test", args=(), exc_info=None,
         )
-        f.filter(record)
-        assert not hasattr(record, "job_id") or getattr(record, "job_id", None) is None
+        _context_filter.filter(record)
+        assert not hasattr(record, "request_id") or getattr(record, "request_id", None) is None
