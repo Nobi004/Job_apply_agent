@@ -20,6 +20,8 @@ from .routes.ats import router as ats_router
 from .routes.intelligence import router as intelligence_router
 from .routes.outreach import router as outreach_router
 from .routes.orchestration import router as orchestration_router
+from .routes.tracking import router as tracking_router
+from .routes.feedback import router as feedback_router
 from .middleware import RateLimitMiddleware, SecurityHeadersMiddleware
 from .middleware.logging import RequestLoggingMiddleware
 from .deps import get_current_user, require_admin
@@ -76,6 +78,8 @@ app.include_router(ats_router, dependencies=[_auth_required])
 app.include_router(intelligence_router, dependencies=[_auth_required])
 app.include_router(outreach_router, dependencies=[_auth_required])
 app.include_router(orchestration_router, dependencies=[_auth_required])
+app.include_router(tracking_router, dependencies=[_auth_required])
+app.include_router(feedback_router, dependencies=[_auth_required])
 
 
 # ── Global exception handler ───────────────────────────────────────────
@@ -101,3 +105,19 @@ def root():
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+
+@app.get("/metrics")
+def metrics():
+    """Basic metrics endpoint for monitoring."""
+    from ..events.triggers import event_bus
+    events = event_bus.get_history()
+    event_counts = {}
+    for e in events:
+        event_counts[e.name] = event_counts.get(e.name, 0) + 1
+    return {
+        "event_bus": {
+            "total_events": len(events),
+            "by_type": event_counts,
+        }
+    }
