@@ -13,6 +13,7 @@ from ..schemas.application import (
     ApplicationCreate,
     StatusUpdate,
     EventResponse,
+    DocumentResponse,
 )
 
 router = APIRouter(prefix="/applications", tags=["applications"])
@@ -171,3 +172,185 @@ def get_events(app_id: int, repo: ApplicationRepository = Depends(get_repo)):
         raise HTTPException(status_code=404, detail="Application not found")
     events = repo.get_events(app_id)
     return [EventResponse.model_validate(e.__dict__) for e in events]
+
+
+# ── Document Endpoints ──
+
+
+@router.get("/{app_id}/documents", response_model=List[DocumentResponse])
+def get_documents(app_id: int, repo: ApplicationRepository = Depends(get_repo)):
+    """Get all documents for an application."""
+    app = repo.get_by_id(app_id)
+    if not app:
+        raise HTTPException(status_code=404, detail="Application not found")
+    docs = repo.get_documents(app_id)
+    return [DocumentResponse.model_validate(d.__dict__) for d in docs]
+
+
+@router.post("/{app_id}/documents", response_model=DocumentResponse, status_code=201)
+def add_document(
+    app_id: int,
+    doc_type: str,
+    file_path: str,
+    quality_score: int = 0,
+    truth_level: str = "GENERATED",
+    repo: ApplicationRepository = Depends(get_repo),
+):
+    """Add a document to an application."""
+    app = repo.get_by_id(app_id)
+    if not app:
+        raise HTTPException(status_code=404, detail="Application not found")
+    doc = repo.add_document(app_id, doc_type, file_path, quality_score, truth_level)
+    repo.session.commit()
+    return DocumentResponse.model_validate(doc.__dict__)
+
+
+# ── Approval Endpoints ──
+
+
+@router.post("/{app_id}/approve", response_model=ApplicationResponse)
+def approve_application(
+    app_id: int,
+    repo: ApplicationRepository = Depends(get_repo),
+):
+    """Approve an application package (WAITING_FOR_REVIEW → APPROVED)."""
+    app = repo.get_by_id(app_id)
+    if not app:
+        raise HTTPException(status_code=404, detail="Application not found")
+    try:
+        app = repo.transition(
+            app_id,
+            ApplicationStatus.APPROVED,
+            trigger="user_action",
+            details="User approved application package",
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    repo.session.commit()
+    return ApplicationResponse(
+        id=app.id,
+        job_id=app.job_id,
+        status=app.status.value,
+        quality_score=app.quality_score,
+        notes=app.notes,
+        created_at=app.created_at,
+        updated_at=app.updated_at,
+        job_title=app.job.title if app.job else None,
+        company_name=app.job.company_name if app.job else None,
+    )
+
+
+@router.post("/{app_id}/submit", response_model=ApplicationResponse)
+def submit_application(
+    app_id: int,
+    repo: ApplicationRepository = Depends(get_repo),
+):
+    """Submit an application (APPROVED → SUBMITTED)."""
+    app = repo.get_by_id(app_id)
+    if not app:
+        raise HTTPException(status_code=404, detail="Application not found")
+    try:
+        app = repo.transition(
+            app_id,
+            ApplicationStatus.SUBMITTED,
+            trigger="user_action",
+            details="Application submitted",
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    repo.session.commit()
+    return ApplicationResponse(
+        id=app.id,
+        job_id=app.job_id,
+        status=app.status.value,
+        quality_score=app.quality_score,
+        notes=app.notes,
+        applied_at=app.applied_at,
+        created_at=app.created_at,
+        updated_at=app.updated_at,
+        job_title=app.job.title if app.job else None,
+        company_name=app.job.company_name if app.job else None,
+    )
+
+
+@router.post("/{app_id}/reject", response_model=ApplicationResponse)
+def reject_application(
+    app_id: int,
+    reason: str = "",
+    repo: ApplicationRepository = Depends(get_repo),
+):
+    """Reject/withdraw an application."""
+    app = repo.get_by_id(app_id)
+    if not app:
+        raise HTTPException(status_code=404, detail="Application not found")
+    try:
+        app = repo.transition(
+            app_id,
+            ApplicationStatus.REJECTED,
+            trigger="user_action",
+            details=reason or "Application rejected",
+        )
+    except ValueError:
+        try:
+            app = repo.transition(
+                app_id,
+                ApplicationStatus.WITHDRAWN,
+                trigger="user_action",
+                details=reason or "Application withdrawn",
+            )
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+    repo.session.commit()
+    return ApplicationResponse(
+        id=app.id,
+        job_id=app.job_id,
+        status=app.status.value,
+        quality_score=app.quality_score,
+        notes=app.notes,
+        created_at=app.created_at,
+        updated_at=app.updated_at,
+        job_title=app.job.title if app.job else None,
+        company_name=app.job.company_name if app.job else None,
+    )
+
+
+# ── Package Endpoint ──
+
+
+@router.get("/{app_id}/package")
+def get_package(app_id: int, repo: ApplicationRepository = Depends(get_repo)):
+    """Get full package data for an application."""
+    app = repo.get_by_id(app_id)
+    if not app:
+        raise HTTPException(status_code=404, detail="Application not found")
+
+    documents = repo.get_documents(app_id)
+    events = repo.get_events(app_id)
+
+    return {
+        "application_id": app.id,
+        "job_id": app.job_id,
+        "status": app.status.value,
+        "resume_path": app.resume_path,
+        "cover_letter_path": app.cover_letter_path,
+        "resume_version": app.resume_version,
+        "quality_score": app.quality_score,
+        "documents": [
+            {
+                "doc_type": d.doc_type,
+                "file_path": d.file_path,
+                "quality_score": d.quality_score,
+                "truth_level": d.truth_level,
+            }
+            for d in documents
+        ],
+        "events": [
+            {
+                "from_status": e.from_status,
+                "to_status": e.to_status,
+                "trigger": e.trigger,
+                "details": e.details,
+            }
+            for e in events
+        ],
+    }
