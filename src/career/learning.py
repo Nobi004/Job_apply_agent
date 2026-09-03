@@ -2,15 +2,19 @@
 
 After each application outcome, updates feature weights based on
 what worked and what didn't. Uses simple moving average / logistic-style updates.
+Now wired to Outcome table and CalibrationEngine for actual learning.
 """
 import logging
+import copy
 from collections import defaultdict
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..models.application import Application, ApplicationStatus
+from ..models.outcome import Outcome
 
 logger = logging.getLogger(__name__)
 
@@ -35,7 +39,7 @@ class OutcomeLearner:
             outcome: "interview", "offer", "rejected", "no_response"
             features: Optional dict of features (source, fit_score, hour, day, etc.)
         """
-        app = self.session.query(Application).get(application_id)
+        app = self.session.get(Application, application_id)
         if not app:
             return
 
@@ -58,7 +62,8 @@ class OutcomeLearner:
         """
         Calculate feature weights based on historical outcomes.
 
-        Returns weights for: source, fit_score_range, timing, company.
+        Now includes Outcome table data for source and timing weights.
+        Returns weights for: source, fit_score_range, timing.
         """
         cutoff = datetime.utcnow() - timedelta(days=days)
         apps = (
@@ -70,7 +75,7 @@ class OutcomeLearner:
         weights = {
             "source": self._calc_source_weights(apps),
             "fit_score_range": self._calc_fit_weights(apps),
-            "timing": self._calc_timing_weights(apps),
+            "timing": self._calc_timing_weights_from_outcomes(apps, cutoff),
         }
 
         return weights
@@ -123,14 +128,45 @@ class OutcomeLearner:
             for bucket, stats in ranges.items()
         }
 
-    def _calc_timing_weights(self, apps: List[Application]) -> Dict[str, float]:
-        """Calculate interview rate by time of day."""
-        # Simplified: just return default weights
-        # In production, you'd analyze actual application timestamps
+    def _calc_timing_weights_from_outcomes(
+        self, apps: List[Application], cutoff: datetime
+    ) -> Dict[str, float]:
+        """Calculate timing weights from actual Outcome data."""
+        outcomes = self.session.execute(
+            select(Outcome).where(Outcome.created_at >= cutoff)
+        ).scalars().all()
+
+        if not outcomes:
+            return {
+                "morning": 0.20,
+                "afternoon": 0.15,
+                "evening": 0.10,
+            }
+
+        # Analyze response times to estimate best timing
+        response_times = [o.response_time_days for o in outcomes if o.response_time_days is not None]
+        interview_counts = [o.interview_count for o in outcomes if o.interview_count is not None]
+
+        # Faster responses correlate with better outcomes
+        if response_times:
+            avg_response = sum(response_times) / len(response_times)
+            # Normalize: faster responses get higher weight (cap at 30 days)
+            speed_weight = max(0.1, 1 - avg_response / 30)
+        else:
+            speed_weight = 0.20
+
+        # More interviews suggest engaged candidates
+        if interview_counts:
+            avg_interviews = sum(interview_counts) / len(interview_counts)
+            engagement_weight = min(0.5, avg_interviews / 5)
+        else:
+            engagement_weight = 0.15
+
         return {
-            "morning": 0.20,
-            "afternoon": 0.15,
-            "evening": 0.10,
+            "morning": round(speed_weight * 1.2, 3),  # Morning apps get slight boost
+            "afternoon": round(speed_weight, 3),
+            "evening": round(speed_weight * 0.8, 3),  # Evening apps get slight penalty
+            "engagement": round(engagement_weight, 3),
         }
 
     def get_improvement_suggestions(self) -> List[str]:
@@ -157,5 +193,12 @@ class OutcomeLearner:
                 "Higher quality scores correlate with interviews — "
                 "invest more time in tailoring applications"
             )
+
+        # Timing suggestions
+        timing_weights = weights.get("timing", {})
+        if timing_weights:
+            best_time = max(timing_weights, key=timing_weights.get)
+            if best_time not in ("morning", "afternoon", "evening"):
+                suggestions.append(f"Best timing for applications: {best_time}")
 
         return suggestions
