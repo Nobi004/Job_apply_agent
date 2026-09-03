@@ -20,11 +20,15 @@ from ..models.job import Job
 # Valid state transitions
 VALID_TRANSITIONS = {
     ApplicationStatus.DISCOVERED: {ApplicationStatus.QUALIFIED, ApplicationStatus.REJECTED},
-    ApplicationStatus.QUALIFIED: {ApplicationStatus.SHORTLISTED, ApplicationStatus.REJECTED},
+    ApplicationStatus.QUALIFIED: {ApplicationStatus.SHORTLISTED, ApplicationStatus.PREPARED, ApplicationStatus.REJECTED},
     ApplicationStatus.SHORTLISTED: {ApplicationStatus.PREPARED, ApplicationStatus.REJECTED},
-    ApplicationStatus.PREPARED: {ApplicationStatus.READY_TO_APPLY, ApplicationStatus.REJECTED},
+    ApplicationStatus.PREPARED: {ApplicationStatus.READY_TO_APPLY, ApplicationStatus.WAITING_FOR_REVIEW, ApplicationStatus.REJECTED},
     ApplicationStatus.READY_TO_APPLY: {ApplicationStatus.APPLIED, ApplicationStatus.REJECTED, ApplicationStatus.WITHDRAWN},
-    ApplicationStatus.APPLIED: {ApplicationStatus.SCREENING, ApplicationStatus.REJECTED, ApplicationStatus.WITHDRAWN},
+    ApplicationStatus.WAITING_FOR_REVIEW: {ApplicationStatus.APPROVED, ApplicationStatus.REJECTED, ApplicationStatus.WITHDRAWN},
+    ApplicationStatus.APPROVED: {ApplicationStatus.SUBMITTED, ApplicationStatus.WITHDRAWN},
+    ApplicationStatus.APPLIED: {ApplicationStatus.SUBMITTED, ApplicationStatus.SCREENING, ApplicationStatus.REJECTED, ApplicationStatus.WITHDRAWN},
+    ApplicationStatus.SUBMITTED: {ApplicationStatus.VERIFIED, ApplicationStatus.SCREENING, ApplicationStatus.REJECTED},
+    ApplicationStatus.VERIFIED: {ApplicationStatus.SCREENING, ApplicationStatus.INTERVIEW, ApplicationStatus.REJECTED},
     ApplicationStatus.SCREENING: {ApplicationStatus.INTERVIEW, ApplicationStatus.REJECTED},
     ApplicationStatus.INTERVIEW: {ApplicationStatus.TECHNICAL, ApplicationStatus.FINAL, ApplicationStatus.REJECTED},
     ApplicationStatus.TECHNICAL: {ApplicationStatus.FINAL, ApplicationStatus.REJECTED},
