@@ -2,6 +2,7 @@
 import os
 
 from fastapi import Depends, FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from .routes import (
@@ -44,6 +45,15 @@ app = FastAPI(
     version="8.0.0",
     docs_url="/docs",
     redoc_url="/redoc",
+)
+
+# ── CORS (must be first middleware) ──────────────────────────────────────
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:3000"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 # ── Middleware (order matters: last added = first executed) ──────────────

@@ -1,8 +1,10 @@
-import type {Metadata} from "next";
+import type { Metadata } from "next";
+import "./globals.css";
+import { AuthProvider } from "@/lib/auth";
 
 export const metadata: Metadata = {
   title: "CareerOS - AI Career Agent",
-  description: "Optimize your career journey with AI-powered tools",
+  description: "AI-powered career intelligence platform",
 };
 
 export default function RootLayout({
@@ -12,7 +14,9 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <AuthProvider>{children}</AuthProvider>
+      </body>
     </html>
   );
 }
