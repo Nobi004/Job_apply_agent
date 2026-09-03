@@ -2,6 +2,7 @@
 from typing import Optional, List
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from ...db import init_models
@@ -354,3 +355,55 @@ def get_package(app_id: int, repo: ApplicationRepository = Depends(get_repo)):
             for e in events
         ],
     }
+
+
+# ── Outcome Endpoints ──
+
+
+class OutcomeCreate(BaseModel):
+    final_status: str = ""
+    response_time_days: Optional[int] = None
+    interview_count: int = 0
+    offer_salary: Optional[float] = None
+    rejection_reason: str = ""
+    lessons_learned: str = ""
+
+
+@router.post("/{app_id}/outcome", status_code=201)
+def record_outcome(
+    app_id: int,
+    data: OutcomeCreate,
+    db: Session = Depends(get_db),
+):
+    """Record the outcome of an application."""
+    from ...repositories.outcome_repo import OutcomeRepository
+
+    app_repo = ApplicationRepository(db)
+    app = app_repo.get_by_id(app_id)
+    if not app:
+        raise HTTPException(status_code=404, detail="Application not found")
+
+    outcome_repo = OutcomeRepository(db)
+    existing = outcome_repo.get_by_application_id(app_id)
+    if existing:
+        raise HTTPException(status_code=409, detail="Outcome already recorded for this application")
+
+    outcome = outcome_repo.create(
+        application_id=app_id,
+        final_status=data.final_status,
+        response_time_days=data.response_time_days,
+        interview_count=data.interview_count,
+        offer_salary=data.offer_salary,
+        rejection_reason=data.rejection_reason,
+        lessons_learned=data.lessons_learned,
+    )
+    db.commit()
+    return outcome.to_dict()
+
+
+@router.get("/analytics/outcomes")
+def outcome_analytics(db: Session = Depends(get_db)):
+    """Get outcome analytics across all applications."""
+    from ...repositories.outcome_repo import OutcomeRepository
+    outcome_repo = OutcomeRepository(db)
+    return outcome_repo.get_analytics()

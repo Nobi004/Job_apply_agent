@@ -11,7 +11,8 @@ from .candidate import (
 from .job import Company, Job, JobRequirement
 from .application import Application, ApplicationEvent, ApplicationDocument, ApplicationStatus
 from .networking import Contact, OutreachMessage, Interview, FollowUpSchedule
-from .policy import AgentPolicy, Outcome
+from .policy import AgentPolicy
+from .outcome import Outcome
 
 __all__ = [
     "Base",

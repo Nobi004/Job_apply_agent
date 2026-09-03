@@ -33,19 +33,3 @@ class AgentPolicy(Base):
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
-
-
-class Outcome(Base):
-    """Track application outcomes for learning."""
-
-    __tablename__ = "outcomes"
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    application_id = Column(Integer, ForeignKey("applications_v2.id"), nullable=False)
-    final_status = Column(Text)  # offer, rejected, withdrawn
-    response_time_days = Column(Integer)
-    interview_count = Column(Integer, default=0)
-    offer_salary = Column(Float)
-    rejection_reason = Column(Text)
-    lessons_learned = Column(Text)  # What worked/didn't
-    created_at = Column(DateTime, default=datetime.utcnow)
