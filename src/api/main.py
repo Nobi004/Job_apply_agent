@@ -21,7 +21,17 @@ from .routes.intelligence import router as intelligence_router
 from .routes.outreach import router as outreach_router
 from .routes.orchestration import router as orchestration_router
 from .middleware import RateLimitMiddleware, SecurityHeadersMiddleware
+from .middleware.logging import RequestLoggingMiddleware
 from .deps import get_current_user, require_admin
+from ..logging_config import setup_logging, get_logger
+
+# Initialize logging
+_log_json = os.getenv("LOG_JSON", "false").lower() == "true"
+_log_level = os.getenv("LOG_LEVEL", "INFO")
+_log_file = os.getenv("LOG_FILE")
+setup_logging(level=_log_level, json_format=_log_json, log_file=_log_file)
+
+logger = get_logger("careeros.api")
 
 # Auth dependency for router-level protection
 _auth_required = Depends(get_current_user)
@@ -35,6 +45,7 @@ app = FastAPI(
 )
 
 # ── Middleware (order matters: last added = first executed) ──────────────
+app.add_middleware(RequestLoggingMiddleware)
 app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(RateLimitMiddleware, max_requests=100, window_seconds=60)
 
@@ -71,6 +82,7 @@ app.include_router(orchestration_router, dependencies=[_auth_required])
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
     """Catch-all exception handler — never expose internals."""
+    logger.exception("Unhandled exception: %s %s", request.method, request.url.path)
     return JSONResponse(
         status_code=500,
         content={"detail": "Internal server error"},
