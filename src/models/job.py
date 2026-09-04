@@ -40,6 +40,7 @@ class Job(Base):
     __tablename__ = "jobs_v2"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, index=True, nullable=True)  # NULL = global/shared job
     title = Column(Text, nullable=False)
     company_id = Column(Integer, ForeignKey("companies.id"), index=True)
     company_name = Column(Text, nullable=False)  # Denormalized for quick access
@@ -72,7 +73,6 @@ class Job(Base):
     total_score = Column(Float, default=0, index=True)
 
     # Metadata
-    applied = Column(Boolean, default=False)
     applied_at = Column(DateTime)
     created_at = Column(DateTime, default=datetime.utcnow, index=True)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

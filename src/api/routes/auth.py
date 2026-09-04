@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from ...db import init_models
 from ...models.user import User, Subscription
+from ...models.candidate import CandidateProfile
 from ...auth import hash_password, verify_password, create_access_token
 from ..deps import get_db, get_current_user
 from ..schemas.auth import UserCreate, UserLogin, UserResponse, TokenResponse
@@ -33,13 +34,22 @@ def register(data: UserCreate, db: Session = Depends(get_db)):
 
     sub = Subscription(user_id=user.id, plan="free", max_applications_per_month=20)
     db.add(sub)
+
+    profile = CandidateProfile(
+        user_id=user.id,
+        name=data.full_name or data.username,
+        email=data.email,
+    )
+    db.add(profile)
     db.commit()
     db.refresh(user)
+    db.refresh(profile)
 
     token = create_access_token({"sub": str(user.id), "email": user.email})
     return TokenResponse(
         access_token=token,
         user=UserResponse.model_validate(user.__dict__),
+        candidate_id=profile.id,
     )
 
 
@@ -53,10 +63,12 @@ def login(data: UserLogin, db: Session = Depends(get_db)):
     if not user.is_active:
         raise HTTPException(status_code=403, detail="Account is deactivated")
 
+    profile = db.query(CandidateProfile).filter_by(user_id=user.id).first()
     token = create_access_token({"sub": str(user.id), "email": user.email})
     return TokenResponse(
         access_token=token,
         user=UserResponse.model_validate(user.__dict__),
+        candidate_id=profile.id if profile else None,
     )
 
 

@@ -73,3 +73,16 @@ def require_admin(
     if not current_user.is_admin:
         raise HTTPException(status_code=403, detail="Admin access required")
     return current_user
+
+
+def get_current_candidate_id(
+    user_id: int = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+) -> int:
+    """Get the candidate profile ID for the current user."""
+    from ..models.candidate import CandidateProfile
+
+    profile = db.query(CandidateProfile).filter_by(user_id=user_id).first()
+    if not profile:
+        raise HTTPException(status_code=404, detail="Candidate profile not found. Please complete registration.")
+    return profile.id

@@ -19,6 +19,7 @@ class Contact(Base):
     __tablename__ = "contacts"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, nullable=False, index=True)
     company_id = Column(Integer, ForeignKey("companies.id"))
     company_name = Column(Text)  # Denormalized for quick access
     name = Column(Text, nullable=False)
@@ -78,6 +79,7 @@ class FollowUpSchedule(Base):
     __tablename__ = "followup_schedules"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, nullable=False, index=True)
     contact_id = Column(Integer, ForeignKey("contacts.id"), nullable=False)
     contact_name = Column(Text, nullable=False)
     company = Column(Text)

@@ -49,6 +49,7 @@ class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user: UserResponse
+    candidate_id: Optional[int] = None
 
 
 class SubscriptionResponse(BaseModel):
