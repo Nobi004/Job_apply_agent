@@ -1,5 +1,9 @@
 """FastAPI application entry point."""
 import os
+from dotenv import load_dotenv
+
+# Load .env file before any other imports
+load_dotenv()
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
