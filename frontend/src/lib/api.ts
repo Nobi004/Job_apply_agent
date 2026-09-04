@@ -64,6 +64,7 @@ export interface TokenResponse {
   access_token: string;
   token_type: string;
   user: User;
+  candidate_id?: number;
 }
 
 export async function register(data: {

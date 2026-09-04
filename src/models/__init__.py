@@ -13,6 +13,8 @@ from .application import Application, ApplicationEvent, ApplicationDocument, App
 from .networking import Contact, OutreachMessage, Interview, FollowUpSchedule
 from .policy import AgentPolicy
 from .outcome import Outcome
+from .feedback import MatchFeedback
+from .notification import NotificationPreference
 
 __all__ = [
     "Base",
@@ -41,4 +43,8 @@ __all__ = [
     # Policy
     "AgentPolicy",
     "Outcome",
+    # Feedback
+    "MatchFeedback",
+    # Notifications
+    "NotificationPreference",
 ]
