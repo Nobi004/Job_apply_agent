@@ -121,7 +121,7 @@ export default function ApplicationDetailPage() {
               <p className="text-white/50 text-sm mt-1">{app.company_name}</p>
             )}
           </div>
-          <GlassBadge variant="info" className="text-sm px-3 py-1">
+          <GlassBadge variant="info" size="md">
             {formatStatus(app.status)}
           </GlassBadge>
         </div>

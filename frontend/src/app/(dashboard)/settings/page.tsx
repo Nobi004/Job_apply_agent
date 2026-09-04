@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import GlassButton from "@/components/ui/GlassButton";
 import GlassInput from "@/components/ui/GlassInput";
+import GlassBadge from "@/components/ui/GlassBadge";
 import {
   getPolicy,
   updatePolicy,
@@ -371,7 +372,7 @@ export default function SettingsPage() {
                 >
                   {prefsSaving ? "Saving..." : "Save Preferences"}
                 </GlassButton>
-                <GlassButton onClick={handleTestNotification} variant="secondary">
+                <GlassButton onClick={handleTestNotification} variant="ghost">
                   <Bell size={14} />
                   Send Test
                 </GlassButton>

@@ -25,19 +25,19 @@ function StatCard({
   label,
   value,
   sub,
-  icon,
+  Icon,
   color = "text-white",
 }: {
   label: string;
   value: string | number;
   sub?: string;
-  icon: typeof BarChart3;
+  Icon: React.ComponentType<any>;
   color?: string;
 }) {
   return (
     <div className="glass p-4">
       <div className="flex items-center gap-2 mb-2">
-        <icon size={16} className="text-white/30" />
+        <Icon size={16} className="text-white/30" />
         <span className="text-xs text-white/40">{label}</span>
       </div>
       <p className={`text-2xl font-bold ${color}`}>{value}</p>
@@ -132,27 +132,27 @@ export default function AnalyticsPage() {
         <StatCard
           label="Total Applications"
           value={lifecycle?.total_applications ?? 0}
-          icon={Target}
+          Icon={Target}
         />
         <StatCard
           label="Response Rate"
           value={`${Math.round((lifecycle?.response_rate ?? 0) * 100)}%`}
           sub={`${lifecycle?.applied ?? 0} applied`}
-          icon={TrendingUp}
+          Icon={TrendingUp}
           color="text-accent-green"
         />
         <StatCard
           label="Interview Rate"
           value={`${Math.round((lifecycle?.interview_rate ?? 0) * 100)}%`}
           sub={`${lifecycle?.interviewed ?? 0} interviews`}
-          icon={Users}
+          Icon={Users}
           color="text-accent-blue"
         />
         <StatCard
           label="Offer Rate"
           value={`${Math.round((lifecycle?.offer_rate ?? 0) * 100)}%`}
           sub={`${lifecycle?.offers ?? 0} offers`}
-          icon={Zap}
+          Icon={Zap}
           color="text-accent-amber"
         />
       </div>

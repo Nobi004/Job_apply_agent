@@ -161,7 +161,7 @@ export default function JobDetailPage() {
           )}
           {job.url && (
             <a href={job.url} target="_blank" rel="noopener noreferrer">
-              <GlassButton variant="secondary">
+              <GlassButton variant="ghost">
                 <ExternalLink size={16} />
                 View Original
               </GlassButton>
