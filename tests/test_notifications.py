@@ -415,7 +415,7 @@ from src.db import get_engine, create_session
 from src.models.base import Base
 from src.models.user import User, Subscription
 from src.api.main import app
-from src.api.deps import get_current_user
+from src.api.deps import get_current_user, get_current_user_id
 from src.auth import hash_password
 
 
@@ -448,7 +448,11 @@ class TestNotificationRoutes:
             db.close()
             return u
 
+        def override_id():
+            return user_id
+
         app.dependency_overrides[get_current_user] = override
+        app.dependency_overrides[get_current_user_id] = override_id
         return TestClient(app)
 
     def test_get_preferences(self):

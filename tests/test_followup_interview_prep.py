@@ -278,7 +278,7 @@ class TestFollowUpEngineDB:
     """Tests for database-backed follow-up engine."""
 
     def test_schedule_followup_db(self, db_session):
-        engine = FollowUpEngine(session=db_session)
+        engine = FollowUpEngine(session=db_session, user_id=1)
         schedule = engine.schedule_followup(
             contact_id=1,
             contact_name="John",
@@ -292,7 +292,7 @@ class TestFollowUpEngineDB:
         assert schedule.status == "pending"
 
     def test_get_pending_followups_db(self, db_session):
-        engine = FollowUpEngine(session=db_session)
+        engine = FollowUpEngine(session=db_session, user_id=1)
         engine.schedule_followup(
             contact_id=1, contact_name="A", company="X", job_title="R",
         )
@@ -305,7 +305,7 @@ class TestFollowUpEngineDB:
         assert len(pending) == 2
 
     def test_mark_sent_db(self, db_session):
-        engine = FollowUpEngine(session=db_session)
+        engine = FollowUpEngine(session=db_session, user_id=1)
         schedule = engine.schedule_followup(
             contact_id=1, contact_name="A", company="X", job_title="R",
         )
@@ -316,7 +316,7 @@ class TestFollowUpEngineDB:
         assert result.sent_at is not None
 
     def test_mark_completed_db(self, db_session):
-        engine = FollowUpEngine(session=db_session)
+        engine = FollowUpEngine(session=db_session, user_id=1)
         schedule = engine.schedule_followup(
             contact_id=1, contact_name="A", company="X", job_title="R",
         )
@@ -327,7 +327,7 @@ class TestFollowUpEngineDB:
         assert result.status == "completed"
 
     def test_get_stats_db(self, db_session):
-        engine = FollowUpEngine(session=db_session)
+        engine = FollowUpEngine(session=db_session, user_id=1)
         s1 = engine.schedule_followup(
             contact_id=1, contact_name="A", company="X", job_title="R",
         )
@@ -345,7 +345,7 @@ class TestFollowUpEngineDB:
         assert stats["sent"] == 1
 
     def test_get_followup_history_db(self, db_session):
-        engine = FollowUpEngine(session=db_session)
+        engine = FollowUpEngine(session=db_session, user_id=1)
         engine.schedule_followup(
             contact_id=1, contact_name="A", company="X", job_title="R",
         )
@@ -361,7 +361,7 @@ class TestFollowUpEngineDB:
         assert len(filtered) == 1
 
     def test_generate_message_db(self, db_session):
-        engine = FollowUpEngine(session=db_session)
+        engine = FollowUpEngine(session=db_session, user_id=1)
         schedule = engine.schedule_followup(
             contact_id=1,
             contact_name="John",

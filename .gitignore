@@ -20,6 +20,7 @@ data/jobs.db
 data/resumes/
 data/cover_letters/
 data/facebook_auth.json
+data/approval_queue/
 temp_*.json
 *.db
 
@@ -41,6 +42,7 @@ build/
 # ============================================
 node_modules/
 package-lock.json
+frontend/.next/
 
 # ============================================
 # IDE

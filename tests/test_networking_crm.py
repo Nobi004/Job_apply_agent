@@ -35,7 +35,7 @@ def net_session():
 
 class TestNetworkingCRM:
     def test_add_contact(self, net_session):
-        crm = NetworkingCRM(net_session)
+        crm = NetworkingCRM(net_session, user_id=1)
         contact = crm.add_contact(
             name="John Doe",
             role="recruiter",
@@ -49,7 +49,7 @@ class TestNetworkingCRM:
         assert contact.company_name == "Google"
 
     def test_get_contact(self, net_session):
-        crm = NetworkingCRM(net_session)
+        crm = NetworkingCRM(net_session, user_id=1)
         contact = crm.add_contact(name="Jane Smith", role="engineer", notes="test")
         fetched = crm.get_contact(contact.id)
 
@@ -57,20 +57,20 @@ class TestNetworkingCRM:
         assert fetched.name == "Jane Smith"
 
     def test_update_contact(self, net_session):
-        crm = NetworkingCRM(net_session)
+        crm = NetworkingCRM(net_session, user_id=1)
         contact = crm.add_contact(name="Old Name", notes="test")
         updated = crm.update_contact(contact.id, name="New Name")
 
         assert updated.name == "New Name"
 
     def test_delete_contact(self, net_session):
-        crm = NetworkingCRM(net_session)
+        crm = NetworkingCRM(net_session, user_id=1)
         contact = crm.add_contact(name="Delete Me", notes="test")
         assert crm.delete_contact(contact.id) is True
         assert crm.get_contact(contact.id) is None
 
     def test_list_contacts(self, net_session):
-        crm = NetworkingCRM(net_session)
+        crm = NetworkingCRM(net_session, user_id=1)
         crm.add_contact(name="Alice", role="recruiter", company_name="Google", notes="test")
         crm.add_contact(name="Bob", role="engineer", company_name="Meta", notes="test")
 
@@ -81,7 +81,7 @@ class TestNetworkingCRM:
         assert all(c.company_name == "Google" for c in google_contacts)
 
     def test_search_contacts(self, net_session):
-        crm = NetworkingCRM(net_session)
+        crm = NetworkingCRM(net_session, user_id=1)
         crm.add_contact(name="Alice Recruiter", role="recruiter", notes="test")
         crm.add_contact(name="Bob Engineer", role="engineer", notes="test")
 
@@ -90,7 +90,7 @@ class TestNetworkingCRM:
         assert any("Alice" in c.name for c in results)
 
     def test_record_outreach(self, net_session):
-        crm = NetworkingCRM(net_session)
+        crm = NetworkingCRM(net_session, user_id=1)
         contact = crm.add_contact(name="Test Person", notes="test")
         message = crm.record_outreach(
             contact_id=contact.id,
@@ -105,7 +105,7 @@ class TestNetworkingCRM:
         assert contact.last_contacted_at is not None
 
     def test_get_outreach_history(self, net_session):
-        crm = NetworkingCRM(net_session)
+        crm = NetworkingCRM(net_session, user_id=1)
         contact = crm.add_contact(name="History Test", notes="test")
         crm.record_outreach(
             contact_id=contact.id,
@@ -118,7 +118,7 @@ class TestNetworkingCRM:
         assert len(history) >= 1
 
     def test_get_networking_stats(self, net_session):
-        crm = NetworkingCRM(net_session)
+        crm = NetworkingCRM(net_session, user_id=1)
         crm.add_contact(name="Stats Person", role="recruiter", notes="test")
 
         stats = crm.get_networking_stats()

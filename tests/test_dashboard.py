@@ -8,7 +8,7 @@ from src.models.application import Application
 from src.models.application import Application, ApplicationStatus
 from src.models.user import User, Subscription
 from src.api.main import app
-from src.api.deps import get_db, get_current_user
+from src.api.deps import get_db, get_current_user, get_current_user_id
 from src.auth import hash_password
 
 
@@ -42,9 +42,14 @@ def client():
         db.close()
         return u
 
+    def override_get_current_user_id():
+        return user_id
+
     app.dependency_overrides[get_current_user] = override_get_current_user
+    app.dependency_overrides[get_current_user_id] = override_get_current_user_id
     app.dependency_overrides[get_db] = get_db
     with TestClient(app) as c:
+        c.user_id = user_id
         yield c
     app.dependency_overrides.clear()
 
@@ -62,8 +67,8 @@ def populated_db(client):
         db.add(j)
     db.commit()
 
-    app1 = Application(job_id=jobs[0].id, status=ApplicationStatus.APPLIED)
-    app2 = Application(job_id=jobs[1].id, status=ApplicationStatus.INTERVIEW)
+    app1 = Application(user_id=client.user_id, job_id=jobs[0].id, status=ApplicationStatus.APPLIED)
+    app2 = Application(user_id=client.user_id, job_id=jobs[1].id, status=ApplicationStatus.INTERVIEW)
     db.add_all([app1, app2])
     db.commit()
     db.close()
@@ -108,4 +113,4 @@ class TestDashboard:
     def test_version(self, client):
         r = client.get("/version")
         assert r.status_code == 200
-        assert "5.0" in r.json()["version"]
+        assert "9.0" in r.json()["version"]

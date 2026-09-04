@@ -11,4 +11,4 @@ def health_check():
 
 @router.get("/version")
 def version():
-    return {"version": "5.0.0", "name": "CareerOS"}
+    return {"version": "9.0.0", "name": "CareerOS"}

@@ -25,7 +25,7 @@ def db_session():
 class TestOutcomeModel:
     def test_create_outcome(self, db_session):
         app_repo = ApplicationRepository(db_session)
-        app = app_repo.create(job_id=500, status=ApplicationStatus.VERIFIED)
+        app = app_repo.create(user_id=1, job_id=500, status=ApplicationStatus.VERIFIED)
         db_session.commit()
 
         outcome_repo = OutcomeRepository(db_session)
@@ -35,6 +35,7 @@ class TestOutcomeModel:
             response_time_days=14,
             interview_count=3,
             offer_salary=120000.0,
+            user_id=1,
         )
         db_session.commit()
 
@@ -44,7 +45,7 @@ class TestOutcomeModel:
 
     def test_to_dict(self, db_session):
         app_repo = ApplicationRepository(db_session)
-        app = app_repo.create(job_id=501, status=ApplicationStatus.REJECTED)
+        app = app_repo.create(user_id=1, job_id=501, status=ApplicationStatus.REJECTED)
         db_session.commit()
 
         outcome_repo = OutcomeRepository(db_session)
@@ -52,6 +53,7 @@ class TestOutcomeModel:
             application_id=app.id,
             final_status="rejected",
             rejection_reason="Position filled",
+            user_id=1,
         )
         db_session.commit()
 
@@ -61,11 +63,11 @@ class TestOutcomeModel:
 
     def test_get_by_application_id(self, db_session):
         app_repo = ApplicationRepository(db_session)
-        app = app_repo.create(job_id=502, status=ApplicationStatus.VERIFIED)
+        app = app_repo.create(user_id=1, job_id=502, status=ApplicationStatus.VERIFIED)
         db_session.commit()
 
         outcome_repo = OutcomeRepository(db_session)
-        outcome_repo.create(application_id=app.id, final_status="no_response")
+        outcome_repo.create(application_id=app.id, final_status="no_response", user_id=1)
         db_session.commit()
 
         found = outcome_repo.get_by_application_id(app.id)
@@ -76,16 +78,16 @@ class TestOutcomeModel:
         app_repo = ApplicationRepository(db_session)
         apps = []
         for i in range(5):
-            app = app_repo.create(job_id=600 + i, status=ApplicationStatus.VERIFIED)
+            app = app_repo.create(user_id=1, job_id=600 + i, status=ApplicationStatus.VERIFIED)
             apps.append(app)
         db_session.commit()
 
         outcome_repo = OutcomeRepository(db_session)
-        outcome_repo.create(application_id=apps[0].id, final_status="offer", interview_count=3)
-        outcome_repo.create(application_id=apps[1].id, final_status="rejected", interview_count=1)
-        outcome_repo.create(application_id=apps[2].id, final_status="no_response")
-        outcome_repo.create(application_id=apps[3].id, final_status="offer", interview_count=2)
-        outcome_repo.create(application_id=apps[4].id, final_status="rejected", interview_count=0)
+        outcome_repo.create(application_id=apps[0].id, final_status="offer", interview_count=3, user_id=1)
+        outcome_repo.create(application_id=apps[1].id, final_status="rejected", interview_count=1, user_id=1)
+        outcome_repo.create(application_id=apps[2].id, final_status="no_response", user_id=1)
+        outcome_repo.create(application_id=apps[3].id, final_status="offer", interview_count=2, user_id=1)
+        outcome_repo.create(application_id=apps[4].id, final_status="rejected", interview_count=0, user_id=1)
         db_session.commit()
 
         analytics = outcome_repo.get_analytics()
@@ -102,11 +104,11 @@ class TestOutcomeModel:
 
     def test_duplicate_outcome_prevented(self, db_session):
         app_repo = ApplicationRepository(db_session)
-        app = app_repo.create(job_id=700, status=ApplicationStatus.VERIFIED)
+        app = app_repo.create(user_id=1, job_id=700, status=ApplicationStatus.VERIFIED)
         db_session.commit()
 
         outcome_repo = OutcomeRepository(db_session)
-        outcome_repo.create(application_id=app.id, final_status="offer")
+        outcome_repo.create(application_id=app.id, final_status="offer", user_id=1)
         db_session.commit()
 
         existing = outcome_repo.get_by_application_id(app.id)

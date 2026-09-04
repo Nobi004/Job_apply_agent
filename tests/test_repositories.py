@@ -99,7 +99,8 @@ class TestJobRepository:
         assert len(pending) == 1
         assert pending[0].title == "Job 1"
 
-    def test_mark_applied(self, db_session):
+    def test_has_user_applied(self, db_session):
+        from src.models.application import Application, ApplicationStatus
         repo = JobRepository(db_session)
         job_id = repo.save({
             "title": "Test",
@@ -109,25 +110,29 @@ class TestJobRepository:
         })
         db_session.commit()
 
-        repo.mark_applied(job_id)
+        assert not repo.has_user_applied(job_id, user_id=1)
+
+        app = Application(user_id=1, job_id=job_id, status=ApplicationStatus.SUBMITTED)
+        db_session.add(app)
         db_session.commit()
 
-        job = repo.get_by_id(job_id)
-        assert job.applied is True
-        assert job.applied_at is not None
+        assert repo.has_user_applied(job_id, user_id=1)
+        assert not repo.has_user_applied(job_id, user_id=999)
 
-    def test_get_applied_urls(self, db_session):
+    def test_get_user_applied_job_ids(self, db_session):
+        from src.models.application import Application, ApplicationStatus
         repo = JobRepository(db_session)
         repo.save({"title": "Job 1", "company": "A", "url": "https://a.com", "match_score": 80})
         repo.save({"title": "Job 2", "company": "B", "url": "https://b.com", "match_score": 70})
         db_session.commit()
 
-        repo.mark_applied(1)
+        app = Application(user_id=1, job_id=1, status=ApplicationStatus.SUBMITTED)
+        db_session.add(app)
         db_session.commit()
 
-        urls = repo.get_applied_urls()
-        assert "https://a.com" in urls
-        assert "https://b.com" not in urls
+        applied_ids = repo.get_user_applied_job_ids(user_id=1)
+        assert 1 in applied_ids
+        assert 2 not in applied_ids
 
     def test_get_stats(self, db_session):
         repo = JobRepository(db_session)
@@ -155,8 +160,8 @@ class TestJobRepository:
         job = repo.get_by_id(job_id)
         d = repo.to_dict(job)
         assert d["title"] == "AI Engineer"
-        assert d["company"] == "Google"
-        assert d["match_score"] == 85.0
+        assert d["company_name"] == "Google"
+        assert d["total_score"] == 85.0
         assert "python" in d["tags"]
 
 
@@ -172,7 +177,7 @@ class TestApplicationRepository:
         db_session.commit()
 
         app_repo = ApplicationRepository(db_session)
-        app = app_repo.create(job_id=job_id)
+        app = app_repo.create(job_id=job_id, user_id=1)
         assert app.id is not None
         assert app.status == ApplicationStatus.DISCOVERED
 
@@ -186,7 +191,7 @@ class TestApplicationRepository:
         db_session.commit()
 
         app_repo = ApplicationRepository(db_session)
-        app = app_repo.create(job_id=job_id)
+        app = app_repo.create(job_id=job_id, user_id=1)
         db_session.commit()
 
         updated = app_repo.transition(
@@ -207,7 +212,7 @@ class TestApplicationRepository:
         db_session.commit()
 
         app_repo = ApplicationRepository(db_session)
-        app = app_repo.create(job_id=job_id)
+        app = app_repo.create(job_id=job_id, user_id=1)
         db_session.commit()
 
         with pytest.raises(ValueError, match="Invalid transition"):
@@ -226,7 +231,7 @@ class TestApplicationRepository:
         db_session.commit()
 
         app_repo = ApplicationRepository(db_session)
-        app_repo.create(job_id=job_id)
+        app_repo.create(job_id=job_id, user_id=1)
         db_session.commit()
 
         app = app_repo.get_by_job_id(job_id)
@@ -242,7 +247,7 @@ class TestApplicationRepository:
         db_session.commit()
 
         app_repo = ApplicationRepository(db_session)
-        app = app_repo.create(job_id=job_id)
+        app = app_repo.create(job_id=job_id, user_id=1)
         db_session.commit()
 
         doc = app_repo.add_document(
@@ -264,7 +269,7 @@ class TestApplicationRepository:
         db_session.commit()
 
         app_repo = ApplicationRepository(db_session)
-        app = app_repo.create(job_id=job_id)
+        app = app_repo.create(job_id=job_id, user_id=1)
         app_repo.transition(app.id, ApplicationStatus.QUALIFIED)
         db_session.commit()
 
@@ -284,8 +289,8 @@ class TestApplicationRepository:
         app_repo = ApplicationRepository(db_session)
         job1 = job_repo.get_by_url("https://test.com/stats/0")
         job2 = job_repo.get_by_url("https://test.com/stats/1")
-        app_repo.create(job_id=job1.id)
-        app2 = app_repo.create(job_id=job2.id)
+        app_repo.create(job_id=job1.id, user_id=1)
+        app2 = app_repo.create(job_id=job2.id, user_id=1)
         app_repo.transition(app2.id, ApplicationStatus.QUALIFIED)
         db_session.commit()
 

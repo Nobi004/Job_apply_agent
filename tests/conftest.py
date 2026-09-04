@@ -9,8 +9,9 @@ from fastapi.testclient import TestClient
 from src.db import get_engine, init_models, create_session
 from src.models.base import Base
 from src.models.user import User, Subscription
+from src.models.candidate import CandidateProfile
 from src.api.main import app
-from src.api.deps import get_db, get_current_user
+from src.api.deps import get_db, get_current_user, get_current_user_id, get_current_candidate_id
 from src.auth import hash_password, create_access_token
 
 
@@ -35,8 +36,12 @@ def client():
     db.flush()
     sub = Subscription(user_id=user.id, plan="free", max_applications_per_month=100)
     db.add(sub)
+
+    profile = CandidateProfile(user_id=user.id, name="Test User", email="test@example.com")
+    db.add(profile)
     db.commit()
     user_id = user.id
+    profile_id = profile.id
     db.close()
 
     # Create admin user
@@ -50,6 +55,9 @@ def client():
         is_admin=True,
     )
     db.add(admin)
+    db.flush()
+    admin_profile = CandidateProfile(user_id=admin.id, name="Admin User", email="admin@example.com")
+    db.add(admin_profile)
     db.commit()
     admin_id = admin.id
     db.close()
@@ -65,7 +73,15 @@ def client():
         db.close()
         return u
 
+    def override_get_current_user_id():
+        return user_id
+
+    def override_get_current_candidate_id():
+        return profile_id
+
     app.dependency_overrides[get_current_user] = override_get_current_user
+    app.dependency_overrides[get_current_user_id] = override_get_current_user_id
+    app.dependency_overrides[get_current_candidate_id] = override_get_current_candidate_id
     app.dependency_overrides[get_db] = get_db
 
     with TestClient(app) as c:
@@ -73,6 +89,7 @@ def client():
         c.admin_token = admin_token
         c.user_id = user_id
         c.admin_id = admin_id
+        c.profile_id = profile_id
         yield c
 
     app.dependency_overrides.clear()

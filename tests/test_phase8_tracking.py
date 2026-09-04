@@ -41,7 +41,7 @@ class TestTrackingAnalytics:
     def test_lifecycle_summary_with_apps(self, db_session):
         repo = ApplicationRepository(db_session)
         for i in range(5):
-            repo.create(job_id=800 + i, status=ApplicationStatus.QUALIFIED)
+            repo.create(user_id=1, job_id=800 + i, status=ApplicationStatus.QUALIFIED)
         db_session.commit()
 
         ta = TrackingAnalytics(db_session)
@@ -50,7 +50,7 @@ class TestTrackingAnalytics:
 
     def test_event_timeline(self, db_session):
         repo = ApplicationRepository(db_session)
-        app = repo.create(job_id=810, status=ApplicationStatus.QUALIFIED)
+        app = repo.create(user_id=1, job_id=810, status=ApplicationStatus.QUALIFIED)
         db_session.commit()
 
         repo.transition(app.id, ApplicationStatus.PREPARED, "system")
@@ -71,7 +71,7 @@ class TestTrackingAnalytics:
 
     def test_outcome_summary_with_data(self, db_session):
         app_repo = ApplicationRepository(db_session)
-        app = app_repo.create(job_id=820, status=ApplicationStatus.VERIFIED)
+        app = app_repo.create(user_id=1, job_id=820, status=ApplicationStatus.VERIFIED)
         db_session.commit()
 
         outcome_repo = OutcomeRepository(db_session)
@@ -81,6 +81,7 @@ class TestTrackingAnalytics:
             response_time_days=14,
             interview_count=3,
             offer_salary=120000,
+            user_id=1,
         )
         db_session.commit()
 
@@ -93,7 +94,7 @@ class TestTrackingAnalytics:
 
     def test_conversion_funnel(self, db_session):
         repo = ApplicationRepository(db_session)
-        app = repo.create(job_id=830, status=ApplicationStatus.QUALIFIED)
+        app = repo.create(user_id=1, job_id=830, status=ApplicationStatus.QUALIFIED)
         db_session.commit()
 
         repo.transition(app.id, ApplicationStatus.PREPARED, "system")

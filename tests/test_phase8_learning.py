@@ -26,7 +26,7 @@ def db_session():
 class TestOutcomeLearner:
     def test_record_outcome_interview(self, db_session):
         app_repo = ApplicationRepository(db_session)
-        app = app_repo.create(job_id=1000, status=ApplicationStatus.SUBMITTED)
+        app = app_repo.create(user_id=1, job_id=1000, status=ApplicationStatus.SUBMITTED)
         db_session.commit()
 
         learner = OutcomeLearner(db_session)
@@ -38,7 +38,7 @@ class TestOutcomeLearner:
 
     def test_record_outcome_offer(self, db_session):
         app_repo = ApplicationRepository(db_session)
-        app = app_repo.create(job_id=1001, status=ApplicationStatus.SUBMITTED)
+        app = app_repo.create(user_id=1, job_id=1001, status=ApplicationStatus.SUBMITTED)
         db_session.commit()
 
         learner = OutcomeLearner(db_session)
@@ -49,7 +49,7 @@ class TestOutcomeLearner:
 
     def test_record_outcome_rejected(self, db_session):
         app_repo = ApplicationRepository(db_session)
-        app = app_repo.create(job_id=1002, status=ApplicationStatus.SUBMITTED)
+        app = app_repo.create(user_id=1, job_id=1002, status=ApplicationStatus.SUBMITTED)
         db_session.commit()
 
         learner = OutcomeLearner(db_session)
@@ -74,13 +74,14 @@ class TestOutcomeLearner:
         outcome_repo = OutcomeRepository(db_session)
 
         for i in range(5):
-            app = app_repo.create(job_id=1010 + i, status=ApplicationStatus.VERIFIED)
+            app = app_repo.create(user_id=1, job_id=1010 + i, status=ApplicationStatus.VERIFIED)
             db_session.commit()
             outcome_repo.create(
                 application_id=app.id,
                 final_status="offer" if i < 3 else "rejected",
                 response_time_days=10 + i * 3,
                 interview_count=2 if i < 3 else 0,
+                user_id=1,
             )
             db_session.commit()
 

@@ -78,7 +78,7 @@ class TestNewTransitions:
 class TestTransitionsInDB:
     def test_full_approval_flow(self, db_session):
         repo = ApplicationRepository(db_session)
-        app = repo.create(job_id=1, status=ApplicationStatus.QUALIFIED)
+        app = repo.create(user_id=1, job_id=1, status=ApplicationStatus.QUALIFIED)
         db_session.commit()
 
         app = repo.transition(app.id, ApplicationStatus.PREPARED, "system", "Package generated")
@@ -98,7 +98,7 @@ class TestTransitionsInDB:
 
     def test_invalid_transition_raises(self, db_session):
         repo = ApplicationRepository(db_session)
-        app = repo.create(job_id=2, status=ApplicationStatus.QUALIFIED)
+        app = repo.create(user_id=1, job_id=2, status=ApplicationStatus.QUALIFIED)
         db_session.commit()
 
         try:
@@ -109,7 +109,7 @@ class TestTransitionsInDB:
 
     def test_events_recorded_for_new_statuses(self, db_session):
         repo = ApplicationRepository(db_session)
-        app = repo.create(job_id=3, status=ApplicationStatus.QUALIFIED)
+        app = repo.create(user_id=1, job_id=3, status=ApplicationStatus.QUALIFIED)
         db_session.commit()
 
         app = repo.transition(app.id, ApplicationStatus.PREPARED, "system", "Generated")

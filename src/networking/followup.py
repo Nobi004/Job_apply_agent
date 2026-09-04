@@ -85,9 +85,11 @@ class FollowUpEngine:
         self,
         outreach_generator: Optional[OutreachGenerator] = None,
         session: Optional[Session] = None,
+        user_id: Optional[int] = None,
     ):
         self.outreach_generator = outreach_generator or OutreachGenerator()
         self.session = session
+        self._user_id = user_id
         # In-memory fallback
         self._schedules: List[FollowUpScheduleData] = []
         self._reminders: List[FollowUpReminder] = []
@@ -296,6 +298,7 @@ class FollowUpEngine:
         """Save follow-up to database."""
         from ..models.networking import FollowUpSchedule as FollowUpModel
         schedule = FollowUpModel(
+            user_id=self._user_id,
             contact_id=contact_id,
             contact_name=contact_name,
             company=company,

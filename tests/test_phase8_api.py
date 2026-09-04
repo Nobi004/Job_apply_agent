@@ -52,7 +52,7 @@ class TestTrackingAPI:
 
     def test_event_timeline(self, db_session):
         repo = ApplicationRepository(db_session)
-        app = repo.create(job_id=2000, status=ApplicationStatus.QUALIFIED)
+        app = repo.create(user_id=1, job_id=2000, status=ApplicationStatus.QUALIFIED)
         db_session.commit()
         repo.transition(app.id, ApplicationStatus.PREPARED, "system")
         db_session.commit()
@@ -74,13 +74,14 @@ class TestFeedbackAPI:
         fb = repo.create(
             candidate_id=1, match_id=10, job_id=20, rating=4,
             reason="Good match",
+            user_id=1,
         )
         assert fb.id is not None
 
     def test_feedback_stats(self, db_session):
         repo = FeedbackRepository(db_session)
-        repo.create(candidate_id=1, match_id=10, job_id=20, rating=4)
-        repo.create(candidate_id=1, match_id=11, job_id=21, rating=2)
+        repo.create(candidate_id=1, match_id=10, job_id=20, rating=4, user_id=1)
+        repo.create(candidate_id=1, match_id=11, job_id=21, rating=2, user_id=1)
 
         avg = repo.get_average_rating(candidate_id=1)
         assert avg == 3.0
@@ -108,18 +109,20 @@ class TestCalibrationAPI:
         fb_repo = FeedbackRepository(db_session)
 
         for i in range(6):
-            app = app_repo.create(job_id=2010 + i, status=ApplicationStatus.VERIFIED)
+            app = app_repo.create(user_id=1, job_id=2010 + i, status=ApplicationStatus.VERIFIED)
             db_session.commit()
             outcome_repo.create(
                 application_id=app.id,
                 final_status="offer" if i < 3 else "rejected",
                 response_time_days=10,
                 interview_count=2,
+                user_id=1,
             )
             db_session.commit()
             fb_repo.create(
                 candidate_id=1, match_id=i, job_id=2010 + i,
                 rating=4, missing_signals="skills",
+                user_id=1,
             )
 
         cal = CalibrationEngine(db_session)

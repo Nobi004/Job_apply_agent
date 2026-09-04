@@ -56,13 +56,14 @@ class TestCalibrationEngine:
         outcome_repo = OutcomeRepository(db_session)
 
         for i in range(6):
-            app = app_repo.create(job_id=900 + i, status=ApplicationStatus.VERIFIED)
+            app = app_repo.create(user_id=1, job_id=900 + i, status=ApplicationStatus.VERIFIED)
             db_session.commit()
             outcome_repo.create(
                 application_id=app.id,
                 final_status="offer" if i < 3 else "rejected",
                 response_time_days=10 + i * 5,
                 interview_count=2 if i < 3 else 0,
+                user_id=1,
             )
             db_session.commit()
 
@@ -78,6 +79,7 @@ class TestCalibrationEngine:
                 candidate_id=1, match_id=i, job_id=900 + i,
                 rating=2 if i < 3 else 5,
                 missing_signals="leadership" if i < 3 else None,
+                user_id=1,
             )
 
         cal = CalibrationEngine(db_session)
@@ -91,18 +93,20 @@ class TestCalibrationEngine:
         fb_repo = FeedbackRepository(db_session)
 
         for i in range(6):
-            app = app_repo.create(job_id=910 + i, status=ApplicationStatus.VERIFIED)
+            app = app_repo.create(user_id=1, job_id=910 + i, status=ApplicationStatus.VERIFIED)
             db_session.commit()
             outcome_repo.create(
                 application_id=app.id,
                 final_status="offer" if i < 3 else "rejected",
                 response_time_days=10,
                 interview_count=2,
+                user_id=1,
             )
             db_session.commit()
             fb_repo.create(
                 candidate_id=1, match_id=i, job_id=910 + i,
                 rating=4, missing_signals="skills",
+                user_id=1,
             )
 
         cal = CalibrationEngine(db_session)
@@ -121,10 +125,11 @@ class TestCalibrationEngine:
         app_repo = ApplicationRepository(db_session)
         outcome_repo = OutcomeRepository(db_session)
         for i in range(6):
-            app = app_repo.create(job_id=920 + i, status=ApplicationStatus.VERIFIED)
+            app = app_repo.create(user_id=1, job_id=920 + i, status=ApplicationStatus.VERIFIED)
             db_session.commit()
             outcome_repo.create(application_id=app.id, final_status="offer",
-                                response_time_days=10, interview_count=2)
+                                response_time_days=10, interview_count=2,
+                                user_id=1)
             db_session.commit()
 
         cal1 = CalibrationEngine(db_session)

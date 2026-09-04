@@ -22,9 +22,11 @@ class ApplicationService:
         self,
         session,
         candidate_id: int = 1,
+        user_id: int = 1,
     ):
         self._session = session
         self._candidate_id = candidate_id
+        self._user_id = user_id
         self._repo = ApplicationRepository(session)
 
     def create_application(
@@ -32,6 +34,7 @@ class ApplicationService:
         job_id: int,
         status: ApplicationStatus = ApplicationStatus.QUALIFIED,
         notes: str = "",
+        user_id: Optional[int] = None,
     ) -> Application:
         """Create a new application record.
 
@@ -46,6 +49,7 @@ class ApplicationService:
             job_id=job_id,
             status=status,
             notes=notes,
+            user_id=user_id or self._user_id,
         )
         self._session.commit()
 

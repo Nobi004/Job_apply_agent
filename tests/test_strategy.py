@@ -35,11 +35,11 @@ def strategy_session():
 
     from datetime import datetime, timedelta
     apps = [
-        Application(job_id=job1.id, status=ApplicationStatus.INTERVIEW,
+        Application(user_id=1, job_id=job1.id, status=ApplicationStatus.INTERVIEW,
                     applied_at=datetime.utcnow() - timedelta(days=10),
                     response_at=datetime.utcnow() - timedelta(days=8),
                     quality_score=85),
-        Application(job_id=job2.id, status=ApplicationStatus.REJECTED,
+        Application(user_id=1, job_id=job2.id, status=ApplicationStatus.REJECTED,
                     applied_at=datetime.utcnow() - timedelta(days=5),
                     quality_score=60),
     ]

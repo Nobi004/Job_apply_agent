@@ -23,7 +23,7 @@ def db_session():
 class TestDocumentAPI:
     def test_add_and_get_documents(self, db_session):
         repo = ApplicationRepository(db_session)
-        app = repo.create(job_id=100)
+        app = repo.create(user_id=1, job_id=100)
         db_session.commit()
 
         doc = repo.add_document(app.id, "resume", "/data/resumes/test.pdf", 85, "GENERATED")
@@ -38,7 +38,7 @@ class TestDocumentAPI:
 
     def test_document_quality_score(self, db_session):
         repo = ApplicationRepository(db_session)
-        app = repo.create(job_id=101)
+        app = repo.create(user_id=1, job_id=101)
         db_session.commit()
 
         doc = repo.add_document(app.id, "resume", "/data/test.pdf", 90, "VERIFIED")
@@ -52,7 +52,7 @@ class TestDocumentAPI:
 class TestApprovalFlow:
     def test_full_approval_flow(self, db_session):
         repo = ApplicationRepository(db_session)
-        app = repo.create(job_id=200, status=ApplicationStatus.QUALIFIED)
+        app = repo.create(user_id=1, job_id=200, status=ApplicationStatus.QUALIFIED)
         db_session.commit()
 
         # PREPARED → WAITING_FOR_REVIEW
@@ -83,7 +83,7 @@ class TestApprovalFlow:
 
     def test_reject_from_waiting(self, db_session):
         repo = ApplicationRepository(db_session)
-        app = repo.create(job_id=201, status=ApplicationStatus.QUALIFIED)
+        app = repo.create(user_id=1, job_id=201, status=ApplicationStatus.QUALIFIED)
         db_session.commit()
 
         repo.transition(app.id, ApplicationStatus.PREPARED, "system")
@@ -98,7 +98,7 @@ class TestApprovalFlow:
 
     def test_events_track_full_flow(self, db_session):
         repo = ApplicationRepository(db_session)
-        app = repo.create(job_id=202, status=ApplicationStatus.QUALIFIED)
+        app = repo.create(user_id=1, job_id=202, status=ApplicationStatus.QUALIFIED)
         db_session.commit()
 
         repo.transition(app.id, ApplicationStatus.PREPARED, "system")
