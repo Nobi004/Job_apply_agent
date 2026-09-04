@@ -14,6 +14,7 @@ PROVIDERS = {
     "anthropic": "src.ai.providers.anthropic.AnthropicClient",
     "ollama": "src.ai.providers.ollama.OllamaClient",
     "litellm": "src.ai.providers.litellm.LiteLLMClient",
+    "openrouter": "src.ai.providers.openrouter.OpenRouterClient",
 }
 
 
@@ -31,7 +32,7 @@ def create_client(
     """
     provider = provider or os.getenv("LLM_PROVIDER", "ollama")
     model = model or os.getenv("LLM_MODEL", "")
-    api_key = api_key or os.getenv("LLM_API_KEY", "")
+    api_key = api_key or os.getenv("LLM_API_KEY", "") or os.getenv("OPENROUTER_API_KEY", "")
     base_url = base_url or os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
 
     if provider not in PROVIDERS:
@@ -50,6 +51,9 @@ def create_client(
     elif provider == "litellm":
         from .litellm import LiteLLMClient
         return LiteLLMClient(model=model, api_key=api_key, **kwargs)
+    elif provider == "openrouter":
+        from .openrouter import OpenRouterClient
+        return OpenRouterClient(model=model, api_key=api_key, **kwargs)
 
     raise ValueError(f"Provider {provider} not implemented")
 

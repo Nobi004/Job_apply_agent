@@ -39,7 +39,7 @@ def load_config() -> dict:
     config["llm"] = {
         "provider": os.getenv("LLM_PROVIDER", "ollama"),
         "model": os.getenv("LLM_MODEL", ""),
-        "api_key": _get_secret("LLM_API_KEY"),
+        "api_key": _get_secret("LLM_API_KEY") or _get_secret("OPENROUTER_API_KEY"),
         "base_url": os.getenv("OLLAMA_BASE_URL", "http://localhost:11434"),
         "max_tokens": int(os.getenv("LLM_MAX_TOKENS", "2000")),
         "temperature": float(os.getenv("LLM_TEMPERATURE", "0.7")),
