@@ -2,16 +2,15 @@
 
 Market intelligence, salary negotiation, and skill trend endpoints.
 """
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from typing import Any, Dict, List, Optional
 
 from src.intelligence import MarketIntelligence, SalaryNegotiator, SkillTrends
+from ..deps import get_current_user_id, get_current_candidate_id
 
 router = APIRouter(prefix="/intelligence", tags=["Market Intelligence"])
 
-
-# ── Request/Response Models ──
 
 class JobData(BaseModel):
     title: str = ""
@@ -43,10 +42,11 @@ class TrendAnalysisRequest(BaseModel):
     timeframe_months: int = 6
 
 
-# ── Endpoints ──
-
 @router.post("/market/analyze")
-async def analyze_market(request: MarketAnalysisRequest):
+async def analyze_market(
+    request: MarketAnalysisRequest,
+    user_id: int = Depends(get_current_user_id),
+):
     """Analyze job market from scraped data."""
     analyzer = MarketIntelligence()
     jobs = [j.model_dump() for j in request.jobs]
@@ -55,7 +55,10 @@ async def analyze_market(request: MarketAnalysisRequest):
 
 
 @router.post("/negotiate")
-async def generate_negotiation(request: NegotiationRequest):
+async def generate_negotiation(
+    request: NegotiationRequest,
+    user_id: int = Depends(get_current_user_id),
+):
     """Generate salary negotiation strategy."""
     negotiator = SalaryNegotiator()
     plan = negotiator.negotiate(
@@ -67,7 +70,10 @@ async def generate_negotiation(request: NegotiationRequest):
 
 
 @router.post("/trends/analyze")
-async def analyze_trends(request: TrendAnalysisRequest):
+async def analyze_trends(
+    request: TrendAnalysisRequest,
+    user_id: int = Depends(get_current_user_id),
+):
     """Analyze skill demand trends."""
     analyzer = SkillTrends()
     jobs = [j.model_dump() for j in request.jobs]
@@ -76,11 +82,7 @@ async def analyze_trends(request: TrendAnalysisRequest):
     return report.to_dict()
 
 
-# ── Application Package ──
-
-
 class ApplyPackageRequest(BaseModel):
-    candidate_id: int = 1
     form_fields: Optional[List[Dict[str, str]]] = None
 
 
@@ -88,12 +90,10 @@ class ApplyPackageRequest(BaseModel):
 async def generate_apply_package(
     job_id: int,
     request: ApplyPackageRequest,
+    user_id: int = Depends(get_current_user_id),
+    candidate_id: int = Depends(get_current_candidate_id),
 ):
-    """Generate a complete application package for a job.
-
-    Assembles resume strategy, cover letter, screening answers,
-    and validates the package for submission.
-    """
+    """Generate a complete application package for a job."""
     from src.db import create_session
     from src.models.job import Job
     from src.repositories.candidate_repo import CandidateRepository
@@ -106,8 +106,8 @@ async def generate_apply_package(
             raise HTTPException(status_code=404, detail="Job not found")
 
         candidate_repo = CandidateRepository(session)
-        profile, skills = candidate_repo.build_scoring_profile(request.candidate_id)
-        prefs = candidate_repo.get_preferences(request.candidate_id)
+        profile, skills = candidate_repo.build_scoring_profile(candidate_id)
+        prefs = candidate_repo.get_preferences(candidate_id)
 
         preferences = {}
         if prefs:

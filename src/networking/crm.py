@@ -19,8 +19,9 @@ logger = logging.getLogger(__name__)
 class NetworkingCRM:
     """Contact management and relationship tracking."""
 
-    def __init__(self, session: Session):
+    def __init__(self, session: Session, user_id: Optional[int] = None):
         self.session = session
+        self._user_id = user_id
 
     def add_contact(
         self,
@@ -50,6 +51,7 @@ class NetworkingCRM:
             Created Contact object.
         """
         contact = Contact(
+            user_id=self._user_id,
             name=name,
             role=role,
             email=email,
@@ -97,15 +99,10 @@ class NetworkingCRM:
         role: Optional[str] = None,
         limit: int = 50,
     ) -> List[Contact]:
-        """
-        List contacts with optional filters.
-
-        Args:
-            company_name: Filter by company name.
-            role: Filter by role type.
-            limit: Max results.
-        """
+        """List contacts with optional filters, scoped to user."""
         query = self.session.query(Contact)
+        if self._user_id is not None:
+            query = query.filter(Contact.user_id == self._user_id)
 
         if company_name:
             query = query.filter(

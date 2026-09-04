@@ -8,6 +8,7 @@ from ...db import get_db
 from ...repositories.feedback_repo import FeedbackRepository
 from ...learning.calibration import CalibrationEngine
 from ...events.triggers import event_bus, Events
+from ..deps import get_current_user_id, get_current_candidate_id
 
 router = APIRouter()
 
@@ -26,12 +27,15 @@ class FeedbackCreateRequest(BaseModel):
 @router.post("/career/feedback")
 def create_feedback(
     request: FeedbackCreateRequest,
+    user_id: int = Depends(get_current_user_id),
+    candidate_id: int = Depends(get_current_candidate_id),
     db: Session = Depends(get_db),
 ):
     """Record match feedback for calibration."""
     repo = FeedbackRepository(db)
     fb = repo.create(
-        candidate_id=1,
+        user_id=user_id,
+        candidate_id=candidate_id,
         match_id=request.match_id,
         job_id=request.job_id,
         rating=request.rating,
@@ -58,20 +62,23 @@ def create_feedback(
 
 @router.get("/career/feedback/stats")
 def get_feedback_stats(
+    user_id: int = Depends(get_current_user_id),
+    candidate_id: int = Depends(get_current_candidate_id),
     db: Session = Depends(get_db),
 ):
-    """Get feedback statistics."""
+    """Get feedback statistics for current user."""
     repo = FeedbackRepository(db)
     return {
-        "average_rating": repo.get_average_rating(candidate_id=1),
-        "action_distribution": repo.get_action_distribution(candidate_id=1),
-        "recommendation_rate": repo.get_recommendation_rate(candidate_id=1),
-        "missing_signals": repo.get_missing_signals_summary(candidate_id=1),
+        "average_rating": repo.get_average_rating(candidate_id=candidate_id),
+        "action_distribution": repo.get_action_distribution(candidate_id=candidate_id),
+        "recommendation_rate": repo.get_recommendation_rate(candidate_id=candidate_id),
+        "missing_signals": repo.get_missing_signals_summary(candidate_id=candidate_id),
     }
 
 
 @router.post("/career/calibrate")
 def run_calibration(
+    user_id: int = Depends(get_current_user_id),
     db: Session = Depends(get_db),
 ):
     """Run calibration from outcomes and feedback."""
@@ -82,6 +89,7 @@ def run_calibration(
 
 @router.get("/career/calibration/weights")
 def get_calibration_weights(
+    user_id: int = Depends(get_current_user_id),
     db: Session = Depends(get_db),
 ):
     """Get current learned weights."""

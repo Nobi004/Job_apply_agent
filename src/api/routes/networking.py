@@ -9,7 +9,7 @@ from ...networking.crm import NetworkingCRM
 from ...networking.outreach import OutreachGenerator, OutreachContext, OutreachType
 from ...networking.followup import FollowUpEngine
 from ...networking.interview_prep import InterviewPrepEngine
-from ..deps import get_db
+from ..deps import get_db, get_current_user_id
 from ..schemas.networking import (
     ContactCreate,
     ContactResponse,
@@ -23,9 +23,12 @@ from ..schemas.networking import (
 router = APIRouter(prefix="/networking", tags=["networking"])
 
 
-def get_crm(db: Session = Depends(get_db)) -> NetworkingCRM:
+def get_crm(
+    user_id: int = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+) -> NetworkingCRM:
     init_models()
-    return NetworkingCRM(db)
+    return NetworkingCRM(db, user_id=user_id)
 
 
 def _contact_response(c) -> ContactResponse:
@@ -40,11 +43,9 @@ def _contact_response(c) -> ContactResponse:
 @router.get("/contacts", response_model=List[ContactResponse])
 def list_contacts(
     company: str = Query(None),
-    page: int = Query(1, ge=1),
-    limit: int = Query(20, ge=1, le=100),
     crm: NetworkingCRM = Depends(get_crm),
 ):
-    """List contacts with optional company filter."""
+    """List contacts for current user."""
     contacts = crm.list_contacts(company_name=company)
     return [_contact_response(c) for c in contacts]
 
@@ -54,7 +55,7 @@ def create_contact(
     data: ContactCreate,
     crm: NetworkingCRM = Depends(get_crm),
 ):
-    """Create a new contact."""
+    """Create a new contact for current user."""
     contact = crm.add_contact(
         name=data.name,
         role=data.role or "",
@@ -67,26 +68,34 @@ def create_contact(
 
 
 @router.get("/contacts/{contact_id}", response_model=ContactResponse)
-def get_contact(contact_id: int, crm: NetworkingCRM = Depends(get_crm)):
-    """Get contact by ID."""
+def get_contact(
+    contact_id: int,
+    user_id: int = Depends(get_current_user_id),
+    crm: NetworkingCRM = Depends(get_crm),
+):
+    """Get contact by ID (must belong to current user)."""
     contact = crm.get_contact(contact_id)
-    if not contact:
+    if not contact or contact.user_id != user_id:
         raise HTTPException(status_code=404, detail="Contact not found")
     return _contact_response(contact)
 
 
 @router.delete("/contacts/{contact_id}", status_code=204)
-def delete_contact(contact_id: int, crm: NetworkingCRM = Depends(get_crm)):
-    """Delete a contact."""
+def delete_contact(
+    contact_id: int,
+    user_id: int = Depends(get_current_user_id),
+    crm: NetworkingCRM = Depends(get_crm),
+):
+    """Delete a contact (must belong to current user)."""
     contact = crm.get_contact(contact_id)
-    if not contact:
+    if not contact or contact.user_id != user_id:
         raise HTTPException(status_code=404, detail="Contact not found")
     crm.delete_contact(contact_id)
 
 
 @router.post("/outreach/generate", response_model=OutreachResponse)
 def generate_outreach(data: OutreachRequest):
-    """Generate outreach message."""
+    """Generate outreach message (stateless, no user scoping needed)."""
     try:
         outreach_type = OutreachType(data.outreach_type)
     except ValueError:
@@ -113,12 +122,16 @@ def generate_outreach(data: OutreachRequest):
 @router.get("/followups", response_model=List[FollowUpResponse])
 def list_followups(
     status: str = Query("pending"),
+    user_id: int = Depends(get_current_user_id),
     db: Session = Depends(get_db),
 ):
-    """List follow-up schedules."""
+    """List follow-up schedules for current user."""
     init_models()
     from ...models.networking import FollowUpSchedule
-    query = db.query(FollowUpSchedule).filter(FollowUpSchedule.status == status)
+    query = db.query(FollowUpSchedule).filter(
+        FollowUpSchedule.user_id == user_id,
+        FollowUpSchedule.status == status,
+    )
     followups = query.all()
     return [FollowUpResponse.model_validate(f.__dict__) for f in followups]
 
@@ -126,9 +139,10 @@ def list_followups(
 @router.post("/followups", response_model=FollowUpResponse, status_code=201)
 def create_followup(
     data: FollowUpCreate,
+    user_id: int = Depends(get_current_user_id),
     db: Session = Depends(get_db),
 ):
-    """Create a follow-up schedule."""
+    """Create a follow-up schedule for current user."""
     init_models()
     engine = FollowUpEngine()
     followup = engine.schedule_followup(
@@ -139,10 +153,10 @@ def create_followup(
         priority=data.priority,
         notes=data.notes,
     )
-    # Persist to DB
     from ...models.networking import FollowUpSchedule
     schedule = FollowUpSchedule(
-        contact_id=data.contact_id,
+        user_id=user_id,
+        contact_id=data.contact_id or 0,
         contact_name=data.contact_name,
         company=data.company,
         job_title=data.job_title,
@@ -157,7 +171,10 @@ def create_followup(
 
 
 @router.post("/interview-prep", response_model=InterviewPrepResponse)
-def generate_interview_prep(data: dict):
+def generate_interview_prep(
+    data: dict,
+    user_id: int = Depends(get_current_user_id),
+):
     """Generate interview prep kit."""
     engine = InterviewPrepEngine()
     kit = engine.generate_prep_kit(
