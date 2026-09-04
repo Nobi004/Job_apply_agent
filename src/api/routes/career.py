@@ -8,30 +8,39 @@ from ...career.strategy import CareerStrategyAgent
 from ...career.recommendations import JobRecommendationEngine
 from ...career.interview_probability import InterviewProbabilityPredictor
 from ...career.graph import CareerGraph
-from ..deps import get_db
+from ..deps import get_db, get_current_user_id
 
 router = APIRouter(prefix="/career", tags=["career"])
 
 
 @router.get("/analytics")
-def get_analytics(db: Session = Depends(get_db)):
-    """Get career analytics."""
+def get_analytics(
+    user_id: int = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+):
+    """Get career analytics for current user."""
     init_models()
     analytics = CareerAnalytics(db)
     return analytics.get_overview()
 
 
 @router.get("/strategy")
-def get_strategy(db: Session = Depends(get_db)):
-    """Get career strategy recommendations."""
+def get_strategy(
+    user_id: int = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+):
+    """Get career strategy recommendations for current user."""
     init_models()
     agent = CareerStrategyAgent(db)
     return agent.get_strategy()
 
 
 @router.get("/recommendations")
-def get_recommendations(db: Session = Depends(get_db)):
-    """Get job recommendations."""
+def get_recommendations(
+    user_id: int = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+):
+    """Get job recommendations for current user."""
     init_models()
     from ...repositories.job_repo import JobRepository
     job_repo = JobRepository(db)
@@ -41,10 +50,9 @@ def get_recommendations(db: Session = Depends(get_db)):
 
 
 @router.get("/graph")
-def get_graph():
+def get_graph(user_id: int = Depends(get_current_user_id)):
     """Get career graph."""
     graph = CareerGraph()
-    # Build default graph
     from ...career.graph import CareerNode, CareerEdge
     roles = [
         ("junior_ml", "Junior ML Engineer", 1),
@@ -72,7 +80,11 @@ def get_graph():
 
 
 @router.post("/predict-interview")
-def predict_interview(data: dict, db: Session = Depends(get_db)):
+def predict_interview(
+    data: dict,
+    user_id: int = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+):
     """Predict interview probability for a job."""
     init_models()
     predictor = InterviewProbabilityPredictor(db)

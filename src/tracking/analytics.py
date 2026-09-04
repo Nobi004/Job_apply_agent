@@ -1,8 +1,4 @@
-"""Tracking Analytics — event-based lifecycle tracking and outcome analytics.
-
-Provides analytics over application events, outcomes, and the full
-application lifecycle from discovery to outcome.
-"""
+"""Tracking Analytics — event-based lifecycle tracking and outcome analytics."""
 import logging
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional
@@ -20,15 +16,25 @@ logger = logging.getLogger(__name__)
 class TrackingAnalytics:
     """Analytics over application lifecycle events and outcomes."""
 
-    def __init__(self, session: Session):
+    def __init__(self, session: Session, user_id: Optional[int] = None):
         self._session = session
+        self._user_id = user_id
+
+    def _user_filter(self, model):
+        """Return a filter clause for user scoping if user_id is set."""
+        if self._user_id is not None:
+            return model.user_id == self._user_id
+        return True
 
     def get_lifecycle_summary(self, days: int = 90) -> Dict[str, Any]:
         """Get summary of application lifecycle over time period."""
         cutoff = datetime.utcnow() - timedelta(days=days)
 
         apps = self._session.execute(
-            select(Application).where(Application.created_at >= cutoff)
+            select(Application).where(
+                self._user_filter(Application),
+                Application.created_at >= cutoff,
+            )
         ).scalars().all()
 
         total = len(apps)
@@ -90,7 +96,10 @@ class TrackingAnalytics:
         cutoff = datetime.utcnow() - timedelta(days=days)
 
         outcomes = self._session.execute(
-            select(Outcome).where(Outcome.created_at >= cutoff)
+            select(Outcome).where(
+                self._user_filter(Outcome),
+                Outcome.created_at >= cutoff,
+            )
         ).scalars().all()
 
         total = len(outcomes)
@@ -125,7 +134,10 @@ class TrackingAnalytics:
         cutoff = datetime.utcnow() - timedelta(days=days)
 
         apps = self._session.execute(
-            select(Application).where(Application.created_at >= cutoff)
+            select(Application).where(
+                self._user_filter(Application),
+                Application.created_at >= cutoff,
+            )
         ).scalars().all()
 
         total = len(apps)

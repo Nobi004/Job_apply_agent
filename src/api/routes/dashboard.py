@@ -1,48 +1,51 @@
 """Dashboard analytics routes."""
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
+from sqlalchemy import func
 
 from ...db import init_models
 from ...models.application import Application, ApplicationStatus
 from ...models.job import Job
 from ...models.networking import Contact, FollowUpSchedule
-from ..deps import get_db
+from ..deps import get_db, get_current_user_id
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
 
 
 @router.get("/stats")
-def get_dashboard_stats(db: Session = Depends(get_db)):
-    """Get dashboard overview statistics."""
+def get_dashboard_stats(
+    user_id: int = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+):
+    """Get dashboard overview statistics for current user."""
     init_models()
 
     total_jobs = db.query(Job).count()
-    total_applications = db.query(Application).count()
-    total_contacts = db.query(Contact).count()
+    total_applications = db.query(Application).filter(Application.user_id == user_id).count()
+    total_contacts = db.query(Contact).filter(Contact.user_id == user_id).count()
     pending_followups = db.query(FollowUpSchedule).filter(
-        FollowUpSchedule.status == "pending"
+        FollowUpSchedule.user_id == user_id,
+        FollowUpSchedule.status == "pending",
     ).count()
 
-    # Applications by status
     status_counts = {}
     for status in ApplicationStatus:
-        count = db.query(Application).filter(Application.status == status).count()
+        count = db.query(Application).filter(
+            Application.user_id == user_id,
+            Application.status == status,
+        ).count()
         if count > 0:
             status_counts[status.value] = count
 
-    # Jobs by source
     source_counts = {}
-    from sqlalchemy import func
     sources = db.query(Job.source, func.count(Job.id)).group_by(Job.source).all()
     for source, count in sources:
         if source:
             source_counts[source] = count
 
-    # Average match score
     avg_score_result = db.query(func.avg(Job.total_score)).scalar()
     avg_score = round(float(avg_score_result or 0), 1)
 
-    # Conversion rate (applications / jobs)
     conversion_rate = round(total_applications / total_jobs * 100, 1) if total_jobs > 0 else 0
 
     return {
@@ -58,8 +61,11 @@ def get_dashboard_stats(db: Session = Depends(get_db)):
 
 
 @router.get("/pipeline")
-def get_pipeline_view(db: Session = Depends(get_db)):
-    """Get pipeline funnel view."""
+def get_pipeline_view(
+    user_id: int = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+):
+    """Get pipeline funnel view for current user."""
     init_models()
 
     stages = [
@@ -74,20 +80,26 @@ def get_pipeline_view(db: Session = Depends(get_db)):
 
     funnel = []
     for label, status in stages:
-        count = db.query(Application).filter(Application.status == status).count()
+        count = db.query(Application).filter(
+            Application.user_id == user_id,
+            Application.status == status,
+        ).count()
         funnel.append({"stage": label, "count": count})
 
     return {"funnel": funnel}
 
 
 @router.get("/activity")
-def get_recent_activity(db: Session = Depends(get_db)):
-    """Get recent activity feed."""
+def get_recent_activity(
+    user_id: int = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+):
+    """Get recent activity feed for current user."""
     init_models()
 
-    recent_apps = db.query(Application).order_by(
-        Application.created_at.desc()
-    ).limit(10).all()
+    recent_apps = db.query(Application).filter(
+        Application.user_id == user_id,
+    ).order_by(Application.created_at.desc()).limit(10).all()
 
     activity = []
     for app in recent_apps:
