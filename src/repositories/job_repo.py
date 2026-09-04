@@ -9,6 +9,7 @@ from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 
 from ..models.job import Job, Company
+from ..models.application import Application
 
 
 class JobRepository:
@@ -18,10 +19,7 @@ class JobRepository:
         self.session = session
 
     def save(self, job_data: Dict[str, Any]) -> Optional[int]:
-        """Save a job from pipeline dict. Returns job ID or None if duplicate.
-
-        Replaces legacy save_job().
-        """
+        """Save a job from pipeline dict. Returns job ID or None if duplicate."""
         url = job_data.get("url", "")
         if not url:
             return None
@@ -46,10 +44,8 @@ class JobRepository:
             remote=job_data.get("remote", True),
             tags=tags,
             total_score=job_data.get("match_score", 0),
-            applied=job_data.get("applied", False),
         )
 
-        # Set fit score breakdown if available
         fit = job_data.get("fit_breakdown", {})
         if fit:
             job.role_fit = fit.get("role_fit", 0)
@@ -78,52 +74,56 @@ class JobRepository:
         """Get job by ID."""
         return self.session.get(Job, job_id)
 
-    def get_all(self) -> List[Job]:
-        """Get all jobs ordered by creation date."""
+    def get_all(self, page: int = 1, limit: int = 20) -> List[Job]:
+        """Get all jobs ordered by creation date (paginated)."""
+        offset = (page - 1) * limit
         result = self.session.execute(
-            select(Job).order_by(Job.created_at.desc())
+            select(Job).order_by(Job.created_at.desc()).offset(offset).limit(limit)
         )
         return list(result.scalars().all())
 
-    def get_pending(self, min_score: float = 50) -> List[Job]:
-        """Get pending (not applied) jobs with score >= min_score."""
-        result = self.session.execute(
-            select(Job)
-            .where(Job.applied == False)
-            .where(Job.total_score >= min_score)
-            .order_by(Job.total_score.desc())
-        )
-        return list(result.scalars().all())
+    def count_all(self) -> int:
+        """Count total jobs."""
+        return self.session.execute(select(func.count(Job.id))).scalar() or 0
 
-    def get_applied_urls(self) -> set:
-        """Get all applied job URLs. Replaces legacy get_applied_urls()."""
+    def has_user_applied(self, job_id: int, user_id: int) -> bool:
+        """Check if a user has applied to a job."""
         result = self.session.execute(
-            select(Job.url).where(Job.applied == True)
+            select(func.count(Application.id)).where(
+                Application.job_id == job_id,
+                Application.user_id == user_id,
+            )
+        )
+        return (result.scalar() or 0) > 0
+
+    def get_user_applied_job_ids(self, user_id: int) -> set:
+        """Get all job IDs the user has applied to."""
+        result = self.session.execute(
+            select(Application.job_id).where(Application.user_id == user_id)
         )
         return {row[0] for row in result.all()}
 
-    def mark_applied(
-        self,
-        job_id: int,
-        resume_path: str = "",
-        cover_letter_path: str = "",
-    ) -> None:
-        """Mark a job as applied. Replaces legacy mark_applied()."""
-        job = self.get_by_id(job_id)
-        if job:
-            job.applied = True
-            job.applied_at = datetime.utcnow()
-            self.session.flush()
+    def get_pending(self, min_score: float = 50, user_id: int = None) -> List[Job]:
+        """Get jobs with score >= min_score, optionally excluding those user applied to."""
+        query = select(Job).where(Job.total_score >= min_score)
+        if user_id is not None:
+            applied_ids = self.get_user_applied_job_ids(user_id)
+            if applied_ids:
+                query = query.where(Job.id.notin_(applied_ids))
+        result = self.session.execute(query.order_by(Job.total_score.desc()))
+        return list(result.scalars().all())
 
-    def get_stats(self) -> Dict[str, int]:
-        """Get job statistics. Replaces legacy get_stats()."""
+    def get_stats(self, user_id: int = None) -> Dict[str, int]:
+        """Get job statistics."""
         total = self.session.execute(select(func.count(Job.id))).scalar() or 0
         matched = self.session.execute(
             select(func.count(Job.id)).where(Job.total_score >= 50)
         ).scalar() or 0
-        applied = self.session.execute(
-            select(func.count(Job.id)).where(Job.applied == True)
-        ).scalar() or 0
+        applied = 0
+        if user_id is not None:
+            applied = self.session.execute(
+                select(func.count(Application.id)).where(Application.user_id == user_id)
+            ).scalar() or 0
         return {
             "total_jobs": total,
             "matched": matched,
@@ -131,31 +131,40 @@ class JobRepository:
             "pending": total - applied,
         }
 
-    def to_dict(self, job: Job) -> Dict[str, Any]:
-        """Convert Job model to pipeline-compatible dict."""
+    def get_by_source(self, source: str) -> List[Job]:
+        """Get all jobs from a specific source."""
+        result = self.session.execute(
+            select(Job).where(Job.source == source).order_by(Job.created_at.desc())
+        )
+        return list(result.scalars().all())
+
+    def to_dict(self, job: Job, user_id: int = None) -> Dict[str, Any]:
+        """Convert Job model to dict. Annotates with applied status if user_id provided."""
+        applied = False
+        if user_id is not None:
+            applied = self.has_user_applied(job.id, user_id)
         return {
             "id": job.id,
             "title": job.title,
-            "company": job.company_name,
+            "company_name": job.company_name,
             "location": job.location,
             "url": job.url,
             "source": job.source,
             "description": job.description or "",
-            "salary": f"{job.salary_min}-{job.salary_max}" if job.salary_min else "",
             "remote": job.remote,
-            "tags": job.tags.split(",") if job.tags else [],
-            "match_score": job.total_score,
-            "applied": job.applied,
-            "fit_breakdown": {
-                "role_fit": job.role_fit,
-                "skill_fit": job.skill_fit,
-                "experience_fit": job.experience_fit,
-                "seniority_fit": job.seniority_fit,
-                "location_fit": job.location_fit,
-                "compensation_fit": job.compensation_fit,
-                "domain_fit": job.domain_fit,
-                "company_fit": job.company_fit,
-                "sponsorship_fit": job.sponsorship_fit,
-                "career_growth": job.career_growth,
-            },
+            "tags": job.tags,
+            "total_score": job.total_score,
+            "applied": applied,
+            "role_fit": job.role_fit,
+            "skill_fit": job.skill_fit,
+            "experience_fit": job.experience_fit,
+            "seniority_fit": job.seniority_fit,
+            "location_fit": job.location_fit,
+            "compensation_fit": job.compensation_fit,
+            "domain_fit": job.domain_fit,
+            "company_fit": job.company_fit,
+            "sponsorship_fit": job.sponsorship_fit,
+            "career_growth": job.career_growth,
+            "interview_probability": None,
+            "created_at": job.created_at.isoformat() if job.created_at else None,
         }

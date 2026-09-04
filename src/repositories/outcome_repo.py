@@ -20,6 +20,7 @@ class OutcomeRepository:
     def create(
         self,
         application_id: int,
+        user_id: int,
         final_status: str = "",
         response_time_days: Optional[int] = None,
         interview_count: int = 0,
@@ -30,6 +31,7 @@ class OutcomeRepository:
         """Create a new outcome record."""
         outcome = Outcome(
             application_id=application_id,
+            user_id=user_id,
             final_status=final_status,
             response_time_days=response_time_days,
             interview_count=interview_count,
@@ -41,25 +43,32 @@ class OutcomeRepository:
         self.session.flush()
         return outcome
 
-    def get_by_id(self, outcome_id: int) -> Optional[Outcome]:
-        return self.session.get(Outcome, outcome_id)
+    def get_by_id(self, outcome_id: int, user_id: int = None) -> Optional[Outcome]:
+        outcome = self.session.get(Outcome, outcome_id)
+        if outcome and user_id is not None and outcome.user_id != user_id:
+            return None
+        return outcome
 
-    def get_by_application_id(self, application_id: int) -> Optional[Outcome]:
-        result = self.session.execute(
-            select(Outcome).where(Outcome.application_id == application_id)
-        )
+    def get_by_application_id(self, application_id: int, user_id: int = None) -> Optional[Outcome]:
+        query = select(Outcome).where(Outcome.application_id == application_id)
+        if user_id is not None:
+            query = query.where(Outcome.user_id == user_id)
+        result = self.session.execute(query)
         return result.scalar_one_or_none()
 
-    def get_all(self) -> List[Outcome]:
-        result = self.session.execute(
-            select(Outcome).order_by(Outcome.created_at.desc())
-        )
+    def get_all(self, user_id: int = None) -> List[Outcome]:
+        query = select(Outcome)
+        if user_id is not None:
+            query = query.where(Outcome.user_id == user_id)
+        result = self.session.execute(query.order_by(Outcome.created_at.desc()))
         return list(result.scalars().all())
 
-    def get_analytics(self) -> Dict[str, any]:
-        """Calculate outcome analytics."""
+    def get_analytics(self, user_id: int = None) -> Dict[str, any]:
+        """Calculate outcome analytics, optionally scoped to user."""
+        base_filter = [Outcome.user_id == user_id] if user_id else []
+
         total = self.session.execute(
-            select(func.count(Outcome.id))
+            select(func.count(Outcome.id)).where(*base_filter)
         ).scalar() or 0
 
         if total == 0:
@@ -73,23 +82,23 @@ class OutcomeRepository:
             }
 
         responded = self.session.execute(
-            select(func.count(Outcome.id)).where(Outcome.final_status != "no_response")
+            select(func.count(Outcome.id)).where(Outcome.final_status != "no_response", *base_filter)
         ).scalar() or 0
 
         interviews = self.session.execute(
-            select(func.count(Outcome.id)).where(Outcome.interview_count > 0)
+            select(func.count(Outcome.id)).where(Outcome.interview_count > 0, *base_filter)
         ).scalar() or 0
 
         offers = self.session.execute(
-            select(func.count(Outcome.id)).where(Outcome.final_status == "offer")
+            select(func.count(Outcome.id)).where(Outcome.final_status == "offer", *base_filter)
         ).scalar() or 0
 
         avg_response = self.session.execute(
-            select(func.avg(Outcome.response_time_days)).where(Outcome.response_time_days.isnot(None))
+            select(func.avg(Outcome.response_time_days)).where(Outcome.response_time_days.isnot(None), *base_filter)
         ).scalar() or 0
 
         avg_interviews = self.session.execute(
-            select(func.avg(Outcome.interview_count))
+            select(func.avg(Outcome.interview_count)).where(*base_filter)
         ).scalar() or 0
 
         return {

@@ -18,6 +18,7 @@ class FeedbackRepository:
 
     def create(
         self,
+        user_id: int,
         candidate_id: int,
         match_id: int,
         job_id: int,
@@ -33,6 +34,7 @@ class FeedbackRepository:
             raise ValueError("Rating must be between 1 and 5")
 
         fb = MatchFeedback(
+            user_id=user_id,
             candidate_id=candidate_id,
             match_id=match_id,
             job_id=job_id,

@@ -46,6 +46,7 @@ class ApplicationRepository:
     def create(
         self,
         job_id: int,
+        user_id: int,
         status: ApplicationStatus = ApplicationStatus.DISCOVERED,
         resume_path: str = "",
         cover_letter_path: str = "",
@@ -55,6 +56,7 @@ class ApplicationRepository:
         """Create a new application record."""
         app = Application(
             job_id=job_id,
+            user_id=user_id,
             status=status,
             resume_path=resume_path,
             cover_letter_path=cover_letter_path,
@@ -64,37 +66,45 @@ class ApplicationRepository:
         self.session.add(app)
         self.session.flush()
 
-        # Record creation event
         self._add_event(app.id, None, status.value, "system", "Application created")
-
         return app
 
-    def get_by_id(self, app_id: int) -> Optional[Application]:
-        """Get application by ID."""
-        return self.session.get(Application, app_id)
+    def get_by_id(self, app_id: int, user_id: int = None) -> Optional[Application]:
+        """Get application by ID, optionally scoped to user."""
+        app = self.session.get(Application, app_id)
+        if app and user_id is not None and app.user_id != user_id:
+            return None
+        return app
 
-    def get_by_job_id(self, job_id: int) -> Optional[Application]:
-        """Get application by job ID."""
-        result = self.session.execute(
-            select(Application).where(Application.job_id == job_id)
-        )
+    def get_by_job_id(self, job_id: int, user_id: int = None) -> Optional[Application]:
+        """Get application by job ID, optionally scoped to user."""
+        query = select(Application).where(Application.job_id == job_id)
+        if user_id is not None:
+            query = query.where(Application.user_id == user_id)
+        result = self.session.execute(query)
         return result.scalar_one_or_none()
 
-    def get_all(self) -> List[Application]:
-        """Get all applications."""
-        result = self.session.execute(
-            select(Application).order_by(Application.created_at.desc())
-        )
+    def get_all(self, user_id: int = None) -> List[Application]:
+        """Get all applications, optionally scoped to user."""
+        query = select(Application)
+        if user_id is not None:
+            query = query.where(Application.user_id == user_id)
+        result = self.session.execute(query.order_by(Application.created_at.desc()))
         return list(result.scalars().all())
 
-    def get_by_status(self, status: ApplicationStatus) -> List[Application]:
-        """Get applications by status."""
-        result = self.session.execute(
-            select(Application)
-            .where(Application.status == status)
-            .order_by(Application.created_at.desc())
-        )
+    def get_by_status(self, status: ApplicationStatus, user_id: int = None) -> List[Application]:
+        """Get applications by status, optionally scoped to user."""
+        query = select(Application).where(Application.status == status)
+        if user_id is not None:
+            query = query.where(Application.user_id == user_id)
+        result = self.session.execute(query.order_by(Application.created_at.desc()))
         return list(result.scalars().all())
+
+    def count_by_user(self, user_id: int) -> int:
+        """Count applications for a user."""
+        return self.session.execute(
+            select(func.count(Application.id)).where(Application.user_id == user_id)
+        ).scalar() or 0
 
     def transition(
         self,
@@ -103,20 +113,7 @@ class ApplicationRepository:
         trigger: str = "user_action",
         details: str = "",
     ) -> Optional[Application]:
-        """Transition application to new status with validation.
-
-        Args:
-            app_id: Application ID.
-            new_status: Target status.
-            trigger: What caused the transition (user_action, agent_action, system).
-            details: Additional details about the transition.
-
-        Returns:
-            Updated Application or None if invalid transition.
-
-        Raises:
-            ValueError: If transition is not valid.
-        """
+        """Transition application to new status with validation."""
         app = self.get_by_id(app_id)
         if not app:
             return None
@@ -134,7 +131,6 @@ class ApplicationRepository:
         app.status = new_status
         app.updated_at = datetime.utcnow()
 
-        # Set timestamp fields based on status
         if new_status == ApplicationStatus.APPLIED:
             app.applied_at = datetime.utcnow()
         elif new_status == ApplicationStatus.INTERVIEW:
@@ -144,7 +140,6 @@ class ApplicationRepository:
 
         self._add_event(app_id, old_status, new_status.value, trigger, details)
         self.session.flush()
-
         return app
 
     def add_document(
@@ -185,14 +180,14 @@ class ApplicationRepository:
         )
         return list(result.scalars().all())
 
-    def get_stats(self) -> Dict[str, int]:
-        """Get application statistics by status."""
+    def get_stats(self, user_id: int = None) -> Dict[str, int]:
+        """Get application statistics by status, optionally scoped to user."""
         stats = {}
         for status in ApplicationStatus:
-            count = self.session.execute(
-                select(func.count(Application.id)).where(Application.status == status)
-            ).scalar() or 0
-            stats[status.value] = count
+            query = select(func.count(Application.id)).where(Application.status == status)
+            if user_id is not None:
+                query = query.where(Application.user_id == user_id)
+            stats[status.value] = self.session.execute(query).scalar() or 0
         stats["total"] = sum(stats.values())
         return stats
 
