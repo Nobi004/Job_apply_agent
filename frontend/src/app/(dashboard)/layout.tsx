@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import GlassSidebar from "@/components/ui/GlassSidebar";
-import { Bell } from "lucide-react";
+import ErrorBoundary from "@/components/ui/ErrorBoundary";
+import { Bell, Menu, X } from "lucide-react";
 
 export default function DashboardLayout({
   children,
@@ -13,6 +14,7 @@ export default function DashboardLayout({
 }) {
   const { user, loading, logout } = useAuth();
   const router = useRouter();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
     if (!loading && !user) {
@@ -23,7 +25,10 @@ export default function DashboardLayout({
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <div className="w-8 h-8 border-2 border-accent-blue border-t-transparent rounded-full animate-spin" />
+        <div className="glass p-8 text-center">
+          <div className="w-8 h-8 border-2 border-accent-blue border-t-transparent rounded-full animate-spin mx-auto" />
+          <p className="mt-4 text-white/50 text-sm">Loading...</p>
+        </div>
       </div>
     );
   }
@@ -32,13 +37,43 @@ export default function DashboardLayout({
 
   return (
     <div className="min-h-screen">
-      <GlassSidebar onLogout={logout} />
+      {/* Mobile menu toggle */}
+      <button
+        onClick={() => setSidebarOpen(!sidebarOpen)}
+        className="fixed top-4 left-4 z-50 glass-sm p-2 rounded-xl lg:hidden"
+      >
+        {sidebarOpen ? (
+          <X size={20} className="text-white/70" />
+        ) : (
+          <Menu size={20} className="text-white/70" />
+        )}
+      </button>
+
+      {/* Mobile overlay */}
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 bg-black/50 z-30 lg:hidden"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+
+      {/* Sidebar */}
+      <div
+        className={`
+          fixed left-0 top-0 z-40 h-screen
+          transition-transform duration-300
+          lg:translate-x-0
+          ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
+        `}
+      >
+        <GlassSidebar onLogout={logout} />
+      </div>
 
       {/* Main content area */}
-      <div className="ml-64">
+      <div className="lg:ml-64">
         {/* Top bar */}
-        <header className="glass-sm sticky top-0 z-30 px-8 py-4 flex items-center justify-between">
-          <div>
+        <header className="glass-sm sticky top-0 z-20 px-4 sm:px-8 py-4 flex items-center justify-between">
+          <div className="ml-10 lg:ml-0">
             <h2 className="text-lg font-semibold text-white">
               Welcome, {user.full_name || user.username}
             </h2>
@@ -58,7 +93,9 @@ export default function DashboardLayout({
         </header>
 
         {/* Page content */}
-        <main className="p-8">{children}</main>
+        <main className="p-4 sm:p-8">
+          <ErrorBoundary>{children}</ErrorBoundary>
+        </main>
       </div>
     </div>
   );
