@@ -3,33 +3,45 @@
 import { useEffect, useState } from "react";
 import StatsGrid from "@/components/dashboard/StatsGrid";
 import PipelineFunnel from "@/components/dashboard/PipelineFunnel";
+import StrategyCard from "@/components/dashboard/StrategyCard";
+import ActivityFeed from "@/components/dashboard/ActivityFeed";
 import {
   getDashboardStats,
   getDashboardPipeline,
+  getDashboardActivity,
   getCareerAnalytics,
+  getCareerStrategy,
   DashboardStats,
   PipelineStage,
   CareerAnalytics,
+  CareerStrategy,
+  ActivityItem,
 } from "@/lib/api";
 
 export default function CareerHomePage() {
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [pipeline, setPipeline] = useState<PipelineStage[]>([]);
   const [analytics, setAnalytics] = useState<CareerAnalytics | null>(null);
+  const [strategy, setStrategy] = useState<CareerStrategy | null>(null);
+  const [activities, setActivities] = useState<ActivityItem[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     async function loadData() {
       try {
-        const [statsRes, pipelineRes, analyticsRes] = await Promise.allSettled([
+        const results = await Promise.allSettled([
           getDashboardStats(),
           getDashboardPipeline(),
           getCareerAnalytics(),
+          getCareerStrategy(),
+          getDashboardActivity(),
         ]);
 
-        if (statsRes.status === "fulfilled") setStats(statsRes.value);
-        if (pipelineRes.status === "fulfilled") setPipeline(pipelineRes.value.funnel);
-        if (analyticsRes.status === "fulfilled") setAnalytics(analyticsRes.value);
+        if (results[0].status === "fulfilled") setStats(results[0].value);
+        if (results[1].status === "fulfilled") setPipeline(results[1].value.funnel);
+        if (results[2].status === "fulfilled") setAnalytics(results[2].value);
+        if (results[3].status === "fulfilled") setStrategy(results[3].value);
+        if (results[4].status === "fulfilled") setActivities(results[4].value.activity);
       } finally {
         setLoading(false);
       }
@@ -40,14 +52,18 @@ export default function CareerHomePage() {
   if (loading) {
     return (
       <div className="space-y-6">
-        {/* Shimmer stats */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {[1, 2, 3, 4].map((i) => (
             <div key={i} className="glass p-5 h-28 shimmer rounded-glass" />
           ))}
         </div>
-        {/* Shimmer funnel */}
-        <div className="glass p-6 h-64 shimmer rounded-glass" />
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2 glass h-64 shimmer rounded-glass" />
+          <div className="space-y-4">
+            <div className="glass h-48 shimmer rounded-glass" />
+            <div className="glass h-48 shimmer rounded-glass" />
+          </div>
+        </div>
       </div>
     );
   }
@@ -69,11 +85,14 @@ export default function CareerHomePage() {
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Left column: Pipeline */}
         <div className="lg:col-span-2">
           <PipelineFunnel stages={pipeline} />
         </div>
+
+        {/* Right column: Strategy + Activity */}
         <div className="space-y-4">
-          {/* Quick Stats Card */}
+          {/* Quick Stats */}
           <div className="glass p-5">
             <h3 className="text-sm font-semibold text-white/80 mb-3">
               Quick Stats
@@ -106,6 +125,12 @@ export default function CareerHomePage() {
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Bottom row: Strategy + Activity */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <StrategyCard strategy={strategy} />
+        <ActivityFeed activities={activities} />
       </div>
     </div>
   );
