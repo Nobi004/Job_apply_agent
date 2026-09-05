@@ -43,6 +43,7 @@ build/
 node_modules/
 package-lock.json
 frontend/.next/
+frontend/next-env.d.ts
 
 # ============================================
 # IDE
