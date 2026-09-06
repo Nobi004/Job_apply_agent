@@ -8,47 +8,59 @@ from typing import Callable, Optional
 from fastapi import Request, Response
 from starlette.middleware.base import BaseHTTPMiddleware
 
+from .rate_limiter import RateLimiter
+
 
 class RateLimitMiddleware(BaseHTTPMiddleware):
-    """Simple in-memory rate limiter.
+    """Rate limiter middleware with Redis backend and in-memory fallback.
 
     Limits requests per client IP within a sliding window.
+    Uses Redis sorted sets when available, falls back to in-memory dict.
+    Redis client is lazily resolved from app.state on each request.
     """
 
-    def __init__(self, app, max_requests: int = 60, window_seconds: int = 60):
+    def __init__(self, app, max_requests: int = 100, window_seconds: int = 60):
         super().__init__(app)
         self.max_requests = max_requests
         self.window_seconds = window_seconds
-        self._requests: dict = defaultdict(list)
+        self._limiter = RateLimiter(
+            redis_client=None,
+            max_requests=max_requests,
+            window_seconds=window_seconds,
+        )
+
+    def _get_redis_client(self, request: Request):
+        """Get Redis client from app.state (set during lifespan startup)."""
+        return getattr(request.app.state, "redis", None)
 
     async def dispatch(self, request: Request, call_next: Callable) -> Response:
         client_ip = self._get_client_ip(request)
-        now = time.time()
-        cutoff = now - self.window_seconds
+        key = f"rate_limit:{client_ip}"
 
-        # Clean old entries
-        self._requests[client_ip] = [
-            t for t in self._requests[client_ip] if t > cutoff
-        ]
+        # Lazily resolve Redis on first request
+        if self._limiter._redis is None:
+            redis_client = self._get_redis_client(request)
+            if redis_client is not None:
+                self._limiter._redis = redis_client
 
-        if len(self._requests[client_ip]) >= self.max_requests:
+        is_limited, retry_after = self._limiter.is_rate_limited(key)
+
+        if is_limited:
             return Response(
                 content='{"detail":"Rate limit exceeded. Try again later."}',
                 status_code=429,
                 media_type="application/json",
                 headers={
-                    "Retry-After": str(self.window_seconds),
+                    "Retry-After": str(retry_after),
                     "X-RateLimit-Limit": str(self.max_requests),
                     "X-RateLimit-Remaining": "0",
                 },
             )
 
-        self._requests[client_ip].append(now)
-        remaining = self.max_requests - len(self._requests[client_ip])
-
         response = await call_next(request)
+        remaining = max(0, self._limiter.max_requests - self._limiter.count_attempts(key))
         response.headers["X-RateLimit-Limit"] = str(self.max_requests)
-        response.headers["X-RateLimit-Remaining"] = str(max(0, remaining))
+        response.headers["X-RateLimit-Remaining"] = str(remaining)
         return response
 
     def _get_client_ip(self, request: Request) -> str:
@@ -59,13 +71,12 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 
     def get_usage(self, client_ip: str) -> dict:
         """Get current usage for a client."""
-        now = time.time()
-        cutoff = now - self.window_seconds
-        recent = [t for t in self._requests[client_ip] if t > cutoff]
+        key = f"rate_limit:{client_ip}"
+        count = self._limiter.count_attempts(key)
         return {
             "client_ip": client_ip,
-            "requests_in_window": len(recent),
+            "requests_in_window": count,
             "max_requests": self.max_requests,
             "window_seconds": self.window_seconds,
-            "remaining": max(0, self.max_requests - len(recent)),
+            "remaining": max(0, self.max_requests - count),
         }
