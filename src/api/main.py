@@ -51,8 +51,22 @@ _auth_required = Depends(get_current_user)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Application lifespan: startup and shutdown."""
+    """Application lifespan: startup validation and shutdown."""
+    from ..config import get_settings
     from ..db import init_models, create_session
+
+    # ── Fail-fast startup validation ─────────────────────────────────────
+    settings = get_settings()
+    logger.info("Settings loaded (env=%s)", settings.environment)
+    if settings.environment == "production":
+        if not settings.jwt_secret_key:
+            logger.critical("JWT_SECRET_KEY is not set — refusing to start")
+            raise RuntimeError("JWT_SECRET_KEY is required in production")
+        if settings.jwt_secret_key == "":
+            logger.critical("JWT_SECRET_KEY is empty — refusing to start")
+            raise RuntimeError("JWT_SECRET_KEY cannot be empty in production")
+
+    # ── Database ──────────────────────────────────────────────────────────
     db_url = os.getenv("DATABASE_URL", "sqlite")
     if "sqlite" in db_url:
         init_models()
@@ -60,6 +74,7 @@ async def lifespan(app: FastAPI):
     else:
         logger.info("PostgreSQL: using Alembic migrations (run entrypoint.sh)")
 
+    # ── Scheduler ─────────────────────────────────────────────────────────
     from ..scheduler.personalized_scheduler import PersonalizedScheduler
     try:
         app.state.scheduler = PersonalizedScheduler(create_session)
