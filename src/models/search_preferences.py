@@ -12,7 +12,7 @@ class SearchPreferences(Base):
     __tablename__ = "search_preferences"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True, unique=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True, unique=True)
 
     # Schedule
     frequency = Column(Text, nullable=False, default="daily")  # daily, every_2_days

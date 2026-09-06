@@ -20,7 +20,7 @@ class AgentPolicy(Base):
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     user_id = Column(Integer, nullable=False, index=True)
-    candidate_id = Column(Integer, ForeignKey("candidate_profiles.id"), nullable=False)
+    candidate_id = Column(Integer, ForeignKey("candidate_profiles.id", ondelete="CASCADE"), nullable=False)
     name = Column(Text, nullable=False)
     max_applications_per_day = Column(Integer, default=10)
     min_match_score = Column(Float, default=70)

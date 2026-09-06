@@ -74,8 +74,8 @@ class Application(Base):
     __tablename__ = "applications_v2"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
-    job_id = Column(Integer, ForeignKey("jobs_v2.id"), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    job_id = Column(Integer, ForeignKey("jobs_v2.id", ondelete="CASCADE"), nullable=False, index=True)
     status = Column(Enum(ApplicationStatus), default=ApplicationStatus.DISCOVERED, index=True)
     resume_path = Column(Text)
     cover_letter_path = Column(Text)
@@ -136,7 +136,7 @@ class ApplicationEvent(Base):
     __tablename__ = "application_events"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    application_id = Column(Integer, ForeignKey("applications_v2.id"), nullable=False)
+    application_id = Column(Integer, ForeignKey("applications_v2.id", ondelete="CASCADE"), nullable=False)
     from_status = Column(Text)
     to_status = Column(Text, nullable=False)
     trigger = Column(Text)  # user_action, agent_action, system
@@ -152,7 +152,7 @@ class ApplicationDocument(Base):
     __tablename__ = "application_documents"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    application_id = Column(Integer, ForeignKey("applications_v2.id"), nullable=False)
+    application_id = Column(Integer, ForeignKey("applications_v2.id", ondelete="CASCADE"), nullable=False)
     doc_type = Column(Text, nullable=False)  # resume, cover_letter, recruiter_message
     file_path = Column(Text, nullable=False)
     quality_score = Column(Integer)  # 0-100

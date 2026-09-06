@@ -42,7 +42,7 @@ class Job(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     user_id = Column(Integer, index=True, nullable=True)  # NULL = global/shared job
     title = Column(Text, nullable=False)
-    company_id = Column(Integer, ForeignKey("companies.id"), index=True)
+    company_id = Column(Integer, ForeignKey("companies.id", ondelete="SET NULL"), index=True)
     company_name = Column(Text, nullable=False)  # Denormalized for quick access
     location = Column(Text)
     url = Column(Text, unique=True, index=True)
@@ -92,7 +92,7 @@ class JobRequirement(Base):
     __tablename__ = "job_requirements"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    job_id = Column(Integer, ForeignKey("jobs_v2.id"), nullable=False)
+    job_id = Column(Integer, ForeignKey("jobs_v2.id", ondelete="CASCADE"), nullable=False)
     category = Column(Text)  # required, preferred, nice_to_have
     skill_name = Column(Text, nullable=False)
     min_years = Column(Float)

@@ -12,7 +12,7 @@ class UserUsage(Base):
     __tablename__ = "user_usage"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     feature = Column(String(100), nullable=False)
     count = Column(Integer, nullable=False, default=1)
     last_used = Column(DateTime, nullable=True)
@@ -35,7 +35,7 @@ class OutreachTemplate(Base):
     __tablename__ = "outreach_templates"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     name = Column(String(255), nullable=False)
     channel = Column(String(50), nullable=False)
     subject_template = Column(String(500), nullable=True)
@@ -90,7 +90,7 @@ class SavedSearch(Base):
     __tablename__ = "saved_searches"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     name = Column(String(255), nullable=False)
     search_params = Column(JSON, nullable=False)
     alert_enabled = Column(Boolean, nullable=False, default=False)

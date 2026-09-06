@@ -12,8 +12,8 @@ class UserJobState(Base):
     __tablename__ = "user_job_states"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
-    job_id = Column(Integer, ForeignKey("jobs_v2.id"), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    job_id = Column(Integer, ForeignKey("jobs_v2.id", ondelete="CASCADE"), nullable=False, index=True)
 
     # History tracking
     first_seen_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))

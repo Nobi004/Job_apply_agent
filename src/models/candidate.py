@@ -20,7 +20,7 @@ class CandidateProfile(Base):
     __tablename__ = "candidate_profiles"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True, unique=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True, unique=True)
     name = Column(Text, nullable=False)
     email = Column(Text, nullable=False)
     phone = Column(Text)
@@ -47,7 +47,7 @@ class CandidateSkill(Base):
     __tablename__ = "candidate_skills"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    candidate_id = Column(Integer, ForeignKey("candidate_profiles.id"), nullable=False)
+    candidate_id = Column(Integer, ForeignKey("candidate_profiles.id", ondelete="CASCADE"), nullable=False)
     name = Column(Text, nullable=False)
     category = Column(Text)  # e.g., "language", "framework", "tool", "domain"
     proficiency = Column(Text)  # e.g., "beginner", "intermediate", "advanced", "expert"
@@ -65,7 +65,7 @@ class CandidateExperience(Base):
     __tablename__ = "candidate_experiences"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    candidate_id = Column(Integer, ForeignKey("candidate_profiles.id"), nullable=False)
+    candidate_id = Column(Integer, ForeignKey("candidate_profiles.id", ondelete="CASCADE"), nullable=False)
     company = Column(Text, nullable=False)
     role = Column(Text, nullable=False)
     location = Column(Text)
@@ -86,7 +86,7 @@ class ExperienceAchievement(Base):
     __tablename__ = "experience_achievements"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    experience_id = Column(Integer, ForeignKey("candidate_experiences.id"), nullable=False)
+    experience_id = Column(Integer, ForeignKey("candidate_experiences.id", ondelete="CASCADE"), nullable=False)
     description = Column(Text, nullable=False)
     metric = Column(Text)  # e.g., "$250K+", "3x improvement", "10K users"
     truth_level = Column(Text, default="USER_PROVIDED")
@@ -101,7 +101,7 @@ class CandidateProject(Base):
     __tablename__ = "candidate_projects"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    candidate_id = Column(Integer, ForeignKey("candidate_profiles.id"), nullable=False)
+    candidate_id = Column(Integer, ForeignKey("candidate_profiles.id", ondelete="CASCADE"), nullable=False)
     name = Column(Text, nullable=False)
     description = Column(Text)
     url = Column(Text)
@@ -119,7 +119,7 @@ class CandidateEducation(Base):
     __tablename__ = "candidate_education"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    candidate_id = Column(Integer, ForeignKey("candidate_profiles.id"), nullable=False)
+    candidate_id = Column(Integer, ForeignKey("candidate_profiles.id", ondelete="CASCADE"), nullable=False)
     institution = Column(Text, nullable=False)
     degree = Column(Text, nullable=False)
     field = Column(Text)
@@ -136,7 +136,7 @@ class CareerPreference(Base):
     __tablename__ = "career_preferences"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    candidate_id = Column(Integer, ForeignKey("candidate_profiles.id"), nullable=False)
+    candidate_id = Column(Integer, ForeignKey("candidate_profiles.id", ondelete="CASCADE"), nullable=False)
     preferred_roles = Column(Text)  # Comma-separated
     min_salary = Column(Float)
     salary_currency = Column(Text, default="USD")
