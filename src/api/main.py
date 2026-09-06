@@ -75,12 +75,14 @@ async def lifespan(app: FastAPI):
         scheduler.stop()
 
 
+_is_production = os.getenv("ENVIRONMENT", "development") == "production"
+
 app = FastAPI(
     title="CareerOS API",
     description="AI Career Agent Platform - Optimizing for interview probability",
     version=VERSION,
-    docs_url="/docs",
-    redoc_url="/redoc",
+    docs_url=None if _is_production else "/docs",
+    redoc_url=None if _is_production else "/redoc",
     lifespan=lifespan,
 )
 
