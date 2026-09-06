@@ -12,6 +12,10 @@ import {
   BarChart3,
   Settings,
   LogOut,
+  User,
+  Search,
+  Bookmark,
+  MessageSquare,
 } from "lucide-react";
 
 interface NavItem {
@@ -23,7 +27,11 @@ interface NavItem {
 const navItems: NavItem[] = [
   { label: "Career Home", href: "/career-home", icon: <Home size={20} /> },
   { label: "Jobs", href: "/jobs", icon: <Briefcase size={20} /> },
+  { label: "Saved Jobs", href: "/saved-jobs", icon: <Bookmark size={20} /> },
   { label: "Applications", href: "/applications", icon: <FileText size={20} /> },
+  { label: "Profile", href: "/profile", icon: <User size={20} /> },
+  { label: "Search", href: "/search-settings", icon: <Search size={20} /> },
+  { label: "Telegram", href: "/telegram", icon: <MessageSquare size={20} /> },
   { label: "Resume", href: "/resume", icon: <File size={20} /> },
   { label: "Outreach", href: "/outreach", icon: <Users size={20} /> },
   { label: "Analytics", href: "/analytics", icon: <BarChart3 size={20} /> },

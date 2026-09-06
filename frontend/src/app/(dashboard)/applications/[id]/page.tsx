@@ -4,19 +4,19 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import {
   getApplication,
-  getAppEvents,
-  getAppDocuments,
+  getApplicationDocuments,
   approveApplication,
   submitApplication,
   rejectApplication,
+  generateResume,
+  generateCoverLetter,
+  downloadDocument,
   Application,
-  AppEvent,
-  AppDocument,
+  Document as AppDocument,
 } from "@/lib/api";
 import GlassButton from "@/components/ui/GlassButton";
 import GlassBadge from "@/components/ui/GlassBadge";
-import StatusTimeline from "@/components/applications/StatusTimeline";
-import { ArrowLeft, FileText, CheckCircle, Send, XCircle } from "lucide-react";
+import { ArrowLeft, FileText, CheckCircle, Send, XCircle, Loader2, FileDown } from "lucide-react";
 
 function formatStatus(status: string): string {
   return status
@@ -40,22 +40,25 @@ export default function ApplicationDetailPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const [app, setApp] = useState<Application | null>(null);
-  const [events, setEvents] = useState<AppEvent[]>([]);
   const [documents, setDocuments] = useState<AppDocument[]>([]);
   const [loading, setLoading] = useState(true);
   const [acting, setActing] = useState<string | null>(null);
+  const [generatingResume, setGeneratingResume] = useState(false);
+  const [generatingCover, setGeneratingCover] = useState(false);
+  const [resumeReady, setResumeReady] = useState(false);
+  const [coverReady, setCoverReady] = useState(false);
 
   useEffect(() => {
     async function load() {
       try {
-        const [appData, eventsData, docsData] = await Promise.all([
+        const [appData, docsData] = await Promise.all([
           getApplication(Number(id)),
-          getAppEvents(Number(id)),
-          getAppDocuments(Number(id)),
+          getApplicationDocuments(Number(id)),
         ]);
         setApp(appData);
-        setEvents(eventsData);
         setDocuments(docsData);
+        setResumeReady(!!appData.resume_path);
+        setCoverReady(!!appData.cover_letter_path);
       } catch {
         setApp(null);
       } finally {
@@ -74,12 +77,55 @@ export default function ApplicationDetailPage() {
       else if (action === "submit") updated = await submitApplication(app.id);
       else updated = await rejectApplication(app.id);
       setApp((prev) => (prev ? { ...prev, status: updated.status } : prev));
-      const newEvents = await getAppEvents(app.id);
-      setEvents(newEvents);
     } catch (err: any) {
       alert(err.message || `Failed to ${action}`);
     } finally {
       setActing(null);
+    }
+  };
+
+  const handleGenerateResume = async () => {
+    if (!app) return;
+    setGeneratingResume(true);
+    try {
+      const updated = await generateResume(app.id);
+      setApp((prev) => (prev ? { ...prev, resume_path: updated.resume_path } : prev));
+      setResumeReady(!!updated.resume_path);
+    } catch (err: any) {
+      alert(err.message || "Failed to generate resume");
+    } finally {
+      setGeneratingResume(false);
+    }
+  };
+
+  const handleGenerateCoverLetter = async () => {
+    if (!app) return;
+    setGeneratingCover(true);
+    try {
+      const updated = await generateCoverLetter(app.id);
+      setApp((prev) => (prev ? { ...prev, cover_letter_path: updated.cover_letter_path } : prev));
+      setCoverReady(!!updated.cover_letter_path);
+    } catch (err: any) {
+      alert(err.message || "Failed to generate cover letter");
+    } finally {
+      setGeneratingCover(false);
+    }
+  };
+
+  const handleDownload = async (docType: "resume" | "cover_letter") => {
+    if (!app) return;
+    try {
+      const blob = await downloadDocument(app.id, docType);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = docType === "resume" ? "resume.pdf" : "cover_letter.txt";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (err: any) {
+      alert(err.message || "Failed to download document");
     }
   };
 
@@ -181,17 +227,73 @@ export default function ApplicationDetailPage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Timeline */}
-        <div className="glass p-6">
-          <h2 className="text-lg font-semibold text-white mb-4">
-            Status Timeline
-          </h2>
-          <StatusTimeline events={events} />
-        </div>
-
         {/* Documents */}
         <div className="glass p-6">
           <h2 className="text-lg font-semibold text-white mb-4">Documents</h2>
+
+          {/* Generate buttons */}
+          <div className="flex flex-wrap gap-2 mb-4">
+            <GlassButton
+              onClick={handleGenerateResume}
+              disabled={generatingResume || resumeReady}
+              variant="ghost"
+              className="text-sm"
+            >
+              {generatingResume ? (
+                <Loader2 size={14} className="animate-spin" />
+              ) : resumeReady ? (
+                <FileDown size={14} />
+              ) : (
+                <FileText size={14} />
+              )}
+              {generatingResume
+                ? "Generating..."
+                : resumeReady
+                  ? "Resume Ready"
+                  : "Generate Resume"}
+            </GlassButton>
+            <GlassButton
+              onClick={handleGenerateCoverLetter}
+              disabled={generatingCover || coverReady}
+              variant="ghost"
+              className="text-sm"
+            >
+              {generatingCover ? (
+                <Loader2 size={14} className="animate-spin" />
+              ) : coverReady ? (
+                <FileDown size={14} />
+              ) : (
+                <FileText size={14} />
+              )}
+              {generatingCover
+                ? "Generating..."
+                : coverReady
+                  ? "Cover Letter Ready"
+                  : "Generate Cover Letter"}
+            </GlassButton>
+            {resumeReady && (
+              <GlassButton
+                onClick={() => handleDownload("resume")}
+                variant="ghost"
+                className="text-sm"
+              >
+                <FileDown size={14} />
+                Download Resume
+              </GlassButton>
+            )}
+            {coverReady && (
+              <GlassButton
+                onClick={() => handleDownload("cover_letter")}
+                variant="ghost"
+                className="text-sm"
+              >
+                <FileDown size={14} />
+                Download Cover Letter
+              </GlassButton>
+            )}
+          </div>
+
+          {/* Document list */}
           {documents.length === 0 ? (
             <p className="text-sm text-white/30 italic">No documents yet</p>
           ) : (

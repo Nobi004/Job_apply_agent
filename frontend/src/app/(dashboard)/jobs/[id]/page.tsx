@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { getJob, createApplication, Job } from "@/lib/api";
+import { getJob, createApplication, saveJobAction, ignoreJobAction, generateResume, generateCoverLetter, downloadDocument, Job } from "@/lib/api";
 import GlassButton from "@/components/ui/GlassButton";
 import GlassBadge from "@/components/ui/GlassBadge";
 import {
@@ -12,6 +12,11 @@ import {
   ExternalLink,
   Zap,
   Briefcase,
+  Bookmark,
+  X,
+  FileText,
+  FileDown,
+  Loader2,
 } from "lucide-react";
 
 function ScoreBar({ label, value }: { label: string; value: number }) {
@@ -43,6 +48,12 @@ export default function JobDetailPage() {
   const [job, setJob] = useState<Job | null>(null);
   const [loading, setLoading] = useState(true);
   const [applying, setApplying] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [appId, setAppId] = useState<number | null>(null);
+  const [generatingResume, setGeneratingResume] = useState(false);
+  const [generatingCover, setGeneratingCover] = useState(false);
+  const [resumeReady, setResumeReady] = useState(false);
+  const [coverReady, setCoverReady] = useState(false);
 
   useEffect(() => {
     async function load() {
@@ -62,12 +73,80 @@ export default function JobDetailPage() {
     if (!job) return;
     setApplying(true);
     try {
-      await createApplication(job.id);
+      const app = await createApplication(job.id);
+      setAppId(app.id);
       setJob((prev) => (prev ? { ...prev, applied: true } : prev));
     } catch (err: any) {
       alert(err.message || "Failed to create application");
     } finally {
       setApplying(false);
+    }
+  };
+
+  const handleGenerateResume = async () => {
+    if (!appId) return;
+    setGeneratingResume(true);
+    try {
+      const updated = await generateResume(appId);
+      if (updated.resume_path) {
+        setResumeReady(true);
+      }
+    } catch (err: any) {
+      alert(err.message || "Failed to generate resume");
+    } finally {
+      setGeneratingResume(false);
+    }
+  };
+
+  const handleGenerateCoverLetter = async () => {
+    if (!appId) return;
+    setGeneratingCover(true);
+    try {
+      const updated = await generateCoverLetter(appId);
+      if (updated.cover_letter_path) {
+        setCoverReady(true);
+      }
+    } catch (err: any) {
+      alert(err.message || "Failed to generate cover letter");
+    } finally {
+      setGeneratingCover(false);
+    }
+  };
+
+  const handleDownload = async (docType: "resume" | "cover_letter") => {
+    if (!appId) return;
+    try {
+      const blob = await downloadDocument(appId, docType);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = docType === "resume" ? "resume.pdf" : "cover_letter.txt";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (err: any) {
+      alert(err.message || "Failed to download document");
+    }
+  };
+
+  const handleSave = async () => {
+    if (!job) return;
+    try {
+      await saveJobAction(job.id);
+      setSaved(true);
+    } catch (err: any) {
+      alert(err.message || "Failed to save job");
+    }
+  };
+
+  const handleIgnore = async () => {
+    if (!job) return;
+    try {
+      await ignoreJobAction(job.id);
+      router.push("/jobs");
+    } catch (err: any) {
+      alert(err.message || "Failed to ignore job");
     }
   };
 
@@ -135,6 +214,7 @@ export default function JobDetailPage() {
           {job.remote && <GlassBadge variant="success">Remote</GlassBadge>}
           {job.source && <GlassBadge variant="info">{job.source}</GlassBadge>}
           {job.applied && <GlassBadge variant="warning">Applied</GlassBadge>}
+          {saved && <GlassBadge variant="success">Saved</GlassBadge>}
           {job.interview_probability != null && (
             <GlassBadge variant="default">
               {Math.round(job.interview_probability * 100)}% interview
@@ -159,6 +239,21 @@ export default function JobDetailPage() {
               Already Applied
             </GlassButton>
           )}
+          {!saved ? (
+            <GlassButton onClick={handleSave} variant="ghost">
+              <Bookmark size={16} />
+              Save
+            </GlassButton>
+          ) : (
+            <GlassButton disabled variant="ghost">
+              <Bookmark size={16} />
+              Saved
+            </GlassButton>
+          )}
+          <GlassButton onClick={handleIgnore} variant="ghost" className="text-accent-red">
+            <X size={16} />
+            Ignore
+          </GlassButton>
           {job.url && (
             <a href={job.url} target="_blank" rel="noopener noreferrer">
               <GlassButton variant="ghost">
@@ -168,6 +263,73 @@ export default function JobDetailPage() {
             </a>
           )}
         </div>
+
+        {/* Generate documents — visible after applying */}
+        {job.applied && (
+          <div className="mt-4 pt-4 border-t border-white/10">
+            <p className="text-xs text-white/40 mb-3">Generate tailored documents:</p>
+            <div className="flex flex-wrap gap-2">
+              <GlassButton
+                onClick={handleGenerateResume}
+                disabled={generatingResume || resumeReady}
+                variant="ghost"
+                className="text-sm"
+              >
+                {generatingResume ? (
+                  <Loader2 size={14} className="animate-spin" />
+                ) : resumeReady ? (
+                  <FileDown size={14} />
+                ) : (
+                  <FileText size={14} />
+                )}
+                {generatingResume
+                  ? "Generating..."
+                  : resumeReady
+                    ? "Resume Ready"
+                    : "Generate Resume"}
+              </GlassButton>
+              <GlassButton
+                onClick={handleGenerateCoverLetter}
+                disabled={generatingCover || coverReady}
+                variant="ghost"
+                className="text-sm"
+              >
+                {generatingCover ? (
+                  <Loader2 size={14} className="animate-spin" />
+                ) : coverReady ? (
+                  <FileDown size={14} />
+                ) : (
+                  <FileText size={14} />
+                )}
+                {generatingCover
+                  ? "Generating..."
+                  : coverReady
+                    ? "Cover Letter Ready"
+                    : "Generate Cover Letter"}
+              </GlassButton>
+              {resumeReady && (
+                <GlassButton
+                  onClick={() => handleDownload("resume")}
+                  variant="ghost"
+                  className="text-sm"
+                >
+                  <FileDown size={14} />
+                  Download Resume
+                </GlassButton>
+              )}
+              {coverReady && (
+                <GlassButton
+                  onClick={() => handleDownload("cover_letter")}
+                  variant="ghost"
+                  className="text-sm"
+                >
+                  <FileDown size={14} />
+                  Download Cover Letter
+                </GlassButton>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Score Breakdown */}

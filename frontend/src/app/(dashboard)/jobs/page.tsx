@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import JobCard from "@/components/jobs/JobCard";
 import GlassButton from "@/components/ui/GlassButton";
 import EmptyState from "@/components/ui/EmptyState";
-import { getJobs, createApplication, Job } from "@/lib/api";
+import { getJobs, createApplication, saveJobAction, ignoreJobAction, Job } from "@/lib/api";
 import { Briefcase, ChevronLeft, ChevronRight } from "lucide-react";
 
 export default function JobsPage() {
@@ -13,6 +13,7 @@ export default function JobsPage() {
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [applying, setApplying] = useState<number | null>(null);
+  const [savedIds, setSavedIds] = useState<Set<number>>(new Set());
   const limit = 12;
   const totalPages = Math.ceil(total / limit);
 
@@ -46,6 +47,25 @@ export default function JobsPage() {
     }
   };
 
+  const handleSave = async (jobId: number) => {
+    try {
+      await saveJobAction(jobId);
+      setSavedIds((prev) => new Set(prev).add(jobId));
+    } catch (err: any) {
+      alert(err.message || "Failed to save job");
+    }
+  };
+
+  const handleIgnore = async (jobId: number) => {
+    try {
+      await ignoreJobAction(jobId);
+      setJobs((prev) => prev.filter((j) => j.id !== jobId));
+      setTotal((prev) => prev - 1);
+    } catch (err: any) {
+      alert(err.message || "Failed to ignore job");
+    }
+  };
+
   return (
     <div className="space-y-6 animate-fade-in">
       <div className="flex items-center justify-between">
@@ -75,6 +95,9 @@ export default function JobsPage() {
                 key={job.id}
                 job={job}
                 onApply={applying === null ? handleApply : undefined}
+                onSave={handleSave}
+                onIgnore={handleIgnore}
+                saved={savedIds.has(job.id)}
               />
             ))}
           </div>

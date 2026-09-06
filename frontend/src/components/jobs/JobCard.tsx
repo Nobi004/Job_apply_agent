@@ -2,12 +2,15 @@
 
 import GlassBadge from "@/components/ui/GlassBadge";
 import { Job } from "@/lib/api";
-import { MapPin, Building2, Clock, ExternalLink, Zap } from "lucide-react";
+import { MapPin, Building2, Clock, ExternalLink, Zap, Bookmark, X } from "lucide-react";
 import Link from "next/link";
 
 interface JobCardProps {
   job: Job;
   onApply?: (jobId: number) => void;
+  onSave?: (jobId: number) => void;
+  onIgnore?: (jobId: number) => void;
+  saved?: boolean;
 }
 
 function ScoreBar({ label, value }: { label: string; value: number }) {
@@ -31,7 +34,7 @@ function ScoreBar({ label, value }: { label: string; value: number }) {
   );
 }
 
-export default function JobCard({ job, onApply }: JobCardProps) {
+export default function JobCard({ job, onApply, onSave, onIgnore, saved }: JobCardProps) {
   return (
     <div className="glass p-5 hover:bg-white/12 transition-all duration-200 group">
       <div className="flex items-start justify-between mb-3">
@@ -71,6 +74,7 @@ export default function JobCard({ job, onApply }: JobCardProps) {
         {job.remote && <GlassBadge variant="success">Remote</GlassBadge>}
         {job.source && <GlassBadge variant="info">{job.source}</GlassBadge>}
         {job.applied && <GlassBadge variant="warning">Applied</GlassBadge>}
+        {saved && <GlassBadge variant="success">Saved</GlassBadge>}
         {job.interview_probability != null && (
           <GlassBadge variant="default">
             {Math.round(job.interview_probability * 100)}% interview
@@ -100,14 +104,34 @@ export default function JobCard({ job, onApply }: JobCardProps) {
         ) : (
           <span />
         )}
-        {!job.applied && onApply && (
-          <button
-            onClick={() => onApply(job.id)}
-            className="text-xs px-3 py-1.5 rounded-lg bg-gradient-to-r from-accent-blue to-accent-purple text-white font-medium hover:opacity-90 transition-opacity"
-          >
-            Apply
-          </button>
-        )}
+        <div className="flex items-center gap-2">
+          {onSave && !saved && (
+            <button
+              onClick={() => onSave(job.id)}
+              className="text-xs px-2 py-1.5 rounded-lg bg-white/8 text-white/60 hover:bg-accent-blue/20 hover:text-white transition-colors flex items-center gap-1"
+              title="Save job"
+            >
+              <Bookmark size={12} />
+            </button>
+          )}
+          {onIgnore && (
+            <button
+              onClick={() => onIgnore(job.id)}
+              className="text-xs px-2 py-1.5 rounded-lg bg-white/8 text-white/40 hover:bg-accent-red/20 hover:text-accent-red transition-colors opacity-0 group-hover:opacity-100"
+              title="Ignore job"
+            >
+              <X size={12} />
+            </button>
+          )}
+          {!job.applied && onApply && (
+            <button
+              onClick={() => onApply(job.id)}
+              className="text-xs px-3 py-1.5 rounded-lg bg-gradient-to-r from-accent-blue to-accent-purple text-white font-medium hover:opacity-90 transition-opacity"
+            >
+              Apply
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

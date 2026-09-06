@@ -5,6 +5,7 @@ import StatsGrid from "@/components/dashboard/StatsGrid";
 import PipelineFunnel from "@/components/dashboard/PipelineFunnel";
 import StrategyCard from "@/components/dashboard/StrategyCard";
 import ActivityFeed from "@/components/dashboard/ActivityFeed";
+import SearchMetricsCard from "@/components/dashboard/SearchMetricsCard";
 import {
   getDashboardStats,
   getDashboardPipeline,
@@ -92,6 +93,7 @@ export default function CareerHomePage() {
 
         {/* Right column: Strategy + Activity */}
         <div className="space-y-4">
+          <SearchMetricsCard />
           {/* Quick Stats */}
           <div className="glass p-5">
             <h3 className="text-sm font-semibold text-white/80 mb-3">

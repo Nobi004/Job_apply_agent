@@ -29,25 +29,37 @@ async function apiFetch<T>(
     headers["Authorization"] = `Bearer ${token}`;
   }
 
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers,
-  });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 30000);
 
-  if (res.status === 401) {
-    removeToken();
-    if (typeof window !== "undefined") {
-      window.location.href = "/login";
+  try {
+    const res = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      headers,
+      signal: controller.signal,
+    });
+
+    clearTimeout(timeoutId);
+
+    if (res.status === 401) {
+      removeToken();
+      if (typeof window !== "undefined") {
+        window.location.href = "/login";
+      }
+      throw new Error("Unauthorized");
     }
-    throw new Error("Unauthorized");
-  }
 
-  if (!res.ok) {
-    const error = await res.json().catch(() => ({ detail: "Request failed" }));
-    throw new Error(error.detail || `API error: ${res.status}`);
-  }
+    if (!res.ok) {
+      const error = await res.json().catch(() => ({ detail: "Request failed" }));
+      throw new Error(error.detail || `API error: ${res.status}`);
+    }
 
-  return res.json();
+    if (res.status === 204) return undefined as T;
+    return res.json();
+  } catch (err) {
+    clearTimeout(timeoutId);
+    throw err;
+  }
 }
 
 // ── Auth ──────────────────────────────────────────────────────────────
@@ -243,6 +255,15 @@ export interface Application {
   updated_at: string | null;
   job_title: string | null;
   company_name: string | null;
+}
+
+export interface Document {
+  id: number;
+  doc_type: string;
+  file_path: string;
+  quality_score: number | null;
+  truth_level: string | null;
+  created_at: string | null;
 }
 
 export async function getApplications(
@@ -710,4 +731,344 @@ export async function createFeedback(data: {
 
 export async function getFeedbackStats(): Promise<FeedbackStats> {
   return apiFetch<FeedbackStats>("/career/feedback/stats");
+}
+
+// ── Profile ─────────────────────────────────────────────────────────
+export interface Profile {
+  id: number;
+  user_id: number | null;
+  name: string;
+  email: string;
+  phone: string | null;
+  location: string | null;
+  title: string | null;
+  summary: string | null;
+  years_experience: number | null;
+  requires_sponsorship: boolean;
+  willing_to_relocate: boolean;
+}
+
+export interface Skill {
+  id: number;
+  name: string;
+  category: string | null;
+  proficiency: string | null;
+  years_experience: number | null;
+  is_primary: boolean;
+  truth_level: string;
+}
+
+export interface Experience {
+  id: number;
+  company: string;
+  role: string;
+  location: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  is_current: boolean;
+  description: string | null;
+}
+
+export interface CareerPreferences {
+  id: number;
+  candidate_id: number;
+  preferred_roles: string | null;
+  min_salary: number | null;
+  salary_currency: string | null;
+  remote_only: boolean;
+  preferred_locations: string | null;
+  min_company_size: number | null;
+  max_company_size: number | null;
+  preferred_industries: string | null;
+  excluded_companies: string | null;
+}
+
+export async function getProfile(): Promise<Profile> {
+  return apiFetch<Profile>("/profile");
+}
+
+export async function updateProfile(data: Partial<Profile>): Promise<Profile> {
+  return apiFetch<Profile>("/profile", {
+    method: "PUT",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function getSkills(): Promise<Skill[]> {
+  return apiFetch<Skill[]>("/profile/skills");
+}
+
+export async function addSkill(data: {
+  name: string;
+  category?: string;
+  proficiency?: string;
+  years_experience?: number;
+  is_primary?: boolean;
+}): Promise<Skill> {
+  return apiFetch<Skill>("/profile/skills", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function deleteSkill(skillId: number): Promise<void> {
+  await apiFetch(`/profile/skills/${skillId}`, { method: "DELETE" });
+}
+
+export async function getExperience(): Promise<Experience[]> {
+  return apiFetch<Experience[]>("/profile/experience");
+}
+
+export async function addExperience(data: {
+  company: string;
+  role: string;
+  location?: string;
+  start_date?: string;
+  end_date?: string;
+  is_current?: boolean;
+  description?: string;
+}): Promise<Experience> {
+  return apiFetch<Experience>("/profile/experience", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function deleteExperience(expId: number): Promise<void> {
+  await apiFetch(`/profile/experience/${expId}`, { method: "DELETE" });
+}
+
+export async function getCareerPreferences(): Promise<CareerPreferences> {
+  return apiFetch<CareerPreferences>("/profile/preferences");
+}
+
+export async function updateCareerPreferences(
+  data: Partial<CareerPreferences>
+): Promise<CareerPreferences> {
+  return apiFetch<CareerPreferences>("/profile/preferences", {
+    method: "PUT",
+    body: JSON.stringify(data),
+  });
+}
+
+// ── Search Settings ────────────────────────────────────────────────
+export interface SearchSettings {
+  id: number;
+  user_id: number;
+  frequency: string;
+  preferred_hour: number;
+  timezone: string;
+  keywords: string;
+  sources: string;
+  min_match_score: number;
+  max_results_per_search: number;
+  last_run_at: string | null;
+  next_run_at: string | null;
+}
+
+export async function getSearchSettings(): Promise<SearchSettings> {
+  return apiFetch<SearchSettings>("/profile/search-settings");
+}
+
+export async function updateSearchSettings(
+  data: Partial<SearchSettings>
+): Promise<SearchSettings> {
+  return apiFetch<SearchSettings>("/profile/search-settings", {
+    method: "PUT",
+    body: JSON.stringify(data),
+  });
+}
+
+// ── Search Runs ────────────────────────────────────────────────────
+export interface SearchRun {
+  id: number;
+  user_id: number;
+  started_at: string | null;
+  completed_at: string | null;
+  status: string;
+  sources_attempted: number;
+  sources_succeeded: number;
+  jobs_discovered: number;
+  jobs_after_dedup: number;
+  jobs_after_history_filter: number;
+  jobs_matched: number;
+  jobs_notified: number;
+  error_message: string | null;
+  duration_ms: number | null;
+}
+
+export interface SearchNowResponse {
+  status: string;
+  search_run_id: number;
+  jobs_found: number;
+  message: string;
+}
+
+export interface SearchMetrics {
+  total_runs: number;
+  completed_runs: number;
+  failed_runs: number;
+  total_jobs_discovered: number;
+  total_jobs_matched: number;
+  avg_duration_ms: number | null;
+  avg_match_score: number | null;
+  success_rate: number | null;
+  source_health?: {
+    overall?: { attempted: number; succeeded: number; rate_pct: number };
+  } | null;
+}
+
+export interface SchedulerHealth {
+  status: string;
+  total_users: number;
+  due_users: number;
+  last_check: string | null;
+}
+
+export async function triggerSearch(): Promise<SearchNowResponse> {
+  return apiFetch<SearchNowResponse>("/search/now", { method: "POST" });
+}
+
+export async function getSearchRuns(limit: number = 20): Promise<SearchRun[]> {
+  return apiFetch<SearchRun[]>(`/search/runs?limit=${limit}`);
+}
+
+export async function getSearchRun(runId: number): Promise<SearchRun> {
+  return apiFetch<SearchRun>(`/search/runs/${runId}`);
+}
+
+export async function getSearchMetrics(): Promise<SearchMetrics> {
+  return apiFetch<SearchMetrics>("/search/metrics");
+}
+
+export async function getSchedulerHealth(): Promise<SchedulerHealth> {
+  return apiFetch<SchedulerHealth>("/search/scheduler/health");
+}
+
+// ── Job Actions (Save/Ignore/Open) ─────────────────────────────────
+export interface JobHistoryItem {
+  id: number;
+  title: string;
+  company: string | null;
+  location: string | null;
+  url: string | null;
+  match_score: number | null;
+  saved: boolean;
+  ignored: boolean;
+  opened: boolean;
+  first_seen_at: string | null;
+  last_seen_at: string | null;
+}
+
+export async function saveJobAction(jobId: number): Promise<void> {
+  await apiFetch(`/search/jobs/${jobId}/save`, { method: "POST" });
+}
+
+export async function ignoreJobAction(jobId: number): Promise<void> {
+  await apiFetch(`/search/jobs/${jobId}/ignore`, { method: "POST" });
+}
+
+export async function openJobAction(jobId: number): Promise<void> {
+  await apiFetch(`/search/jobs/${jobId}/open`, { method: "POST" });
+}
+
+export async function getSavedJobs(limit: number = 50): Promise<JobHistoryItem[]> {
+  return apiFetch<JobHistoryItem[]>(`/search/jobs/saved?limit=${limit}`);
+}
+
+export async function getJobHistory(limit: number = 50): Promise<JobHistoryItem[]> {
+  return apiFetch<JobHistoryItem[]>(`/search/history?limit=${limit}`);
+}
+
+// ── Telegram ───────────────────────────────────────────────────────
+export interface TelegramStatus {
+  connected: boolean;
+  chat_id: string | null;
+  notifications_enabled: boolean;
+  digest_enabled: boolean;
+  connected_at: string | null;
+  deep_link: string | null;
+}
+
+export interface TelegramDeepLink {
+  deep_link: string;
+  bot_username: string;
+  instructions: string;
+}
+
+export async function getTelegramStatus(): Promise<TelegramStatus> {
+  return apiFetch<TelegramStatus>("/telegram/status");
+}
+
+export async function getTelegramDeepLink(): Promise<TelegramDeepLink> {
+  return apiFetch<TelegramDeepLink>("/telegram/deep-link");
+}
+
+export async function disconnectTelegram(): Promise<void> {
+  await apiFetch("/telegram/disconnect", { method: "POST" });
+}
+
+export async function updateTelegramSettings(data: {
+  notifications_enabled?: boolean;
+  digest_enabled?: boolean;
+}): Promise<void> {
+  await apiFetch("/telegram/settings", {
+    method: "PUT",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function testTelegram(): Promise<void> {
+  await apiFetch("/telegram/test", { method: "POST" });
+}
+
+export async function sendDigest(): Promise<void> {
+  await apiFetch("/telegram/send-digest", { method: "POST" });
+}
+
+// ── Document Generation ──────────────────────────────────────────────
+
+export async function generateResume(appId: number): Promise<Application> {
+  return apiFetch<Application>(`/applications/${appId}/generate-resume`, {
+    method: "POST",
+  });
+}
+
+export async function generateCoverLetter(
+  appId: number,
+  engine: string = "template"
+): Promise<Application> {
+  return apiFetch<Application>(
+    `/applications/${appId}/generate-cover-letter?engine=${engine}`,
+    { method: "POST" }
+  );
+}
+
+export async function downloadDocument(
+  appId: number,
+  docType: "resume" | "cover_letter"
+): Promise<Blob> {
+  const token = getToken();
+  const headers: Record<string, string> = {};
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+
+  const res = await fetch(
+    `${API_BASE}/applications/${appId}/download/${docType}`,
+    { headers }
+  );
+
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({ detail: "Download failed" }));
+    throw new Error(error.detail || `Download failed: ${res.status}`);
+  }
+
+  return res.blob();
+}
+
+export async function getApplicationDocuments(
+  appId: number
+): Promise<Document[]> {
+  return apiFetch<Document[]>(`/applications/${appId}/documents`);
 }
