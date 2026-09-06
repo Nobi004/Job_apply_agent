@@ -1,4 +1,5 @@
 """Deduplication with exact hash and fuzzy similarity matching."""
+from datetime import datetime, timezone
 from difflib import SequenceMatcher
 from typing import List, Dict
 
@@ -82,3 +83,55 @@ def _job_fingerprint(job: Dict) -> str:
     words = f"{title} {company}".split()
     meaningful = [w for w in words if w not in noise]
     return " ".join(meaningful) if meaningful else f"{title} {company}"
+
+
+def filter_previously_seen(user_id: int, jobs: List[Dict], session) -> List[Dict]:
+    """Remove jobs the user has already seen or ignored.
+
+    For kept jobs, updates UserJobState (increments times_seen,
+    refreshes last_seen_at). Skips jobs that are ignored.
+    """
+    from ..models.user_job_state import UserJobState
+    from ..models.job import Job
+
+    if not jobs:
+        return []
+
+    # Build URL → job_id map for the current job set
+    job_urls = [j.get("url", "") for j in jobs if j.get("url")]
+    if not job_urls:
+        return jobs
+
+    existing_jobs = session.query(Job).filter(Job.url.in_(job_urls)).all()
+    url_to_job_id = {j.url: j.id for j in existing_jobs}
+
+    # Fetch existing UserJobState records for this user
+    job_ids = list(url_to_job_id.values())
+    existing_states = {}
+    if job_ids:
+        states = session.query(UserJobState).filter(
+            UserJobState.user_id == user_id,
+            UserJobState.job_id.in_(job_ids),
+        ).all()
+        existing_states = {s.job_id: s for s in states}
+
+    kept = []
+    for job in jobs:
+        url = job.get("url", "")
+        job_id = url_to_job_id.get(url)
+
+        if job_id and job_id in existing_states:
+            state = existing_states[job_id]
+            # Skip ignored jobs
+            if state.ignored:
+                continue
+            # Update seen count
+            state.last_seen_at = datetime.now(timezone.utc)
+            state.times_seen += 1
+            job["times_seen"] = state.times_seen
+        else:
+            job["times_seen"] = 0
+
+        kept.append(job)
+
+    return kept
