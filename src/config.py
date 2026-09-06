@@ -1,8 +1,12 @@
 import json
 import os
+from functools import lru_cache
 from pathlib import Path
+from typing import Optional
 
 from dotenv import load_dotenv
+from pydantic import Field
+from pydantic_settings import BaseSettings
 
 BASE_DIR = Path(__file__).parent.parent
 CONFIG_PATH = BASE_DIR / "config" / "settings.json"
@@ -14,11 +18,83 @@ VERSION = "10.0.0"
 load_dotenv(BASE_DIR / ".env")
 
 
+class Settings(BaseSettings):
+    """Typed, validated application settings from environment variables."""
+
+    # App
+    app_env: str = Field("development", alias="APP_ENV")
+    debug: bool = Field(False, alias="DEBUG")
+    secret_key: str = Field("", alias="SECRET_KEY")
+    environment: str = Field("development", alias="ENVIRONMENT")
+
+    # Database
+    database_url: str = Field("sqlite:///data/careeros.db", alias="DATABASE_URL")
+    db_pool_size: int = Field(5, alias="DB_POOL_SIZE")
+    db_max_overflow: int = Field(10, alias="DB_MAX_OVERFLOW")
+    db_pool_timeout: int = Field(30, alias="DB_POOL_TIMEOUT")
+    db_pool_recycle: int = Field(1800, alias="DB_POOL_RECYCLE")
+
+    # JWT Auth
+    jwt_secret_key: str = Field("change_me_to_a_random_secret", alias="JWT_SECRET_KEY")
+    access_token_expire_minutes: int = Field(60, alias="ACCESS_TOKEN_EXPIRE_MINUTES")
+
+    # Telegram
+    telegram_enabled: bool = Field(False, alias="TELEGRAM_ENABLED")
+    telegram_bot_token: str = Field("", alias="TELEGRAM_BOT_TOKEN")
+    telegram_bot_username: str = Field("", alias="TELEGRAM_BOT_USERNAME")
+
+    # CORS
+    cors_origins: str = Field("http://localhost:3000", alias="CORS_ORIGINS")
+
+    # LLM
+    llm_provider: str = Field("ollama", alias="LLM_PROVIDER")
+    llm_model: str = Field("", alias="LLM_MODEL")
+    llm_api_key: str = Field("", alias="LLM_API_KEY")
+    openrouter_api_key: str = Field("", alias="OPENROUTER_API_KEY")
+    ollama_base_url: str = Field("http://localhost:11434", alias="OLLAMA_BASE_URL")
+    llm_max_tokens: int = Field(2000, alias="LLM_MAX_TOKENS")
+    llm_temperature: float = Field(0.7, alias="LLM_TEMPERATURE")
+    llm_daily_budget: float = Field(5.0, alias="LLM_DAILY_BUDGET")
+    llm_cache_enabled: bool = Field(True, alias="LLM_CACHE_ENABLED")
+
+    # Apify
+    apify_token: str = Field("", alias="APIFY_TOKEN")
+
+    # Email (optional)
+    smtp_host: str = Field("smtp.gmail.com", alias="SMTP_HOST")
+    smtp_port: int = Field(587, alias="SMTP_PORT")
+    smtp_user: str = Field("", alias="SMTP_USER")
+    smtp_password: str = Field("", alias="SMTP_PASSWORD")
+    email_from: str = Field("", alias="EMAIL_FROM")
+
+    # Monitoring
+    sentry_dsn: str = Field("", alias="SENTRY_DSN")
+    redis_url: str = Field("redis://localhost:6379/0", alias="REDIS_URL")
+
+    # Logging
+    log_json: bool = Field(False, alias="LOG_JSON")
+    log_level: str = Field("INFO", alias="LOG_LEVEL")
+    log_file: Optional[str] = Field(None, alias="LOG_FILE")
+
+    # Frontend
+    next_public_api_url: str = Field("/api", alias="NEXT_PUBLIC_API_URL")
+    frontend_port: int = Field(3000, alias="FRONTEND_PORT")
+
+    model_config = {"env_file": ".env", "extra": "ignore", "populate_by_name": True}
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Cached singleton for validated settings."""
+    return Settings()
+
+
 def _get_secret(key: str, default: str = "") -> str:
     """Get a secret from environment variables. Never store secrets in settings.json."""
     return os.getenv(key, default)
 
 
+@lru_cache
 def load_config() -> dict:
     """Load non-sensitive configuration from settings.json.
 
