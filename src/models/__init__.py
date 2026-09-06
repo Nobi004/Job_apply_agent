@@ -15,6 +15,10 @@ from .policy import AgentPolicy
 from .outcome import Outcome
 from .feedback import MatchFeedback
 from .notification import NotificationPreference
+from .search_preferences import SearchPreferences
+from .search_run import SearchRun
+from .user_job_state import UserJobState
+from .user_telegram import UserTelegramConfig
 
 __all__ = [
     "Base",
@@ -47,4 +51,9 @@ __all__ = [
     "MatchFeedback",
     # Notifications
     "NotificationPreference",
+    # Search
+    "SearchPreferences",
+    "SearchRun",
+    "UserJobState",
+    "UserTelegramConfig",
 ]

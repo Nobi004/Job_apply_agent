@@ -1,14 +1,18 @@
 """Application routes."""
+import logging
+import os
+from pathlib import Path
 from typing import Optional, List
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from ...db import init_models
 from ...repositories.application_repo import ApplicationRepository
 from ...repositories.job_repo import JobRepository
 from ...models.application import ApplicationStatus
+from ...models.candidate import CandidateProfile, CandidateSkill, CandidateExperience
 from ..deps import get_db, get_current_user_id
 from ..schemas.application import (
     ApplicationResponse,
@@ -18,11 +22,12 @@ from ..schemas.application import (
     DocumentResponse,
 )
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter(prefix="/applications", tags=["applications"])
 
 
 def get_repo(db: Session = Depends(get_db)) -> ApplicationRepository:
-    init_models()
     return ApplicationRepository(db)
 
 
@@ -348,3 +353,175 @@ def outcome_analytics(
     from ...repositories.outcome_repo import OutcomeRepository
     outcome_repo = OutcomeRepository(db)
     return outcome_repo.get_analytics(user_id=user_id)
+
+
+# ── Document Generation ──────────────────────────────────────────────
+
+@router.post("/{app_id}/generate-resume", response_model=ApplicationResponse)
+def generate_resume(
+    app_id: int,
+    user_id: int = Depends(get_current_user_id),
+    repo: ApplicationRepository = Depends(get_repo),
+):
+    """Generate a tailored resume for an application using the Node.js pipeline."""
+    app = repo.get_by_id(app_id, user_id=user_id)
+    if not app:
+        raise HTTPException(status_code=404, detail="Application not found")
+
+    job = app.job
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found for this application")
+
+    # Build job dict for ResumeGenerator
+    job_dict = {
+        "title": job.title,
+        "company": job.company_name or "Unknown",
+        "location": job.location or "",
+        "description": job.description or "",
+        "url": job.url or "",
+    }
+
+    try:
+        from ...apply.resume_generator import ResumeGenerator
+        generator = ResumeGenerator()
+        result = generator.generate(job_dict)
+
+        pdf_path = result.get("pdf", "")
+        if pdf_path and os.path.exists(pdf_path):
+            app.resume_path = pdf_path
+            repo.add_document(
+                app_id,
+                doc_type="resume",
+                file_path=pdf_path,
+                quality_score=0,
+                truth_level="GENERATED",
+            )
+            repo.session.commit()
+            return _app_response(app)
+        else:
+            raise HTTPException(status_code=500, detail="Resume generation failed — output file not found")
+
+    except FileNotFoundError:
+        raise HTTPException(
+            status_code=503,
+            detail="Resume generation unavailable — Node.js not found. Install Node.js to enable this feature.",
+        )
+    except Exception as e:
+        logger.exception("Resume generation failed for application %d", app_id)
+        raise HTTPException(status_code=500, detail=f"Resume generation failed: {str(e)}")
+
+
+@router.post("/{app_id}/generate-cover-letter", response_model=ApplicationResponse)
+def generate_cover_letter(
+    app_id: int,
+    engine: str = Query("template", description="Engine: 'template' or 'evidence'"),
+    user_id: int = Depends(get_current_user_id),
+    repo: ApplicationRepository = Depends(get_repo),
+):
+    """Generate a tailored cover letter for an application.
+
+    engine='template' uses the template-based CoverLetterGenerator.
+    engine='evidence' uses the evidence-backed CoverLetterEvidenceEngine.
+    """
+    app = repo.get_by_id(app_id, user_id=user_id)
+    if not app:
+        raise HTTPException(status_code=404, detail="Application not found")
+
+    job = app.job
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found for this application")
+
+    job_dict = {
+        "title": job.title,
+        "company": job.company_name or "Unknown",
+        "location": job.location or "",
+        "description": job.description or "",
+        "url": job.url or "",
+    }
+
+    try:
+        if engine == "evidence":
+            from ...apply.cover_letter_engine import CoverLetterEvidenceEngine
+            from ...candidate.evidence_store import EvidenceStore
+
+            profile = repo.session.query(CandidateProfile).filter_by(
+                user_id=user_id
+            ).first()
+            if not profile:
+                raise HTTPException(status_code=400, detail="Candidate profile not found. Complete your profile first.")
+
+            store = EvidenceStore(repo.session)
+            engine_instance = CoverLetterEvidenceEngine(store, profile.email)
+            cover_letter_text = engine_instance.generate(job_dict)
+
+            # Save to file
+            output_dir = Path(__file__).parent.parent.parent.parent / "data" / "cover_letters"
+            output_dir.mkdir(parents=True, exist_ok=True)
+            company_slug = (job.company_name or "unknown").replace(" ", "_").replace("/", "_")
+            filepath = output_dir / f"cover_letter_{company_slug}.txt"
+            with open(filepath, "w", encoding="utf-8") as f:
+                f.write(cover_letter_text)
+
+        else:
+            from ...apply.cover_letter import CoverLetterGenerator
+            generator = CoverLetterGenerator()
+            filepath = generator.generate(job_dict)
+
+        if filepath and os.path.exists(str(filepath)):
+            app.cover_letter_path = str(filepath)
+            repo.add_document(
+                app_id,
+                doc_type="cover_letter",
+                file_path=str(filepath),
+                quality_score=0,
+                truth_level="GENERATED",
+            )
+            repo.session.commit()
+            return _app_response(app)
+        else:
+            raise HTTPException(status_code=500, detail="Cover letter generation failed")
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.exception("Cover letter generation failed for application %d", app_id)
+        raise HTTPException(status_code=500, detail=f"Cover letter generation failed: {str(e)}")
+
+
+@router.get("/{app_id}/download/{doc_type}")
+def download_document(
+    app_id: int,
+    doc_type: str,
+    user_id: int = Depends(get_current_user_id),
+    repo: ApplicationRepository = Depends(get_repo),
+):
+    """Download a generated document (resume or cover_letter)."""
+    if doc_type not in ("resume", "cover_letter"):
+        raise HTTPException(status_code=400, detail="doc_type must be 'resume' or 'cover_letter'")
+
+    app = repo.get_by_id(app_id, user_id=user_id)
+    if not app:
+        raise HTTPException(status_code=404, detail="Application not found")
+
+    if doc_type == "resume":
+        file_path = app.resume_path
+    else:
+        file_path = app.cover_letter_path
+
+    if not file_path or not os.path.exists(file_path):
+        raise HTTPException(status_code=404, detail=f"No {doc_type} document found. Generate it first.")
+
+    # Determine media type
+    if file_path.endswith(".pdf"):
+        media_type = "application/pdf"
+    elif file_path.endswith(".docx"):
+        media_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    else:
+        media_type = "text/plain"
+
+    filename = os.path.basename(file_path)
+    return FileResponse(
+        path=file_path,
+        media_type=media_type,
+        filename=filename,
+    )
