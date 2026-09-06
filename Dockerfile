@@ -35,6 +35,10 @@ COPY --from=builder /install /usr/local
 # Copy application code
 COPY src/ ./src/
 COPY requirements.txt .
+COPY alembic/ ./alembic/
+COPY alembic.ini .
+COPY entrypoint.sh .
+RUN chmod +x entrypoint.sh
 
 # Create data directory with proper permissions
 RUN mkdir -p data && chmod 755 data
@@ -50,8 +54,9 @@ USER careeros
 EXPOSE 8000
 
 # Health check
-HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=10s --start-period=15s --retries=3 \
     CMD curl -f http://localhost:8000/health || exit 1
 
-# Run the application
+# Run with entrypoint for migrations
+ENTRYPOINT ["./entrypoint.sh"]
 CMD ["uvicorn", "src.api.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2", "--limit-concurrency", "100", "--timeout-keep-alive", "30"]

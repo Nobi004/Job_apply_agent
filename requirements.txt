@@ -1,40 +1,36 @@
 # Core
-playwright
-requests
-beautifulsoup4
-aiohttp
-python-telegram-bot
-flask
-schedule
-python-dotenv
-python-docx
-docx2pdf
-apify-client
+playwright==1.62.0
+requests==2.31.0
+beautifulsoup4==4.15.0
+aiohttp==3.14.3
+python-telegram-bot==22.8
+python-dotenv==1.2.3
+python-docx==1.2.0
+docx2pdf==0.1.8
+apify_client==2.5.1
 
 # LLM / AI
-openai
-anthropic
-litellm
-pyyaml
+openai==2.54.0
+anthropic==1.1.0
+litellm==1.98.0
+PyYAML==6.0.3
 
 # Database
-psycopg2-binary
-sqlalchemy
-alembic
+psycopg2-binary==2.9.9
+SQLAlchemy==2.0.52
+alembic==1.19.1
 
 # Production
-gunicorn
-fastapi
-uvicorn[standard]
-python-jose[cryptography]
-passlib[bcrypt]
-pydantic
-apscheduler
+fastapi==0.141.1
+uvicorn==0.52.4
+python-jose==3.5.0
+pydantic[email]==2.13.4
+APScheduler==3.11.3
 
 # API
-python-multipart
+python-multipart==0.0.32
 
 # Production Hardening
-redis
-sentry-sdk[fastapi]
-prometheus-client
+redis==8.1.0
+sentry-sdk[fastapi]==2.68.1
+prometheus_client==0.26.0

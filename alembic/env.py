@@ -24,6 +24,8 @@ from src.models.application import Application, ApplicationEvent, ApplicationDoc
 from src.models.networking import Contact, OutreachMessage, Interview, FollowUpSchedule
 from src.models.policy import AgentPolicy
 from src.models.outcome import Outcome
+from src.models.feedback import MatchFeedback
+from src.models.notification import NotificationPreference
 from src.models.candidate import (
     CandidateProfile,
     CandidateSkill,
@@ -34,6 +36,10 @@ from src.models.candidate import (
     CareerPreference,
 )
 from src.models.usage import UserUsage, OutreachTemplate, MarketSnapshot, SavedSearch
+from src.models.search_preferences import SearchPreferences
+from src.models.search_run import SearchRun
+from src.models.user_job_state import UserJobState
+from src.models.user_telegram import UserTelegramConfig
 
 config = context.config
 
