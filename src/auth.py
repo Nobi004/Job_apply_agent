@@ -8,6 +8,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
+import bcrypt
 from jose import JWTError, jwt
 
 # Require JWT_SECRET_KEY in environment — no insecure fallback
@@ -21,20 +22,35 @@ if not SECRET_KEY:
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "60"))
 
+# Legacy PBKDF2 marker — used to detect old hashes for backward compatibility
+_PBKDF2_MARKER = "$"
+
 
 def hash_password(password: str) -> str:
-    """Hash a plain-text password using PBKDF2-SHA256."""
-    salt = secrets.token_hex(16)
-    dk = hashlib.pbkdf2_hmac("sha256", password.encode(), salt.encode(), 100000)
-    return f"{salt}${dk.hex()}"
+    """Hash a plain-text password using bcrypt."""
+    salt = bcrypt.gensalt(rounds=12)
+    return bcrypt.hashpw(password.encode(), salt).decode()
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    """Verify a plain-text password against a PBKDF2 hash."""
+    """Verify a plain-text password against a hash.
+
+    Supports both bcrypt hashes and legacy PBKDF2 hashes (for migration).
+    PBKDF2 hashes contain a '$' separator but are NOT valid bcrypt hashes.
+    """
     try:
-        salt, stored_hex = hashed_password.split("$", 1)
-        dk = hashlib.pbkdf2_hmac("sha256", plain_password.encode(), salt.encode(), 100000)
-        return hmac.compare_digest(dk.hex(), stored_hex)
+        stored_bytes = hashed_password.encode()
+
+        # Detect legacy PBKDF2 format: hex$hex (no leading '$2')
+        if _PBKDF2_MARKER in hashed_password and not hashed_password.startswith("$2"):
+            salt, stored_hex = hashed_password.split("$", 1)
+            dk = hashlib.pbkdf2_hmac(
+                "sha256", plain_password.encode(), salt.encode(), 100000
+            )
+            return hmac.compare_digest(dk.hex(), stored_hex)
+
+        # bcrypt format
+        return bcrypt.checkpw(plain_password.encode(), stored_bytes)
     except (ValueError, AttributeError):
         return False
 
