@@ -22,7 +22,6 @@ class Settings(BaseSettings):
     """Typed, validated application settings from environment variables."""
 
     # App
-    app_env: str = Field("development", alias="APP_ENV")
     debug: bool = Field(False, alias="DEBUG")
     secret_key: str = Field("", alias="SECRET_KEY")
     environment: str = Field("development", alias="ENVIRONMENT")
@@ -91,16 +90,42 @@ class Settings(BaseSettings):
             raise ValueError("JWT_SECRET_KEY is required in production")
         return v
 
+    @field_validator("secret_key")
+    @classmethod
+    def validate_secret_key(cls, v: str, info) -> str:
+        """Fail fast if SECRET_KEY is not set in production."""
+        env = info.data.get("environment", "development")
+        if env == "production" and (not v or v == ""):
+            raise ValueError("SECRET_KEY is required in production")
+        return v
+
     @field_validator("database_url")
     @classmethod
     def validate_database_url(cls, v: str, info) -> str:
-        """Warn if using SQLite in production."""
+        """Validate database URL for production."""
         env = info.data.get("environment", "development")
-        if env == "production" and "sqlite" in v.lower():
-            import logging
-            logging.getLogger("careeros.config").warning(
-                "SQLite is not recommended for production. Use PostgreSQL."
-            )
+        if env == "production":
+            if not v or v == "":
+                raise ValueError("DATABASE_URL is required in production")
+            if "sqlite" in v.lower():
+                import logging
+                logging.getLogger("careeros.config").warning(
+                    "SQLite is not recommended for production. Use PostgreSQL."
+                )
+        return v
+
+    @field_validator("llm_api_key")
+    @classmethod
+    def validate_llm_api_key(cls, v: str, info) -> str:
+        """Fail fast if LLM API key is missing for cloud providers in production."""
+        env = info.data.get("environment", "development")
+        provider = info.data.get("llm_provider", "ollama")
+        cloud_providers = {"openai", "anthropic", "litellm", "openrouter"}
+        if env == "production" and provider in cloud_providers:
+            if not v or v == "":
+                raise ValueError(
+                    f"LLM_API_KEY is required in production when using {provider}"
+                )
         return v
 
 
