@@ -1,0 +1,15 @@
+{
+  "personal_info": {
+    "full_name": "Your Name",
+    "email": "your.email@example.com",
+    "phone": "+1234567890",
+    "location": "Your City, Country",
+    "linkedin": "linkedin.com/in/yourprofile",
+    "github": "github.com/yourusername"
+  },
+  "professional": {
+    "target_role": "AI Engineer",
+    "skills": ["Python", "FastAPI", "SQLAlchemy"],
+    "years_experience": 3
+  }
+}

@@ -10,7 +10,6 @@ from pydantic_settings import BaseSettings
 
 BASE_DIR = Path(__file__).parent.parent
 CONFIG_PATH = BASE_DIR / "config" / "settings.json"
-USER_DATA_PATH = BASE_DIR / "user_data.json"
 
 VERSION = "10.0.0"
 
@@ -132,11 +131,6 @@ def load_config() -> dict:
 def get_secret(key: str, default: str = "") -> str:
     """Public accessor for secrets. Use this in new code."""
     return _get_secret(key, default)
-
-
-def load_user_data() -> dict:
-    with open(USER_DATA_PATH, encoding="utf-8") as f:
-        return json.load(f)
 
 
 def get_data_dir() -> Path:

@@ -17,7 +17,7 @@ import sys
 from datetime import datetime
 from typing import Dict
 
-from .config import load_config, load_user_data, USER_DATA_PATH
+from .config import load_config
 from .db import create_session, init_models
 
 

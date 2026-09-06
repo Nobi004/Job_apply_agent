@@ -34,6 +34,7 @@ COPY --from=builder /install /usr/local
 
 # Copy application code
 COPY src/ ./src/
+COPY config/ ./config/
 COPY requirements.txt .
 COPY alembic/ ./alembic/
 COPY alembic.ini .
@@ -59,4 +60,4 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=15s --retries=3 \
 
 # Run with entrypoint for migrations
 ENTRYPOINT ["./entrypoint.sh"]
-CMD ["uvicorn", "src.api.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2", "--limit-concurrency", "100", "--timeout-keep-alive", "30"]
+CMD ["uvicorn", "src.api.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--limit-concurrency", "100", "--timeout-keep-alive", "30"]

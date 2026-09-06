@@ -1,14 +1,14 @@
-from typing import Dict
+from typing import Dict, Optional
 
-from ..config import load_config, load_user_data
+from ..config import load_config
 
 
 class AutoApplyer:
     """Prepares application data for job submissions."""
 
-    def __init__(self):
+    def __init__(self, user_data: Optional[Dict] = None):
         self.config = load_config()
-        self.user_data = load_user_data()
+        self.user_data = user_data or {}
 
     def get_form_data(self, job: Dict) -> Dict:
         """Extract form-filling data for a job application."""

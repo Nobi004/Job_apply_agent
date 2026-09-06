@@ -14,6 +14,12 @@ credentials.json
 service-account*.json
 
 # ============================================
+# Personal data (PII) — never commit
+# ============================================
+user_data.json
+user_data.local.json
+
+# ============================================
 # Data files
 # ============================================
 data/jobs.db

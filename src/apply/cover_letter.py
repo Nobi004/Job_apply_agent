@@ -1,8 +1,6 @@
 from pathlib import Path
 from typing import Dict
 
-from ..config import load_user_data
-
 
 class CoverLetterGenerator:
     BASE_DIR = Path(__file__).parent.parent.parent

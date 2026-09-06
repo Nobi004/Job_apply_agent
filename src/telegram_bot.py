@@ -20,7 +20,7 @@ from telegram.ext import (
 
 from datetime import datetime, timezone
 
-from .config import load_config, load_user_data
+from .config import load_config
 from .search.aggregator import JobAggregator
 from .matching.scorer import JobScorer
 from .matching.deduplicator import deduplicate, filter_applied
@@ -44,7 +44,7 @@ class JobSearchBot:
 
     def __init__(self):
         self.config = load_config()
-        self.user_data = load_user_data()
+        self.user_data = {}
         tg = self.config.get("alerts", {}).get("telegram", {})
         self.bot_token = tg.get("bot_token", "")
         self.chat_id = tg.get("chat_id", "")
