@@ -22,6 +22,7 @@ user_data.local.json
 # ============================================
 # Data files
 # ============================================
+config/settings.json
 data/jobs.db
 data/resumes/
 data/cover_letters/
