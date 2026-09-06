@@ -32,6 +32,7 @@ from .routes.profile import router as profile_router
 from .routes.search import router as search_router
 from .routes.telegram import router as telegram_router
 from .middleware import RateLimitMiddleware, SecurityHeadersMiddleware
+from .middleware.idempotency import IdempotencyMiddleware
 from .middleware.logging import RequestLoggingMiddleware
 from .deps import get_current_user, require_admin
 from ..logging_config import setup_logging, get_logger
@@ -134,6 +135,7 @@ app.add_middleware(
 # ── Middleware (order matters: last added = first executed) ──────────────
 app.add_middleware(RequestLoggingMiddleware)
 app.add_middleware(SecurityHeadersMiddleware)
+app.add_middleware(IdempotencyMiddleware, ttl=86400)
 app.add_middleware(RateLimitMiddleware, max_requests=100, window_seconds=60)
 
 # ── Sentry (optional) ───────────────────────────────────────────────────
