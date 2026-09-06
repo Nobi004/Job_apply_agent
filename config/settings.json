@@ -1,11 +1,5 @@
 {
-  "user": {
-    "name": "MD. MAHMUDUN NOBI",
-    "email": "mdmnb435@gmail.com",
-    "phone": "+8801913619685",
-    "location": "Dhaka, Bangladesh",
-    "title": "AI Engineer"
-  },
+  "user": {},
   "search": {
     "bangladesh": {
       "linkedin": true,
