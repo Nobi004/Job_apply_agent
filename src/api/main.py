@@ -66,6 +66,26 @@ async def lifespan(app: FastAPI):
             logger.critical("JWT_SECRET_KEY is empty — refusing to start")
             raise RuntimeError("JWT_SECRET_KEY cannot be empty in production")
 
+    # ── Redis client for rate limiting ────────────────────────────────────
+    redis_client = None
+    try:
+        import redis as redis_lib
+        redis_client = redis_lib.from_url(
+            settings.redis_url,
+            decode_responses=True,
+            socket_timeout=5,
+        )
+        redis_client.ping()
+        app.state.redis = redis_client
+        logger.info("Redis connected for rate limiting")
+    except Exception as e:
+        logger.warning("Redis unavailable, using in-memory rate limiting: %s", e)
+        app.state.redis = None
+
+    # ── Wire rate limiters to Redis ──────────────────────────────────────
+    from .routes.auth import init_login_limiter
+    init_login_limiter(redis_client)
+
     # ── Database ──────────────────────────────────────────────────────────
     db_url = os.getenv("DATABASE_URL", "sqlite")
     if "sqlite" in db_url:
