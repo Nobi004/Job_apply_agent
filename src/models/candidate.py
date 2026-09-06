@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy import (
     Boolean,
@@ -30,8 +30,8 @@ class CandidateProfile(Base):
     years_experience = Column(Float)
     requires_sponsorship = Column(Boolean, default=False)
     willing_to_relocate = Column(Boolean, default=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
     # Relationships
     skills = relationship("CandidateSkill", back_populates="candidate", cascade="all, delete-orphan")
@@ -54,7 +54,7 @@ class CandidateSkill(Base):
     years_experience = Column(Float)
     is_primary = Column(Boolean, default=False)
     truth_level = Column(Text, default="USER_PROVIDED")  # VERIFIED, USER_PROVIDED, INFERRED
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
     candidate = relationship("CandidateProfile", back_populates="skills")
 
@@ -74,7 +74,7 @@ class CandidateExperience(Base):
     is_current = Column(Boolean, default=False)
     description = Column(Text)
     truth_level = Column(Text, default="USER_PROVIDED")
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
     candidate = relationship("CandidateProfile", back_populates="experiences")
     achievements = relationship("ExperienceAchievement", back_populates="experience", cascade="all, delete-orphan")
@@ -90,7 +90,7 @@ class ExperienceAchievement(Base):
     description = Column(Text, nullable=False)
     metric = Column(Text)  # e.g., "$250K+", "3x improvement", "10K users"
     truth_level = Column(Text, default="USER_PROVIDED")
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
     experience = relationship("CandidateExperience", back_populates="achievements")
 
@@ -108,7 +108,7 @@ class CandidateProject(Base):
     technologies = Column(Text)  # Comma-separated
     metrics = Column(Text)  # e.g., "10K users, $50K revenue"
     truth_level = Column(Text, default="USER_PROVIDED")
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
     candidate = relationship("CandidateProfile", back_populates="projects")
 
@@ -125,7 +125,7 @@ class CandidateEducation(Base):
     field = Column(Text)
     graduation_year = Column(Integer)
     truth_level = Column(Text, default="USER_PROVIDED")
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
     candidate = relationship("CandidateProfile", back_populates="education")
 
@@ -146,7 +146,7 @@ class CareerPreference(Base):
     max_company_size = Column(Integer)
     preferred_industries = Column(Text)  # Comma-separated
     excluded_companies = Column(Text)  # Comma-separated
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
     candidate = relationship("CandidateProfile", back_populates="preferences")

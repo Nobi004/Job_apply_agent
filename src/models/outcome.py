@@ -1,5 +1,5 @@
 """Outcome model — tracks application results for learning."""
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy import (
     Column,
@@ -28,8 +28,8 @@ class Outcome(Base):
     offer_salary = Column(Float)
     rejection_reason = Column(Text)
     lessons_learned = Column(Text)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
     application = relationship("Application", backref="outcome")
 
