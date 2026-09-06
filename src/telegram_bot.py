@@ -18,6 +18,8 @@ from telegram.ext import (
     filters,
 )
 
+from datetime import datetime, timezone
+
 from .config import load_config, load_user_data
 from .search.aggregator import JobAggregator
 from .matching.scorer import JobScorer
@@ -32,6 +34,7 @@ from .networking.outreach import OutreachGenerator, OutreachContext, OutreachTyp
 from .networking.followup import FollowUpEngine, FollowUpPriority
 from .networking.interview_prep import InterviewPrepEngine
 from .models.application import ApplicationStatus
+from .models.user_telegram import UserTelegramConfig
 
 logger = logging.getLogger(__name__)
 
@@ -80,45 +83,93 @@ class JobSearchBot:
     async def start_command(
         self, update: Update, context: ContextTypes.DEFAULT_TYPE
     ):
-        """Handle /start command."""
-        keyboard = [
-            [
-                InlineKeyboardButton(
-                    "🔍 Search Jobs", callback_data="search"
-                ),
-                InlineKeyboardButton(
-                    "📊 Status", callback_data="status"
-                ),
-            ],
-            [
-                InlineKeyboardButton(
-                    "📋 My Jobs", callback_data="jobs"
-                ),
-                InlineKeyboardButton(
-                    "🌐 Dashboard", callback_data="dashboard"
-                ),
-            ],
-            [
-                InlineKeyboardButton(
-                    "❓ Help", callback_data="help"
-                ),
-            ],
-        ]
-        reply_markup = InlineKeyboardMarkup(keyboard)
+        """Handle /start command.
 
-        welcome = (
-            f"👋 Hello {self.config['user']['name']}!\n\n"
-            "I'm your Job Search Agent. I can help you:\n\n"
-            "🔍 Search for AI/ML jobs\n"
-            "📊 Track your applications\n"
-            "📄 Generate tailored resumes\n"
-            "✉️ Generate cover letters\n\n"
-            "Use the buttons below or type /help for commands."
-        )
+        Supports deep link: /start user_{user_id} for Telegram connection.
+        """
+        args = context.args if context.args else []
 
-        await update.message.reply_text(
-            welcome, reply_markup=reply_markup
-        )
+        if args and args[0].startswith("user_"):
+            # Deep link connection flow
+            try:
+                user_id = int(args[0].replace("user_", ""))
+            except ValueError:
+                await update.message.reply_text(
+                    "❌ Invalid connection link. Please try again from the web dashboard."
+                )
+                return
+
+            chat_id = str(update.effective_chat.id)
+            init_models()
+            session = create_session()
+            try:
+                config = session.query(UserTelegramConfig).filter_by(
+                    user_id=user_id
+                ).first()
+
+                if not config:
+                    config = UserTelegramConfig(user_id=user_id)
+                    session.add(config)
+
+                config.chat_id = chat_id
+                config.connected = True
+                config.connected_at = datetime.now(timezone.utc)
+                config.notifications_enabled = True
+                config.digest_enabled = True
+                session.commit()
+
+                from .alerts.telegram import TelegramAlerter
+                alerter = TelegramAlerter()
+                user_name = self.config.get("user", {}).get("name", "")
+                await alerter.send_connection_confirmation(chat_id, user_name)
+
+            except Exception as e:
+                logger.error("Failed to connect Telegram for user %d: %s", user_id, e)
+                await update.message.reply_text(
+                    "❌ Connection failed. Please try again or contact support."
+                )
+            finally:
+                session.close()
+        else:
+            # Original welcome flow
+            keyboard = [
+                [
+                    InlineKeyboardButton(
+                        "🔍 Search Jobs", callback_data="search"
+                    ),
+                    InlineKeyboardButton(
+                        "📊 Status", callback_data="status"
+                    ),
+                ],
+                [
+                    InlineKeyboardButton(
+                        "📋 My Jobs", callback_data="jobs"
+                    ),
+                    InlineKeyboardButton(
+                        "🌐 Dashboard", callback_data="dashboard"
+                    ),
+                ],
+                [
+                    InlineKeyboardButton(
+                        "❓ Help", callback_data="help"
+                    ),
+                ],
+            ]
+            reply_markup = InlineKeyboardMarkup(keyboard)
+
+            welcome = (
+                f"👋 Hello {self.config['user']['name']}!\n\n"
+                "I'm your Job Search Agent. I can help you:\n\n"
+                "🔍 Search for AI/ML jobs\n"
+                "📊 Track your applications\n"
+                "📄 Generate tailored resumes\n"
+                "✉️ Generate cover letters\n\n"
+                "Use the buttons below or type /help for commands."
+            )
+
+            await update.message.reply_text(
+                welcome, reply_markup=reply_markup
+            )
 
     async def help_command(
         self, update: Update, context: ContextTypes.DEFAULT_TYPE
