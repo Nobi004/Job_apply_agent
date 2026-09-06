@@ -1,5 +1,5 @@
 """Search Run model — records each personalized search execution."""
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy import Column, DateTime, ForeignKey, Integer, Text
 
@@ -14,7 +14,7 @@ class SearchRun(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
 
-    started_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    started_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
     completed_at = Column(DateTime, nullable=True)
     status = Column(Text, nullable=False, default="running")  # running, completed, partial, failed, cancelled
 
@@ -33,4 +33,4 @@ class SearchRun(Base):
     error_message = Column(Text, nullable=True)
     duration_ms = Column(Integer, nullable=True)
 
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))

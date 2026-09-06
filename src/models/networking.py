@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy import (
     Boolean,
@@ -29,7 +29,7 @@ class Contact(Base):
     notes = Column(Text)
     discovery_source = Column(Text, default="manual")  # manual, linkedin, referral, job_posting
     last_contacted_at = Column(DateTime)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
     messages = relationship("OutreachMessage", back_populates="contact")
 
@@ -48,7 +48,7 @@ class OutreachMessage(Base):
     status = Column(Text, default="draft")  # draft, approved, sent, responded
     sent_at = Column(DateTime)
     responded_at = Column(DateTime)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
     contact = relationship("Contact", back_populates="messages")
 
@@ -69,8 +69,8 @@ class Interview(Base):
     questions_generated = Column(Text)  # JSON list of likely questions
     outcome = Column(Text)  # passed, failed, pending
     feedback = Column(Text)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
 
 class FollowUpSchedule(Base):
@@ -91,4 +91,4 @@ class FollowUpSchedule(Base):
     message_template = Column(Text)
     notes = Column(Text)
     sent_at = Column(DateTime)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))

@@ -1,5 +1,5 @@
 """User Telegram Config model — per-user Telegram connection settings."""
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, Text
 
@@ -21,5 +21,5 @@ class UserTelegramConfig(Base):
     notifications_enabled = Column(Boolean, nullable=False, default=True)
     digest_enabled = Column(Boolean, nullable=False, default=True)
 
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))

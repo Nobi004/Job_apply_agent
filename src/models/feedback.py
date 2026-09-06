@@ -1,5 +1,5 @@
 """Feedback model — user ratings on match quality."""
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 
 from sqlalchemy import Column, ForeignKey, Integer, String, Float, DateTime, Text
@@ -29,5 +29,5 @@ class MatchFeedback(Base):
     missing_signals = Column(Text, nullable=True)  # What the match missed
     preferred_action = Column(String(50), nullable=True)  # apply, skip, research
 
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))

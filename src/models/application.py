@@ -1,5 +1,5 @@
 import enum
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy import (
     Column,
@@ -9,7 +9,7 @@ from sqlalchemy import (
     Integer,
     Text,
 )
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import relationship, validates
 
 from .base import Base
 
@@ -37,6 +37,37 @@ class ApplicationStatus(enum.Enum):
     WITHDRAWN = "withdrawn"
 
 
+class ApplicationTrigger(enum.Enum):
+    """Type-safe triggers for application state changes."""
+
+    USER_ACTION = "user_action"
+    AGENT_ACTION = "agent_action"
+    SYSTEM = "system"
+
+
+# Allowed state transitions (from_status → set of valid to_status)
+_VALID_TRANSITIONS: dict[ApplicationStatus, set[ApplicationStatus]] = {
+    ApplicationStatus.DISCOVERED: {ApplicationStatus.QUALIFIED, ApplicationStatus.WITHDRAWN},
+    ApplicationStatus.QUALIFIED: {ApplicationStatus.SHORTLISTED, ApplicationStatus.WITHDRAWN},
+    ApplicationStatus.SHORTLISTED: {ApplicationStatus.PREPARED, ApplicationStatus.WITHDRAWN},
+    ApplicationStatus.PREPARED: {ApplicationStatus.READY_TO_APPLY, ApplicationStatus.WITHDRAWN},
+    ApplicationStatus.READY_TO_APPLY: {ApplicationStatus.WAITING_FOR_REVIEW, ApplicationStatus.APPLIED, ApplicationStatus.WITHDRAWN},
+    ApplicationStatus.WAITING_FOR_REVIEW: {ApplicationStatus.APPROVED, ApplicationStatus.REJECTED},
+    ApplicationStatus.APPROVED: {ApplicationStatus.APPLIED, ApplicationStatus.WITHDRAWN},
+    ApplicationStatus.APPLIED: {ApplicationStatus.SUBMITTED, ApplicationStatus.VERIFIED, ApplicationStatus.REJECTED},
+    ApplicationStatus.SUBMITTED: {ApplicationStatus.VERIFIED, ApplicationStatus.SCREENING, ApplicationStatus.REJECTED},
+    ApplicationStatus.VERIFIED: {ApplicationStatus.SCREENING, ApplicationStatus.REJECTED},
+    ApplicationStatus.SCREENING: {ApplicationStatus.INTERVIEW, ApplicationStatus.REJECTED},
+    ApplicationStatus.INTERVIEW: {ApplicationStatus.TECHNICAL, ApplicationStatus.REJECTED},
+    ApplicationStatus.TECHNICAL: {ApplicationStatus.FINAL, ApplicationStatus.REJECTED},
+    ApplicationStatus.FINAL: {ApplicationStatus.OFFER, ApplicationStatus.REJECTED},
+    ApplicationStatus.OFFER: {ApplicationStatus.ACCEPTED, ApplicationStatus.WITHDRAWN},
+    ApplicationStatus.ACCEPTED: set(),  # terminal
+    ApplicationStatus.REJECTED: set(),  # terminal
+    ApplicationStatus.WITHDRAWN: set(),  # terminal
+}
+
+
 class Application(Base):
     """Application tracking with full lifecycle."""
 
@@ -55,13 +86,48 @@ class Application(Base):
     response_at = Column(DateTime)
     interview_at = Column(DateTime)
     offer_at = Column(DateTime)
-    created_at = Column(DateTime, default=datetime.utcnow, index=True)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), index=True)
+    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
     # Relationships
     job = relationship("Job", back_populates="applications")
     events = relationship("ApplicationEvent", back_populates="application", cascade="all, delete-orphan")
     documents = relationship("ApplicationDocument", back_populates="application", cascade="all, delete-orphan")
+
+    @validates("status")
+    def _validate_status_transition(self, key, new_status):
+        """Validate state machine transitions on direct assignment."""
+        old_status = getattr(self, key, None)
+        if old_status is not None and old_status != new_status:
+            valid = _VALID_TRANSITIONS.get(old_status, set())
+            if new_status not in valid:
+                raise ValueError(
+                    f"Invalid transition: {old_status.value} → {new_status.value}. "
+                    f"Valid transitions from {old_status.value}: "
+                    f"{[s.value for s in valid] or '(terminal state)'}"
+                )
+        return new_status
+
+    def transition(self, new_status: "ApplicationStatus", trigger: ApplicationTrigger, details: str = ""):
+        """Perform a validated state transition and record an audit event."""
+        old_status = self.status
+        valid = _VALID_TRANSITIONS.get(old_status, set())
+        if new_status not in valid:
+            raise ValueError(
+                f"Invalid transition: {old_status.value} → {new_status.value}. "
+                f"Valid: {[s.value for s in valid] or '(terminal state)'}"
+            )
+        self.status = new_status
+        self.updated_at = datetime.now(timezone.utc)
+        event = ApplicationEvent(
+            application_id=self.id,
+            from_status=old_status.value if old_status else None,
+            to_status=new_status.value,
+            trigger=trigger.value,
+            details=details,
+        )
+        self.events.append(event)
+        return event
 
 
 class ApplicationEvent(Base):
@@ -75,7 +141,7 @@ class ApplicationEvent(Base):
     to_status = Column(Text, nullable=False)
     trigger = Column(Text)  # user_action, agent_action, system
     details = Column(Text)  # JSON details
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
     application = relationship("Application", back_populates="events")
 
@@ -91,6 +157,6 @@ class ApplicationDocument(Base):
     file_path = Column(Text, nullable=False)
     quality_score = Column(Integer)  # 0-100
     truth_level = Column(Text)  # VERIFIED, INFERRED, GENERATED
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
     application = relationship("Application", back_populates="documents")

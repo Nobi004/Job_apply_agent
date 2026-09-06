@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy import (
     Boolean,
@@ -28,8 +28,8 @@ class Company(Base):
     location = Column(Text)
     website = Column(Text)
     ats_type = Column(Text)  # greenhouse, lever, ashby, workday, etc.
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
     jobs = relationship("Job", back_populates="company_rel")
 
@@ -77,8 +77,8 @@ class Job(Base):
     first_seen_at = Column(DateTime)
     last_seen_at = Column(DateTime)
     times_seen = Column(Integer, default=0)
-    created_at = Column(DateTime, default=datetime.utcnow, index=True)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), index=True)
+    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
     # Relationships
     company_rel = relationship("Company", back_populates="jobs")
@@ -97,6 +97,6 @@ class JobRequirement(Base):
     skill_name = Column(Text, nullable=False)
     min_years = Column(Float)
     is_required = Column(Boolean, default=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
     job = relationship("Job", back_populates="requirements")

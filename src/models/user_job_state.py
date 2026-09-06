@@ -1,5 +1,5 @@
 """User Job State model — per-user job relationship tracking."""
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer
 
@@ -16,8 +16,8 @@ class UserJobState(Base):
     job_id = Column(Integer, ForeignKey("jobs_v2.id"), nullable=False, index=True)
 
     # History tracking
-    first_seen_at = Column(DateTime, nullable=False, default=datetime.utcnow)
-    last_seen_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    first_seen_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
+    last_seen_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
     times_seen = Column(Integer, nullable=False, default=1)
     last_notified_at = Column(DateTime, nullable=True)
 
@@ -26,5 +26,5 @@ class UserJobState(Base):
     ignored = Column(Boolean, nullable=False, default=False)
     opened = Column(Boolean, nullable=False, default=False)
 
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
