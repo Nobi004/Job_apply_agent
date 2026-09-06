@@ -1,11 +1,12 @@
 import json
 import os
+import sys
 from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
 from dotenv import load_dotenv
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings
 
 BASE_DIR = Path(__file__).parent.parent
@@ -34,7 +35,7 @@ class Settings(BaseSettings):
     db_pool_recycle: int = Field(1800, alias="DB_POOL_RECYCLE")
 
     # JWT Auth
-    jwt_secret_key: str = Field("change_me_to_a_random_secret", alias="JWT_SECRET_KEY")
+    jwt_secret_key: str = Field("", alias="JWT_SECRET_KEY")
     access_token_expire_minutes: int = Field(60, alias="ACCESS_TOKEN_EXPIRE_MINUTES")
 
     # Telegram
@@ -79,7 +80,28 @@ class Settings(BaseSettings):
     next_public_api_url: str = Field("/api", alias="NEXT_PUBLIC_API_URL")
     frontend_port: int = Field(3000, alias="FRONTEND_PORT")
 
-    model_config = {"env_file": ".env", "extra": "ignore", "populate_by_name": True}
+    model_config = {"env_file": ".env", "extra": "forbid", "populate_by_name": True}
+
+    @field_validator("jwt_secret_key")
+    @classmethod
+    def validate_jwt_secret(cls, v: str, info) -> str:
+        """Fail fast if JWT_SECRET_KEY is not set in production."""
+        env = info.data.get("environment", "development")
+        if env == "production" and (not v or v == ""):
+            raise ValueError("JWT_SECRET_KEY is required in production")
+        return v
+
+    @field_validator("database_url")
+    @classmethod
+    def validate_database_url(cls, v: str, info) -> str:
+        """Warn if using SQLite in production."""
+        env = info.data.get("environment", "development")
+        if env == "production" and "sqlite" in v.lower():
+            import logging
+            logging.getLogger("careeros.config").warning(
+                "SQLite is not recommended for production. Use PostgreSQL."
+            )
+        return v
 
 
 @lru_cache
