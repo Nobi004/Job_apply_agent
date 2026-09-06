@@ -20,7 +20,7 @@ class Contact(Base):
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     user_id = Column(Integer, nullable=False, index=True)
-    company_id = Column(Integer, ForeignKey("companies.id"))
+    company_id = Column(Integer, ForeignKey("companies.id", ondelete="SET NULL"))
     company_name = Column(Text)  # Denormalized for quick access
     name = Column(Text, nullable=False)
     role = Column(Text)  # recruiter, hiring_manager, engineer, referral
@@ -40,8 +40,8 @@ class OutreachMessage(Base):
     __tablename__ = "outreach_messages"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    contact_id = Column(Integer, ForeignKey("contacts.id"), nullable=False, index=True)
-    application_id = Column(Integer, ForeignKey("applications_v2.id"), index=True)
+    contact_id = Column(Integer, ForeignKey("contacts.id", ondelete="CASCADE"), nullable=False, index=True)
+    application_id = Column(Integer, ForeignKey("applications_v2.id", ondelete="SET NULL"), index=True)
     message_type = Column(Text, nullable=False)  # recruiter_intro, referral_request, follow_up, thank_you
     subject = Column(Text)
     body = Column(Text, nullable=False)
@@ -59,7 +59,7 @@ class Interview(Base):
     __tablename__ = "interviews"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    application_id = Column(Integer, ForeignKey("applications_v2.id"), nullable=False, index=True)
+    application_id = Column(Integer, ForeignKey("applications_v2.id", ondelete="CASCADE"), nullable=False, index=True)
     interview_type = Column(Text)  # phone_screen, technical, behavioral, final
     scheduled_at = Column(DateTime)
     duration_minutes = Column(Integer)
@@ -80,7 +80,7 @@ class FollowUpSchedule(Base):
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     user_id = Column(Integer, nullable=False, index=True)
-    contact_id = Column(Integer, ForeignKey("contacts.id"), nullable=False)
+    contact_id = Column(Integer, ForeignKey("contacts.id", ondelete="CASCADE"), nullable=False)
     contact_name = Column(Text, nullable=False)
     company = Column(Text)
     job_title = Column(Text)

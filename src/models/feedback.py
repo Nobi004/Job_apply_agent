@@ -17,7 +17,7 @@ class MatchFeedback(Base):
     __tablename__ = "match_feedback"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     candidate_id = Column(Integer, nullable=False, index=True)
     match_id = Column(Integer, nullable=False, index=True)
     job_id = Column(Integer, nullable=False, index=True)

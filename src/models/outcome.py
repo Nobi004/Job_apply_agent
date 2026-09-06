@@ -21,7 +21,7 @@ class Outcome(Base):
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     user_id = Column(Integer, nullable=False, index=True)
-    application_id = Column(Integer, ForeignKey("applications_v2.id"), nullable=False, index=True)
+    application_id = Column(Integer, ForeignKey("applications_v2.id", ondelete="CASCADE"), nullable=False, index=True)
     final_status = Column(Text)  # offer, rejected, withdrawn, no_response
     response_time_days = Column(Integer)
     interview_count = Column(Integer, default=0)
