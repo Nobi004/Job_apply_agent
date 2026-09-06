@@ -2,7 +2,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from ...db import init_models
 from ...models.user import User, Subscription
 from ...models.candidate import CandidateProfile
 from ...auth import hash_password, verify_password, create_access_token
@@ -15,8 +14,6 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 @router.post("/register", response_model=TokenResponse, status_code=201)
 def register(data: UserCreate, db: Session = Depends(get_db)):
     """Register a new user account."""
-    init_models()
-
     existing = db.query(User).filter(
         (User.email == data.email) | (User.username == data.username)
     ).first()
@@ -56,7 +53,6 @@ def register(data: UserCreate, db: Session = Depends(get_db)):
 @router.post("/login", response_model=TokenResponse)
 def login(data: UserLogin, db: Session = Depends(get_db)):
     """Login with email and password."""
-    init_models()
     user = db.query(User).filter(User.email == data.email).first()
     if not user or not verify_password(data.password, user.hashed_password):
         raise HTTPException(status_code=401, detail="Invalid email or password")

@@ -2,7 +2,6 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from ...db import init_models
 from ...career.analytics import CareerAnalytics
 from ...career.strategy import CareerStrategyAgent
 from ...career.recommendations import JobRecommendationEngine
@@ -19,7 +18,6 @@ def get_analytics(
     db: Session = Depends(get_db),
 ):
     """Get career analytics for current user."""
-    init_models()
     analytics = CareerAnalytics(db)
     return analytics.get_overview()
 
@@ -30,7 +28,6 @@ def get_strategy(
     db: Session = Depends(get_db),
 ):
     """Get career strategy recommendations for current user."""
-    init_models()
     agent = CareerStrategyAgent(db)
     return agent.get_strategy()
 
@@ -41,7 +38,6 @@ def get_recommendations(
     db: Session = Depends(get_db),
 ):
     """Get job recommendations for current user."""
-    init_models()
     from ...repositories.job_repo import JobRepository
     job_repo = JobRepository(db)
     jobs = job_repo.get_pending(min_score=0)
@@ -86,7 +82,6 @@ def predict_interview(
     db: Session = Depends(get_db),
 ):
     """Predict interview probability for a job."""
-    init_models()
     predictor = InterviewProbabilityPredictor(db)
     prediction = predictor.predict(
         fit_score=data.get("fit_score", 70),

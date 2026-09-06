@@ -2,7 +2,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from ...db import init_models
 from ...models.policy import AgentPolicy
 from ..deps import get_db, get_current_user_id, get_current_candidate_id
 from ..schemas.policy import PolicyResponse, PolicyUpdate
@@ -17,7 +16,6 @@ def get_active_policy(
     db: Session = Depends(get_db),
 ):
     """Get the active agent policy for current user."""
-    init_models()
     policy = db.query(AgentPolicy).filter(
         AgentPolicy.user_id == user_id,
         AgentPolicy.is_active == True,
@@ -42,7 +40,6 @@ def update_policy(
     db: Session = Depends(get_db),
 ):
     """Update the active agent policy for current user."""
-    init_models()
     policy = db.query(AgentPolicy).filter(
         AgentPolicy.user_id == user_id,
         AgentPolicy.is_active == True,

@@ -1,10 +1,9 @@
 """Billing / subscription routes (mock Stripe)."""
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from ...db import init_models
 from ...models.user import User, Subscription
 from ..deps import get_db
 from ..schemas.auth import SubscriptionResponse
@@ -25,7 +24,6 @@ def get_subscription(
     db: Session = Depends(get_db),
 ):
     """Get current subscription."""
-    init_models()
     sub = db.query(Subscription).filter(Subscription.user_id == current_user.id).first()
     if not sub:
         sub = Subscription(user_id=current_user.id, plan="free", max_applications_per_month=20)
@@ -42,7 +40,6 @@ def subscribe(
     db: Session = Depends(get_db),
 ):
     """Subscribe to a plan (mock Stripe checkout)."""
-    init_models()
     if plan not in PLANS:
         raise HTTPException(status_code=400, detail=f"Invalid plan: {plan}. Choose from: {list(PLANS.keys())}")
 
@@ -56,8 +53,8 @@ def subscribe(
     sub.status = "active"
     sub.max_applications_per_month = plan_info["max_applications"]
     sub.price_monthly = plan_info["price"]
-    sub.current_period_start = datetime.utcnow()
-    sub.current_period_end = datetime.utcnow() + timedelta(days=30)
+    sub.current_period_start = datetime.now(timezone.utc)
+    sub.current_period_end = datetime.now(timezone.utc) + timedelta(days=30)
     sub.stripe_subscription_id = f"sub_mock_{current_user.id}_{plan}"
     sub.stripe_customer_id = f"cus_mock_{current_user.id}"
 
@@ -72,7 +69,6 @@ def cancel_subscription(
     db: Session = Depends(get_db),
 ):
     """Cancel current subscription."""
-    init_models()
     sub = db.query(Subscription).filter(Subscription.user_id == current_user.id).first()
     if not sub:
         raise HTTPException(status_code=404, detail="No active subscription")

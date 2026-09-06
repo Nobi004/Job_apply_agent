@@ -1,5 +1,5 @@
 """New models for Sprint 7F: UserUsage, OutreachTemplate, MarketSnapshot."""
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from sqlalchemy import Column, Integer, String, Boolean, DateTime, Float, Text, JSON
@@ -21,7 +21,7 @@ class UserUsage(Base):
 
     def __init__(self, **kwargs: Any) -> None:
         super().__init__(**kwargs)
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
         if self.count is None:
             self.count = 1
         if self.last_used is None:
@@ -49,7 +49,7 @@ class OutreachTemplate(Base):
 
     def __init__(self, **kwargs: Any) -> None:
         super().__init__(**kwargs)
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
         if self.tone is None:
             self.tone = "professional"
         if self.is_active is None:
@@ -82,7 +82,7 @@ class MarketSnapshot(Base):
         if self.total_jobs is None:
             self.total_jobs = 0
         if self.created_at is None:
-            self.created_at = datetime.utcnow()
+            self.created_at = datetime.now(timezone.utc)
 
 
 class SavedSearch(Base):
@@ -102,7 +102,7 @@ class SavedSearch(Base):
 
     def __init__(self, **kwargs: Any) -> None:
         super().__init__(**kwargs)
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
         if self.alert_enabled is None:
             self.alert_enabled = False
         if self.alert_frequency is None:

@@ -25,7 +25,7 @@ logger = logging.getLogger(__name__)
 
 def get_database_url() -> str:
     """Get database URL from environment, default to SQLite."""
-    return os.getenv("DATABASE_URL", "sqlite:///data/jobs.db")
+    return os.getenv("DATABASE_URL", "sqlite:///data/careeros.db")
 
 
 _engine = None

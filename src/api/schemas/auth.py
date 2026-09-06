@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, field_validator
 
 class UserCreate(BaseModel):
     """Register new user."""
-    email: str
+    email: EmailStr
     username: str
     password: str
     full_name: Optional[str] = ""
@@ -16,19 +16,30 @@ class UserCreate(BaseModel):
     def password_min_length(cls, v: str) -> str:
         if len(v) < 8:
             raise ValueError("Password must be at least 8 characters")
+        if len(v) > 128:
+            raise ValueError("Password must be at most 128 characters")
         return v
 
     @field_validator("username")
     @classmethod
-    def username_min_length(cls, v: str) -> str:
+    def username_length(cls, v: str) -> str:
         if len(v) < 3:
             raise ValueError("Username must be at least 3 characters")
+        if len(v) > 100:
+            raise ValueError("Username must be at most 100 characters")
+        return v
+
+    @field_validator("email")
+    @classmethod
+    def email_max_length(cls, v: str) -> str:
+        if len(v) > 255:
+            raise ValueError("Email must be at most 255 characters")
         return v
 
 
 class UserLogin(BaseModel):
     """Login request."""
-    email: str
+    email: EmailStr
     password: str
 
 

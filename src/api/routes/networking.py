@@ -4,7 +4,6 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
-from ...db import init_models
 from ...networking.crm import NetworkingCRM
 from ...networking.outreach import OutreachGenerator, OutreachContext, OutreachType
 from ...networking.followup import FollowUpEngine
@@ -27,7 +26,6 @@ def get_crm(
     user_id: int = Depends(get_current_user_id),
     db: Session = Depends(get_db),
 ) -> NetworkingCRM:
-    init_models()
     return NetworkingCRM(db, user_id=user_id)
 
 
@@ -126,7 +124,6 @@ def list_followups(
     db: Session = Depends(get_db),
 ):
     """List follow-up schedules for current user."""
-    init_models()
     from ...models.networking import FollowUpSchedule
     query = db.query(FollowUpSchedule).filter(
         FollowUpSchedule.user_id == user_id,
@@ -143,7 +140,6 @@ def create_followup(
     db: Session = Depends(get_db),
 ):
     """Create a follow-up schedule for current user."""
-    init_models()
     engine = FollowUpEngine()
     followup = engine.schedule_followup(
         contact_id=data.contact_id,

@@ -3,7 +3,6 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 
-from ...db import init_models
 from ...models.application import Application, ApplicationStatus
 from ...models.job import Job
 from ...models.networking import Contact, FollowUpSchedule
@@ -18,8 +17,6 @@ def get_dashboard_stats(
     db: Session = Depends(get_db),
 ):
     """Get dashboard overview statistics for current user."""
-    init_models()
-
     total_jobs = db.query(Job).count()
     total_applications = db.query(Application).filter(Application.user_id == user_id).count()
     total_contacts = db.query(Contact).filter(Contact.user_id == user_id).count()
@@ -66,8 +63,6 @@ def get_pipeline_view(
     db: Session = Depends(get_db),
 ):
     """Get pipeline funnel view for current user."""
-    init_models()
-
     stages = [
         ("discovered", ApplicationStatus.DISCOVERED),
         ("qualified", ApplicationStatus.QUALIFIED),
@@ -95,8 +90,6 @@ def get_recent_activity(
     db: Session = Depends(get_db),
 ):
     """Get recent activity feed for current user."""
-    init_models()
-
     recent_apps = db.query(Application).filter(
         Application.user_id == user_id,
     ).order_by(Application.created_at.desc()).limit(10).all()

@@ -7,7 +7,7 @@ Now wired to Outcome table and CalibrationEngine for actual learning.
 import logging
 import copy
 from collections import defaultdict
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional
 
 from sqlalchemy import select
@@ -54,7 +54,7 @@ class OutcomeLearner:
             app.status = status_map[outcome]
 
         if outcome in ("interview", "offer"):
-            app.response_at = datetime.utcnow()
+            app.response_at = datetime.now(timezone.utc)
 
         self.session.commit()
 
@@ -65,7 +65,7 @@ class OutcomeLearner:
         Now includes Outcome table data for source and timing weights.
         Returns weights for: source, fit_score_range, timing.
         """
-        cutoff = datetime.utcnow() - timedelta(days=days)
+        cutoff = datetime.now(timezone.utc) - timedelta(days=days)
         apps = (
             self.session.query(Application)
             .filter(Application.created_at >= cutoff)

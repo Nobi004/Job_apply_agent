@@ -7,7 +7,6 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from ...db import init_models
 from ...models.notification import NotificationPreference
 from ..deps import get_db, get_current_user_id
 
@@ -64,7 +63,6 @@ def get_preferences(
     db: Session = Depends(get_db),
 ):
     """Get notification preferences for current user."""
-    init_models()
     prefs = _get_or_create_prefs(db, user_id)
     return _prefs_to_dict(prefs)
 
@@ -76,7 +74,6 @@ def update_preferences(
     db: Session = Depends(get_db),
 ):
     """Update notification preferences for current user."""
-    init_models()
     prefs = _get_or_create_prefs(db, user_id)
 
     prefs.email_enabled = data.email_enabled
@@ -102,7 +99,6 @@ def test_notification(
     db: Session = Depends(get_db),
 ):
     """Send a test notification."""
-    init_models()
     prefs = _get_or_create_prefs(db, user_id)
 
     if req.type == "email":
@@ -144,7 +140,6 @@ def notification_status(
     db: Session = Depends(get_db),
 ):
     """Get notification system status for current user."""
-    init_models()
     prefs = _get_or_create_prefs(db, user_id)
     return {
         "email_configured": bool(prefs.email_address),

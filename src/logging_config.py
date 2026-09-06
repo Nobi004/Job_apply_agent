@@ -66,7 +66,7 @@ class HumanFormatter(logging.Formatter):
         request_id = ctx.get("request_id", "")[:8] if ctx else ""
         prefix = f"[{request_id}] " if request_id else ""
 
-        return f"{prefix}{recordasctime if hasattr(record, 'asctime') else ''} [{record.levelname}] {record.name}: {record.getMessage()}"
+        return f"{prefix}{record.asctime if hasattr(record, 'asctime') else ''} [{record.levelname}] {record.name}: {record.getMessage()}"
 
 
 class ContextFilter(logging.Filter):

@@ -6,7 +6,7 @@ import logging
 import os
 import json
 import copy
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 from pathlib import Path
 
@@ -146,7 +146,7 @@ class CalibrationEngine:
                 old = self._weights["timing_weights"].get(key, 1.0)
                 self._weights["timing_weights"][key] = round(old * 0.7 + avg * 0.3, 3)
 
-        self._weights["last_calibrated"] = datetime.utcnow().isoformat()
+        self._weights["last_calibrated"] = datetime.now(timezone.utc).isoformat()
         self._save_weights()
 
         return {
@@ -199,7 +199,7 @@ class CalibrationEngine:
                     current = self._weights["match_weights"].get(signal, 1.0)
                     self._weights["match_weights"][signal] = round(current * 0.95, 3)
 
-        self._weights["last_calibrated"] = datetime.utcnow().isoformat()
+        self._weights["last_calibrated"] = datetime.now(timezone.utc).isoformat()
         self._save_weights()
 
         return {
@@ -222,5 +222,5 @@ class CalibrationEngine:
     def reset_to_defaults(self) -> None:
         """Reset weights to defaults (for testing or manual override)."""
         self._weights = copy.deepcopy(DEFAULT_WEIGHTS)
-        self._weights["last_calibrated"] = datetime.utcnow().isoformat()
+        self._weights["last_calibrated"] = datetime.now(timezone.utc).isoformat()
         self._save_weights()

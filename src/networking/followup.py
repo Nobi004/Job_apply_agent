@@ -8,7 +8,7 @@ Supports both in-memory (for tests) and database persistence.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from enum import Enum
 from typing import Any, Dict, List, Optional
 
@@ -110,7 +110,7 @@ class FollowUpEngine:
         interval = custom_interval or DEFAULT_INTERVALS.get(
             priority, timedelta(days=7)
         )
-        scheduled_date = datetime.utcnow() + interval
+        scheduled_date = datetime.now(timezone.utc) + interval
 
         if self.session:
             return self._save_to_db(
@@ -137,7 +137,7 @@ class FollowUpEngine:
 
     def get_overdue_followups(self) -> List[Any]:
         """Get all overdue follow-ups."""
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
         if self.session:
             from ..models.networking import FollowUpSchedule as FollowUpModel
             result = self.session.execute(
@@ -160,7 +160,7 @@ class FollowUpEngine:
             schedule = self.session.get(FollowUpModel, schedule_id)
             if schedule:
                 schedule.status = "sent"
-                schedule.sent_at = datetime.utcnow()
+                schedule.sent_at = datetime.now(timezone.utc)
                 self.session.flush()
                 return schedule
             return None
@@ -168,7 +168,7 @@ class FollowUpEngine:
             for schedule in self._schedules:
                 if schedule.id == schedule_id:
                     schedule.status = FollowUpStatus.SENT
-                    schedule.sent_at = datetime.utcnow()
+                    schedule.sent_at = datetime.now(timezone.utc)
                     return schedule
             return None
 
@@ -285,7 +285,7 @@ class FollowUpEngine:
 
     def get_pending_reminders(self) -> List[FollowUpReminder]:
         """Get all pending reminders."""
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
         return [
             r for r in self._reminders
             if not r.sent and r.remind_at <= now
@@ -350,7 +350,7 @@ class FollowUpEngine:
         reminder_times = [timedelta(days=1), timedelta(hours=2)]
         for delta in reminder_times:
             remind_at = schedule.scheduled_date - delta
-            if remind_at > datetime.utcnow():
+            if remind_at > datetime.now(timezone.utc):
                 reminder = FollowUpReminder(
                     schedule_id=schedule.id,
                     remind_at=remind_at,

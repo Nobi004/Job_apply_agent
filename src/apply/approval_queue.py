@@ -4,7 +4,7 @@ Manages human-in-the-loop approval for generated documents
 before they are used in applications.
 """
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
 from typing import Dict, List, Optional
@@ -62,7 +62,7 @@ class ApprovalQueue:
         Returns:
             Document ID for tracking.
         """
-        doc_id = f"{doc_type}_{company}_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}"
+        doc_id = f"{doc_type}_{company}_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}"
 
         # Save content to file
         content_path = self.queue_dir / f"{doc_id}.txt"
@@ -79,7 +79,7 @@ class ApprovalQueue:
             "quality_score": quality_score,
             "status": ApprovalStatus.PENDING.value,
             "content_path": str(content_path),
-            "created_at": datetime.utcnow().isoformat(),
+            "created_at": datetime.now(timezone.utc).isoformat(),
             "reviewed_at": None,
             "reviewer_notes": None,
         }
@@ -150,7 +150,7 @@ class ApprovalQueue:
         for entry in index:
             if entry["id"] == doc_id:
                 entry["status"] = status.value
-                entry["reviewed_at"] = datetime.utcnow().isoformat()
+                entry["reviewed_at"] = datetime.now(timezone.utc).isoformat()
                 if notes:
                     entry["reviewer_notes"] = notes
                 self._save_index(index)

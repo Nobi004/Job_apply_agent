@@ -1,6 +1,6 @@
 """Tracking Analytics — event-based lifecycle tracking and outcome analytics."""
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
 from sqlalchemy import select, func
@@ -28,7 +28,7 @@ class TrackingAnalytics:
 
     def get_lifecycle_summary(self, days: int = 90) -> Dict[str, Any]:
         """Get summary of application lifecycle over time period."""
-        cutoff = datetime.utcnow() - timedelta(days=days)
+        cutoff = datetime.now(timezone.utc) - timedelta(days=days)
 
         apps = self._session.execute(
             select(Application).where(
@@ -93,7 +93,7 @@ class TrackingAnalytics:
 
     def get_outcome_summary(self, days: int = 90) -> Dict[str, Any]:
         """Get summary of recorded outcomes."""
-        cutoff = datetime.utcnow() - timedelta(days=days)
+        cutoff = datetime.now(timezone.utc) - timedelta(days=days)
 
         outcomes = self._session.execute(
             select(Outcome).where(
@@ -131,7 +131,7 @@ class TrackingAnalytics:
 
     def get_conversion_funnel(self, days: int = 90) -> Dict[str, Any]:
         """Get conversion funnel from discovery to outcome."""
-        cutoff = datetime.utcnow() - timedelta(days=days)
+        cutoff = datetime.now(timezone.utc) - timedelta(days=days)
 
         apps = self._session.execute(
             select(Application).where(

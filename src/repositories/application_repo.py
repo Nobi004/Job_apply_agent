@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from sqlalchemy import select, func
@@ -129,14 +129,14 @@ class ApplicationRepository:
 
         old_status = current_status.value
         app.status = new_status
-        app.updated_at = datetime.utcnow()
+        app.updated_at = datetime.now(timezone.utc)
 
         if new_status == ApplicationStatus.APPLIED:
-            app.applied_at = datetime.utcnow()
+            app.applied_at = datetime.now(timezone.utc)
         elif new_status == ApplicationStatus.INTERVIEW:
-            app.interview_at = datetime.utcnow()
+            app.interview_at = datetime.now(timezone.utc)
         elif new_status == ApplicationStatus.OFFER:
-            app.offer_at = datetime.utcnow()
+            app.offer_at = datetime.now(timezone.utc)
 
         self._add_event(app_id, old_status, new_status.value, trigger, details)
         self.session.flush()

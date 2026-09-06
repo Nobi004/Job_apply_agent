@@ -4,7 +4,6 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
-from ...db import init_models
 from ...repositories.job_repo import JobRepository
 from ..deps import get_db, get_current_user_id
 from ..schemas.job import JobResponse, JobListResponse
@@ -13,7 +12,6 @@ router = APIRouter(prefix="/jobs", tags=["jobs"])
 
 
 def get_repo(db: Session = Depends(get_db)) -> JobRepository:
-    init_models()
     return JobRepository(db)
 
 

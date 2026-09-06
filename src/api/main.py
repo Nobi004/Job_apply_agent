@@ -27,10 +27,14 @@ from .routes.outreach import router as outreach_router
 from .routes.orchestration import router as orchestration_router
 from .routes.tracking import router as tracking_router
 from .routes.feedback import router as feedback_router
+from .routes.profile import router as profile_router
+from .routes.search import router as search_router
+from .routes.telegram import router as telegram_router
 from .middleware import RateLimitMiddleware, SecurityHeadersMiddleware
 from .middleware.logging import RequestLoggingMiddleware
 from .deps import get_current_user, require_admin
 from ..logging_config import setup_logging, get_logger
+from ..config import VERSION
 
 # Initialize logging
 _log_json = os.getenv("LOG_JSON", "false").lower() == "true"
@@ -46,15 +50,16 @@ _auth_required = Depends(get_current_user)
 app = FastAPI(
     title="CareerOS API",
     description="AI Career Agent Platform - Optimizing for interview probability",
-    version="8.0.0",
+    version=VERSION,
     docs_url="/docs",
     redoc_url="/redoc",
 )
 
 # ── CORS (must be first middleware) ──────────────────────────────────────
+_cors_origins = os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],
+    allow_origins=_cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -94,6 +99,36 @@ app.include_router(outreach_router, dependencies=[_auth_required])
 app.include_router(orchestration_router, dependencies=[_auth_required])
 app.include_router(tracking_router, dependencies=[_auth_required])
 app.include_router(feedback_router, dependencies=[_auth_required])
+app.include_router(profile_router, dependencies=[_auth_required])
+app.include_router(search_router, dependencies=[_auth_required])
+app.include_router(telegram_router, dependencies=[_auth_required])
+
+
+# ── Startup / Shutdown ────────────────────────────────────────────────
+@app.on_event("startup")
+async def startup():
+    from ..db import init_models, create_session
+    db_url = os.getenv("DATABASE_URL", "sqlite")
+    if "sqlite" in db_url:
+        init_models()
+        logger.info("SQLite: tables initialized via create_all")
+    else:
+        logger.info("PostgreSQL: using Alembic migrations (run entrypoint.sh)")
+
+    from ..scheduler.personalized_scheduler import PersonalizedScheduler
+    try:
+        app.state.scheduler = PersonalizedScheduler(create_session)
+        app.state.scheduler.start(interval_minutes=5)
+        logger.info("Scheduler started")
+    except Exception as e:
+        logger.warning("Scheduler failed to start: %s", e)
+
+
+@app.on_event("shutdown")
+async def stop_scheduler():
+    scheduler = getattr(app.state, "scheduler", None)
+    if scheduler:
+        scheduler.stop()
 
 
 # ── Global exception handler ───────────────────────────────────────────
@@ -111,19 +146,14 @@ async def global_exception_handler(request: Request, exc: Exception):
 def root():
     return {
         "name": "CareerOS API",
-        "version": "8.0.0",
+        "version": VERSION,
         "docs": "/docs",
     }
 
 
-@app.get("/health")
-def health():
-    return {"status": "ok"}
-
-
 @app.get("/metrics")
-def metrics():
-    """Basic metrics endpoint for monitoring."""
+def metrics(user=Depends(get_current_user)):
+    """Basic metrics endpoint for monitoring (requires auth)."""
     from ..events.triggers import event_bus
     events = event_bus.get_history()
     event_counts = {}

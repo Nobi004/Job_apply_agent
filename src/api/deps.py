@@ -6,13 +6,12 @@ from typing import Generator
 from fastapi import Depends, Header, HTTPException
 from sqlalchemy.orm import Session
 
-from ..db import create_session, init_models
+from ..db import create_session
 from ..auth import decode_access_token
 
 
 def get_db() -> Generator[Session, None, None]:
     """Get database session dependency."""
-    init_models()
     session = create_session()
     try:
         yield session

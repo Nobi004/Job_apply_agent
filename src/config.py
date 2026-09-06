@@ -8,6 +8,8 @@ BASE_DIR = Path(__file__).parent.parent
 CONFIG_PATH = BASE_DIR / "config" / "settings.json"
 USER_DATA_PATH = BASE_DIR / "user_data.json"
 
+VERSION = "10.0.0"
+
 # Load .env from project root
 load_dotenv(BASE_DIR / ".env")
 
@@ -31,6 +33,7 @@ def load_config() -> dict:
         "enabled": os.getenv("TELEGRAM_ENABLED", "false").lower() == "true",
         "bot_token": _get_secret("TELEGRAM_BOT_TOKEN"),
         "chat_id": _get_secret("TELEGRAM_CHAT_ID"),
+        "bot_username": _get_secret("TELEGRAM_BOT_USERNAME"),
     }
     config.setdefault("alerts", {})["telegram"] = telegram_secrets
     config["apify"] = {"token": _get_secret("APIFY_TOKEN")}

@@ -5,7 +5,7 @@ actionable intelligence on what's working and what isn't.
 """
 import logging
 from collections import defaultdict
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional
 
 from sqlalchemy import func
@@ -28,7 +28,7 @@ class CareerAnalytics:
 
         Returns conversion rates, response times, and trend data.
         """
-        cutoff = datetime.utcnow() - timedelta(days=days)
+        cutoff = datetime.now(timezone.utc) - timedelta(days=days)
         apps = (
             self.session.query(Application)
             .filter(Application.created_at >= cutoff)
@@ -76,7 +76,7 @@ class CareerAnalytics:
 
     def get_by_source(self, days: int = 90) -> List[Dict]:
         """Get analytics broken down by job source."""
-        cutoff = datetime.utcnow() - timedelta(days=days)
+        cutoff = datetime.now(timezone.utc) - timedelta(days=days)
 
         results = (
             self.session.query(
@@ -121,7 +121,7 @@ class CareerAnalytics:
     def get_by_company_size(self, days: int = 90) -> List[Dict]:
         """Get analytics by company (placeholder — needs company_size field)."""
         # Simplified: just group by company name
-        cutoff = datetime.utcnow() - timedelta(days=days)
+        cutoff = datetime.now(timezone.utc) - timedelta(days=days)
         apps = (
             self.session.query(Application)
             .filter(Application.created_at >= cutoff)
@@ -150,7 +150,7 @@ class CareerAnalytics:
 
     def get_time_trends(self, days: int = 90) -> List[Dict]:
         """Get weekly application and interview trends."""
-        cutoff = datetime.utcnow() - timedelta(days=days)
+        cutoff = datetime.now(timezone.utc) - timedelta(days=days)
         apps = (
             self.session.query(Application)
             .filter(Application.created_at >= cutoff)
@@ -175,7 +175,7 @@ class CareerAnalytics:
 
     def get_application_quality_correlation(self, days: int = 90) -> Dict:
         """Check if higher quality scores correlate with interviews."""
-        cutoff = datetime.utcnow() - timedelta(days=days)
+        cutoff = datetime.now(timezone.utc) - timedelta(days=days)
         apps = (
             self.session.query(Application)
             .filter(

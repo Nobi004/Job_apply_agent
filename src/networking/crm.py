@@ -4,7 +4,7 @@ Provides CRUD operations on the Contact model with search, filtering,
 and relationship tracking.
 """
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Dict, List, Optional
 
 from sqlalchemy import or_
@@ -176,7 +176,7 @@ class NetworkingCRM:
         # Update contact's last_contacted_at
         contact = self.get_contact(contact_id)
         if contact:
-            contact.last_contacted_at = datetime.utcnow()
+            contact.last_contacted_at = datetime.now(timezone.utc)
 
         self.session.commit()
         return message
@@ -205,7 +205,7 @@ class NetworkingCRM:
                 "message": msg,
                 "contact": contact,
                 "days_since_sent": (
-                    (datetime.utcnow() - msg.sent_at).days
+                    (datetime.now(timezone.utc) - msg.sent_at).days
                     if msg.sent_at else None
                 ),
             })
@@ -239,7 +239,7 @@ class NetworkingCRM:
         )
 
         # Contacts not contacted in 30+ days
-        stale_threshold = datetime.utcnow()
+        stale_threshold = datetime.now(timezone.utc)
         from datetime import timedelta
         stale_threshold -= timedelta(days=30)
         stale_contacts = (

@@ -74,6 +74,9 @@ class Job(Base):
 
     # Metadata
     applied_at = Column(DateTime)
+    first_seen_at = Column(DateTime)
+    last_seen_at = Column(DateTime)
+    times_seen = Column(Integer, default=0)
     created_at = Column(DateTime, default=datetime.utcnow, index=True)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
