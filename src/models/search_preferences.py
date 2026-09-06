@@ -1,7 +1,7 @@
 """Search Preferences model — per-user search configuration."""
 from datetime import datetime
 
-from sqlalchemy import Column, DateTime, Float, Integer, Text
+from sqlalchemy import Column, DateTime, Float, ForeignKey, Integer, Text
 
 from .base import Base
 
@@ -12,7 +12,7 @@ class SearchPreferences(Base):
     __tablename__ = "search_preferences"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(Integer, nullable=False, index=True, unique=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True, unique=True)
 
     # Schedule
     frequency = Column(Text, nullable=False, default="daily")  # daily, every_2_days

@@ -6,8 +6,8 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from typing import Any, Dict, List, Optional
 
-from src.ai.features.outreach_engine import OutreachEngine
-from src.automation.linkedin import LinkedInAutomation
+from ...ai.features.outreach_engine import OutreachEngine
+from ...automation.linkedin import LinkedInAutomation
 
 router = APIRouter(prefix="/outreach", tags=["Outreach"])
 

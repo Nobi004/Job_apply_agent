@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from ...models.user import User, Subscription
 from ..deps import get_db
 from ..schemas.auth import SubscriptionResponse
-from .auth import get_current_user
+from ..deps import get_current_user
 
 router = APIRouter(prefix="/billing", tags=["billing"])
 

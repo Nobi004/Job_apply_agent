@@ -3,7 +3,6 @@ from datetime import datetime, timezone
 from difflib import SequenceMatcher
 from typing import List, Dict
 
-from ..tracker.database import get_applied_urls
 from ..utils.helpers import make_job_key, normalize_url
 
 
@@ -62,14 +61,33 @@ def fuzzy_deduplicate(
     return unique
 
 
-def filter_applied(jobs: List[Dict]) -> List[Dict]:
-    """Filter out jobs that have already been applied to."""
-    applied = get_applied_urls()
-    # Normalize applied URLs for comparison
-    applied_normalized = {normalize_url(u) for u in applied}
+def filter_applied(jobs: List[Dict], session=None) -> List[Dict]:
+    """Filter out jobs that have already been applied to.
+
+    Uses SQLAlchemy Application model if session provided,
+    otherwise returns all jobs (safe fallback).
+    """
+    if session is None:
+        return jobs
+    from ..models.application import Application, ApplicationStatus
+    from ..models.job import Job
+
+    applied_jobs = (
+        session.query(Job.url)
+        .join(Application, Application.job_id == Job.id)
+        .filter(Application.status.in_([
+            ApplicationStatus.APPLIED,
+            ApplicationStatus.SUBMITTED,
+            ApplicationStatus.INTERVIEW,
+            ApplicationStatus.OFFER,
+            ApplicationStatus.ACCEPTED,
+        ]))
+        .all()
+    )
+    applied_urls = {normalize_url(j.url) for j in applied_jobs if j.url}
     return [
         j for j in jobs
-        if normalize_url(j.get("url", "")) not in applied_normalized
+        if normalize_url(j.get("url", "")) not in applied_urls
     ]
 
 

@@ -20,7 +20,7 @@ class CandidateProfile(Base):
     __tablename__ = "candidate_profiles"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(Integer, nullable=True, index=True, unique=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True, unique=True)
     name = Column(Text, nullable=False)
     email = Column(Text, nullable=False)
     phone = Column(Text)

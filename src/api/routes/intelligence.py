@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from typing import Any, Dict, List, Optional
 
-from src.intelligence import MarketIntelligence, SalaryNegotiator, SkillTrends
+from ...intelligence import MarketIntelligence, SalaryNegotiator, SkillTrends
 from ..deps import get_current_user_id, get_current_candidate_id
 
 router = APIRouter(prefix="/intelligence", tags=["Market Intelligence"])

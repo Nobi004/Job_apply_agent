@@ -26,7 +26,7 @@
     "min_match_score": 70
   },
   "apply": {
-    "auto_apply": true,
+    "auto_apply": false,
     "max_applications_per_day": 20,
     "require_cover_letter": true
   },
