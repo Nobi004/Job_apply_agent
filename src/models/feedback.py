@@ -2,7 +2,7 @@
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import Column, Integer, String, Float, DateTime, Text
+from sqlalchemy import Column, ForeignKey, Integer, String, Float, DateTime, Text
 from sqlalchemy.orm import relationship
 
 from .base import Base
@@ -17,7 +17,7 @@ class MatchFeedback(Base):
     __tablename__ = "match_feedback"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(Integer, nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
     candidate_id = Column(Integer, nullable=False, index=True)
     match_id = Column(Integer, nullable=False, index=True)
     job_id = Column(Integer, nullable=False, index=True)

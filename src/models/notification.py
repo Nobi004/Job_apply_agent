@@ -1,7 +1,7 @@
 """Notification Preference model — persistent storage for user notification settings."""
 from datetime import datetime
 
-from sqlalchemy import Boolean, Column, DateTime, Integer, Text
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, Text
 
 from .base import Base
 
@@ -12,7 +12,7 @@ class NotificationPreference(Base):
     __tablename__ = "notification_preferences"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(Integer, nullable=False, index=True, unique=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True, unique=True)
 
     email_enabled = Column(Boolean, default=False)
     email_address = Column(Text, default="")

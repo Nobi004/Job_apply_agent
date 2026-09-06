@@ -1,5 +1,6 @@
 """FastAPI application entry point."""
 import os
+from contextlib import asynccontextmanager
 from dotenv import load_dotenv
 
 # Load .env file before any other imports
@@ -47,12 +48,40 @@ logger = get_logger("careeros.api")
 # Auth dependency for router-level protection
 _auth_required = Depends(get_current_user)
 
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Application lifespan: startup and shutdown."""
+    from ..db import init_models, create_session
+    db_url = os.getenv("DATABASE_URL", "sqlite")
+    if "sqlite" in db_url:
+        init_models()
+        logger.info("SQLite: tables initialized via create_all")
+    else:
+        logger.info("PostgreSQL: using Alembic migrations (run entrypoint.sh)")
+
+    from ..scheduler.personalized_scheduler import PersonalizedScheduler
+    try:
+        app.state.scheduler = PersonalizedScheduler(create_session)
+        app.state.scheduler.start(interval_minutes=5)
+        logger.info("Scheduler started")
+    except Exception as e:
+        logger.warning("Scheduler failed to start: %s", e)
+
+    yield
+
+    scheduler = getattr(app.state, "scheduler", None)
+    if scheduler:
+        scheduler.stop()
+
+
 app = FastAPI(
     title="CareerOS API",
     description="AI Career Agent Platform - Optimizing for interview probability",
     version=VERSION,
     docs_url="/docs",
     redoc_url="/redoc",
+    lifespan=lifespan,
 )
 
 # ── CORS (must be first middleware) ──────────────────────────────────────
@@ -102,33 +131,6 @@ app.include_router(feedback_router, dependencies=[_auth_required])
 app.include_router(profile_router, dependencies=[_auth_required])
 app.include_router(search_router, dependencies=[_auth_required])
 app.include_router(telegram_router, dependencies=[_auth_required])
-
-
-# ── Startup / Shutdown ────────────────────────────────────────────────
-@app.on_event("startup")
-async def startup():
-    from ..db import init_models, create_session
-    db_url = os.getenv("DATABASE_URL", "sqlite")
-    if "sqlite" in db_url:
-        init_models()
-        logger.info("SQLite: tables initialized via create_all")
-    else:
-        logger.info("PostgreSQL: using Alembic migrations (run entrypoint.sh)")
-
-    from ..scheduler.personalized_scheduler import PersonalizedScheduler
-    try:
-        app.state.scheduler = PersonalizedScheduler(create_session)
-        app.state.scheduler.start(interval_minutes=5)
-        logger.info("Scheduler started")
-    except Exception as e:
-        logger.warning("Scheduler failed to start: %s", e)
-
-
-@app.on_event("shutdown")
-async def stop_scheduler():
-    scheduler = getattr(app.state, "scheduler", None)
-    if scheduler:
-        scheduler.stop()
 
 
 # ── Global exception handler ───────────────────────────────────────────

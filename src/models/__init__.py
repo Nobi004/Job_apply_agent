@@ -19,9 +19,15 @@ from .search_preferences import SearchPreferences
 from .search_run import SearchRun
 from .user_job_state import UserJobState
 from .user_telegram import UserTelegramConfig
+from .usage import UserUsage, OutreachTemplate, MarketSnapshot, SavedSearch
+from .user import User, Subscription, AuditLog
 
 __all__ = [
     "Base",
+    # User
+    "User",
+    "Subscription",
+    "AuditLog",
     # Candidate
     "CandidateProfile",
     "CandidateSkill",
@@ -56,4 +62,9 @@ __all__ = [
     "SearchRun",
     "UserJobState",
     "UserTelegramConfig",
+    # Usage
+    "UserUsage",
+    "OutreachTemplate",
+    "MarketSnapshot",
+    "SavedSearch",
 ]

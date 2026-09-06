@@ -43,7 +43,7 @@ class Application(Base):
     __tablename__ = "applications_v2"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(Integer, nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
     job_id = Column(Integer, ForeignKey("jobs_v2.id"), nullable=False, index=True)
     status = Column(Enum(ApplicationStatus), default=ApplicationStatus.DISCOVERED, index=True)
     resume_path = Column(Text)

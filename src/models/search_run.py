@@ -1,7 +1,7 @@
 """Search Run model — records each personalized search execution."""
 from datetime import datetime
 
-from sqlalchemy import Column, DateTime, Integer, Text
+from sqlalchemy import Column, DateTime, ForeignKey, Integer, Text
 
 from .base import Base
 
@@ -12,7 +12,7 @@ class SearchRun(Base):
     __tablename__ = "search_runs"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(Integer, nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
 
     started_at = Column(DateTime, nullable=False, default=datetime.utcnow)
     completed_at = Column(DateTime, nullable=True)

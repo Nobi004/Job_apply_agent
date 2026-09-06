@@ -1,7 +1,7 @@
 """User Telegram Config model — per-user Telegram connection settings."""
 from datetime import datetime
 
-from sqlalchemy import Boolean, Column, DateTime, Integer, Text
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, Text
 
 from .base import Base
 
@@ -12,7 +12,7 @@ class UserTelegramConfig(Base):
     __tablename__ = "user_telegram_configs"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(Integer, nullable=False, index=True, unique=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True, unique=True)
 
     chat_id = Column(Text, nullable=True)
     connected = Column(Boolean, nullable=False, default=False)
