@@ -6,12 +6,12 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from typing import Any, Callable, Dict, List, Optional
 
-from src.orchestration import PipelineOrchestrator, EventBus, CronScheduler
+from src.orchestration import PipelineOrchestrator, CronScheduler
+from src.events.triggers import event_bus
 
 router = APIRouter(prefix="/orchestration", tags=["Orchestration"])
 
 # Shared instances
-_event_bus = EventBus()
 _cron_scheduler = CronScheduler()
 
 
@@ -90,15 +90,15 @@ async def resume_pipeline(pipeline_id: str):
 @router.post("/events/publish")
 async def publish_event(event_type: str, data: Dict[str, Any] = {}):
     """Publish an event."""
-    count = _event_bus.emit(event_type, data)
-    return {"event_type": event_type, "subscribers_notified": count}
+    event_bus.emit(event_type, data, source="orchestration_api")
+    return {"event_type": event_type, "status": "published"}
 
 
 @router.get("/events/history")
 async def get_event_history(event_type: Optional[str] = None, limit: int = 50):
-    """Get event history."""
-    events = _event_bus.get_history(event_type=event_type, limit=limit)
-    return {"events": [e.to_dict() for e in events], "total": len(events)}
+    """Get event history from persistent store."""
+    events = event_bus.get_history_from_db(event_name=event_type, limit=limit)
+    return {"events": events, "total": len(events)}
 
 
 # ── Cron Endpoints ──

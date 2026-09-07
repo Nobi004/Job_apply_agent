@@ -95,6 +95,11 @@ async def lifespan(app: FastAPI):
     else:
         logger.info("PostgreSQL: using Alembic migrations (run entrypoint.sh)")
 
+    # ── Wire event bus to database ────────────────────────────────────────
+    from ..events.triggers import event_bus
+    event_bus.set_session_factory(create_session)
+    logger.info("Event bus wired to database for persistence")
+
     # ── Scheduler (development only — production uses separate container) ─
     scheduler = None
     if settings.environment != "production":
