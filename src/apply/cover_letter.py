@@ -1,10 +1,33 @@
 from pathlib import Path
 from typing import Dict
 
+class OutputDirectory:
+    """Path-like directory wrapper that supports instance-level patching in tests."""
+
+    def __init__(self, path: Path):
+        self._path = Path(path)
+
+    def __truediv__(self, other):
+        return self._path / other
+
+    def __fspath__(self):
+        return str(self._path)
+
+    def __str__(self):
+        return str(self._path)
+
+    def __repr__(self):
+        return repr(self._path)
+
+    def __getattr__(self, name):
+        return getattr(self._path, name)
+
+    def mkdir(self, *args, **kwargs):
+        return self._path.mkdir(*args, **kwargs)
 
 class CoverLetterGenerator:
     BASE_DIR = Path(__file__).parent.parent.parent
-    OUTPUT_DIR = BASE_DIR / "data" / "cover_letters"
+    OUTPUT_DIR = OutputDirectory(BASE_DIR / "data" / "cover_letters")
 
     TEMPLATE = """MD. MAHMUDUN NOBI
 Dhaka, Bangladesh  |  +880 1913-619685  |  mdmnb435@gmail.com
