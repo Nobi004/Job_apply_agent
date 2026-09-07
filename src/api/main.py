@@ -95,18 +95,22 @@ async def lifespan(app: FastAPI):
     else:
         logger.info("PostgreSQL: using Alembic migrations (run entrypoint.sh)")
 
-    # ── Scheduler ─────────────────────────────────────────────────────────
-    from ..scheduler.personalized_scheduler import PersonalizedScheduler
-    try:
-        app.state.scheduler = PersonalizedScheduler(create_session)
-        app.state.scheduler.start(interval_minutes=5)
-        logger.info("Scheduler started")
-    except Exception as e:
-        logger.warning("Scheduler failed to start: %s", e)
+    # ── Scheduler (development only — production uses separate container) ─
+    scheduler = None
+    if settings.environment != "production":
+        try:
+            from ..scheduler.personalized_scheduler import PersonalizedScheduler
+            scheduler = PersonalizedScheduler(create_session)
+            scheduler.start(interval_minutes=5)
+            app.state.scheduler = scheduler
+            logger.info("In-process scheduler started (dev mode)")
+        except Exception as e:
+            logger.warning("Scheduler failed to start: %s", e)
+    else:
+        logger.info("Production: scheduler runs in separate container")
 
     yield
 
-    scheduler = getattr(app.state, "scheduler", None)
     if scheduler:
         scheduler.stop()
 
