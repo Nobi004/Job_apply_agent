@@ -43,7 +43,8 @@ class OutcomeLearner:
         if not app:
             return
 
-        # Update application status
+        # Update application status (bypass transition validator —
+        # this records an external outcome, not a user-driven transition)
         status_map = {
             "interview": ApplicationStatus.INTERVIEW,
             "offer": ApplicationStatus.OFFER,
@@ -51,7 +52,10 @@ class OutcomeLearner:
             "no_response": ApplicationStatus.APPLIED,
         }
         if outcome in status_map:
-            app.status = status_map[outcome]
+            self.session.query(Application).filter(
+                Application.id == application_id
+            ).update({"status": status_map[outcome]})
+            self.session.expire(app)
 
         if outcome in ("interview", "offer"):
             app.response_at = datetime.now(timezone.utc)

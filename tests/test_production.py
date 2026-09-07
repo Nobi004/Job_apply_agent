@@ -261,8 +261,12 @@ class TestSentrySetup:
     def test_init_no_dsn(self):
         init_sentry(dsn="")  # Should not raise
 
-    @patch("builtins.__import__", side_effect=lambda name, *a, **k: __import__(name, *a, **k) if name not in ("sentry_sdk",) else MagicMock())
-    def test_init_with_dsn(self, mock_import):
+    @patch.dict("sys.modules", {
+        "sentry_sdk": MagicMock(),
+        "sentry_sdk.integrations": MagicMock(),
+        "sentry_sdk.integrations.fastapi": MagicMock(),
+    })
+    def test_init_with_dsn(self):
         init_sentry(dsn="https://test@sentry.io/123", environment="test")
         # Should not raise even if sentry_sdk can't be fully imported
 
