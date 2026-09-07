@@ -3,7 +3,7 @@
 An AI-powered career agent that discovers, ranks, explains, and tracks job opportunities personalized to your profile. Not an "apply everywhere" bot — a personal career agent that understands your skills, preferences, and career goals.
 
 [![CI](https://github.com/Nobi004/Job_apply_agent/actions/workflows/ci.yml/badge.svg)](https://github.com/Nobi004/Job_apply_agent/actions/workflows/ci.yml)
-[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 ## Architecture

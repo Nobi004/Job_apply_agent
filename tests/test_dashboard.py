@@ -113,4 +113,4 @@ class TestDashboard:
     def test_version(self, client):
         r = client.get("/version")
         assert r.status_code == 200
-        assert "9.0" in r.json()["version"]
+        assert "10.0.0" in r.json()["version"]

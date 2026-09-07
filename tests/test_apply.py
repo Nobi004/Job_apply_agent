@@ -21,13 +21,12 @@ class TestAutoApplyer:
             }
         }
         with patch("src.apply.auto_apply.load_config", return_value={}):
-            with patch("src.apply.auto_apply.load_user_data", return_value=user_data):
-                applyer = AutoApplyer()
-                form_data = applyer.get_form_data(sample_job)
-                assert form_data["email"] == "test@example.com"
-                assert form_data["phone"] == "+1234567890"
-                assert form_data["job_url"] == sample_job["url"]
-                assert form_data["full_name"] == "Test User"
+            applyer = AutoApplyer(user_data=user_data)
+            form_data = applyer.get_form_data(sample_job)
+            assert form_data["email"] == "test@example.com"
+            assert form_data["phone"] == "+1234567890"
+            assert form_data["job_url"] == sample_job["url"]
+            assert form_data["full_name"] == "Test User"
 
     def test_get_copy_text(self, sample_job):
         from src.apply.auto_apply import AutoApplyer
@@ -43,12 +42,11 @@ class TestAutoApplyer:
             }
         }
         with patch("src.apply.auto_apply.load_config", return_value={}):
-            with patch("src.apply.auto_apply.load_user_data", return_value=user_data):
-                applyer = AutoApplyer()
-                copy_text = applyer.get_copy_text(sample_job)
-                assert "test@example.com" in copy_text
-                assert "Test User" in copy_text
-                assert sample_job["title"] in copy_text
+            applyer = AutoApplyer(user_data=user_data)
+            copy_text = applyer.get_copy_text(sample_job)
+            assert "test@example.com" in copy_text
+            assert "Test User" in copy_text
+            assert sample_job["title"] in copy_text
 
 
 class TestCoverLetterGenerator:

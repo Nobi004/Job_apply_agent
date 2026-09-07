@@ -113,3 +113,35 @@ def unauth_client():
 def auth_header(token: str) -> dict:
     """Create authorization header dict."""
     return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.fixture
+def sample_job():
+    """Minimal job dict for apply module tests."""
+    return {
+        "title": "AI Engineer",
+        "company": "TestCorp",
+        "url": "https://example.com/jobs/ai-engineer",
+        "description": "Python and machine learning",
+        "location": "Remote",
+        "remote": True,
+    }
+
+
+@pytest.fixture
+def sample_user_data():
+    """Minimal user data dict for matching/scoring tests."""
+    return {
+        "professional": {
+            "skills": ["python", "machine learning", "data science", "sql"],
+            "titles": ["AI Engineer", "ML Engineer", "Data Scientist"],
+            "experience_years": 5,
+            "location": "New York",
+            "remote_ok": True,
+        },
+        "personal_info": {
+            "full_name": "Test User",
+            "email": "test@example.com",
+            "phone": "+1234567890",
+        },
+    }
