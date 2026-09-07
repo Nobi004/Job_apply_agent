@@ -11,9 +11,9 @@ env:
   NODE_VERSION: "18"
 
 jobs:
-  # ── Backend Lint & Type Check ──────────────────────────────────────────
+  # ── Backend Lint, Format & Type Check ─────────────────────────────────
   backend:
-    name: Backend (lint + typecheck + test)
+    name: Backend (lint + format + typecheck + test)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -27,27 +27,26 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-          pip install mypy types-requests types-PyYAML bandit pip-audit safety
+          pip install ruff mypy types-requests types-PyYAML bandit pip-audit
 
-      - name: Lint — ruff
+      - name: Lint — ruff check
         run: ruff check src/ --output-format=github
+
+      - name: Format — ruff format check
+        run: ruff format --check src/
 
       - name: Type check — mypy
         run: mypy src/ --ignore-missing-imports --no-error-summary
-        continue-on-error: true
 
       - name: Security — bandit
         run: bandit -r src/ -c pyproject.toml --severity-level medium
-        continue-on-error: true
 
       - name: Security — pip-audit
         run: pip-audit --strict
-        continue-on-error: true
 
       - name: Tests — pytest
         run: |
           PYTHONPATH=src pytest tests/ -v --tb=short --cov=src --cov-report=term-missing
-        continue-on-error: true
 
   # ── Frontend Lint & Build ─────────────────────────────────────────────
   frontend:
@@ -71,11 +70,9 @@ jobs:
 
       - name: Lint — ESLint
         run: npm run lint
-        continue-on-error: true
 
       - name: Type check — TypeScript
         run: npx tsc --noEmit
-        continue-on-error: true
 
       - name: Build
         run: npm run build
@@ -99,6 +96,15 @@ jobs:
       - name: Smoke test — config validation
         run: |
           docker run --rm careeros-web:ci python -c "from src.config import Settings; print('Config OK')"
+
+      - name: Smoke test — container health check
+        run: |
+          docker run -d --name test-web -p 8000:8000 \
+            -e JWT_SECRET_KEY=ci-test-secret-key-32chars-minimum! \
+            careeros-web:ci
+          sleep 10
+          curl -sf http://localhost:8000/health || (echo "Container health check failed" && docker logs test-web && exit 1)
+          docker rm -f test-web
 
       - name: Build frontend image
         run: docker build -f Dockerfile.frontend -t careeros-frontend:ci .
