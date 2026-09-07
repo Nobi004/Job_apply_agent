@@ -14,10 +14,8 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.add_column("contacts", sa.Column("company_name", sa.Text))
     op.add_column("contacts", sa.Column("discovery_source", sa.Text, server_default="manual"))
 
 
 def downgrade() -> None:
     op.drop_column("contacts", "discovery_source")
-    op.drop_column("contacts", "company_name")
