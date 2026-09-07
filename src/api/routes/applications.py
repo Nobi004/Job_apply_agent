@@ -408,6 +408,11 @@ def generate_resume(
         )
     except Exception as e:
         logger.exception("Resume generation failed for application %d", app_id)
+        try:
+            from ...monitoring.sentry_setup import capture_exception
+            capture_exception(e, {"app_id": app_id, "user_id": user_id})
+        except Exception:
+            pass
         raise HTTPException(status_code=500, detail=f"Resume generation failed: {str(e)}")
 
 
@@ -485,6 +490,11 @@ def generate_cover_letter(
         raise
     except Exception as e:
         logger.exception("Cover letter generation failed for application %d", app_id)
+        try:
+            from ...monitoring.sentry_setup import capture_exception
+            capture_exception(e, {"app_id": app_id, "user_id": user_id, "engine": engine})
+        except Exception:
+            pass
         raise HTTPException(status_code=500, detail=f"Cover letter generation failed: {str(e)}")
 
 

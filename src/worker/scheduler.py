@@ -44,6 +44,8 @@ class StandaloneScheduler:
 
             for user_id in due_users:
                 try:
+                    from ..logging_config import set_log_context
+                    set_log_context(user_id=user_id)
                     logger.info("Running search for user %d", user_id)
                     search_run = await service.run_for_user(user_id)
                     session.commit()

@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from ..db import create_session
 from ..auth import decode_access_token
+from ..logging_config import set_log_context
 
 
 def get_db() -> Generator[Session, None, None]:
@@ -37,7 +38,16 @@ def get_current_user_id(authorization: str = Header(None)) -> int:
     if not user_id:
         raise HTTPException(status_code=401, detail="Invalid token payload")
 
-    return int(user_id)
+    uid = int(user_id)
+    set_log_context(user_id=uid)
+
+    try:
+        import sentry_sdk
+        sentry_sdk.set_user({"id": uid})
+    except Exception:
+        pass
+
+    return uid
 
 
 def get_current_user(
@@ -59,7 +69,16 @@ def get_current_user(
     if not user_id:
         raise HTTPException(status_code=401, detail="Invalid token payload")
 
-    user = db.query(User).filter(User.id == int(user_id)).first()
+    uid = int(user_id)
+    set_log_context(user_id=uid)
+
+    try:
+        import sentry_sdk
+        sentry_sdk.set_user({"id": uid})
+    except Exception:
+        pass
+
+    user = db.query(User).filter(User.id == uid).first()
     if not user or not user.is_active:
         raise HTTPException(status_code=401, detail="User not found or inactive")
     return user
