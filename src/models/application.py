@@ -77,6 +77,7 @@ class Application(Base):
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     job_id = Column(Integer, ForeignKey("jobs_v2.id", ondelete="CASCADE"), nullable=False, index=True)
     status = Column(Enum(ApplicationStatus), default=ApplicationStatus.DISCOVERED, index=True)
+    version = Column(Integer, default=0, nullable=False)  # Optimistic locking
     resume_path = Column(Text)
     cover_letter_path = Column(Text)
     resume_version = Column(Text)  # Which resume variant was used
@@ -109,7 +110,12 @@ class Application(Base):
         return new_status
 
     def transition(self, new_status: "ApplicationStatus", trigger: ApplicationTrigger, details: str = ""):
-        """Perform a validated state transition and record an audit event."""
+        """Perform a validated state transition and record an audit event.
+
+        Increments version for optimistic locking. The caller must use
+        session.flush() or commit() to persist, and should handle
+        StaleDataError for version conflicts.
+        """
         old_status = self.status
         valid = _VALID_TRANSITIONS.get(old_status, set())
         if new_status not in valid:
@@ -118,6 +124,7 @@ class Application(Base):
                 f"Valid: {[s.value for s in valid] or '(terminal state)'}"
             )
         self.status = new_status
+        self.version = (self.version or 0) + 1
         self.updated_at = datetime.now(timezone.utc)
         event = ApplicationEvent(
             application_id=self.id,
