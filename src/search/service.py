@@ -22,6 +22,7 @@ from ..matching.deduplicator import deduplicate, filter_previously_seen
 from ..matching.personalized_scorer import PersonalizedScorer
 from ..matching.ranker import rank_jobs
 from ..monitoring.metrics import metrics
+from ..logging_config import set_log_context
 from .aggregator import JobAggregator
 from .strategy import SearchStrategy, build_strategy, REMOTE_SOURCES, BD_SOURCES
 
@@ -47,6 +48,8 @@ class PersonalizedSearchService:
         )
         self.session.add(search_run)
         self.session.flush()
+
+        set_log_context(search_run_id=search_run.id, user_id=user_id)
 
         try:
             # 1. Load profile data
@@ -107,6 +110,7 @@ class PersonalizedSearchService:
             scored_jobs = []
             for job in jobs:
                 try:
+                    set_log_context(job_url=job.get("url", ""), source=job.get("source", ""))
                     scored_jobs.append(scorer.score_job(job))
                 except Exception as e:
                     logger.warning("Failed to score job %s: %s", job.get("url", ""), e)
@@ -125,6 +129,7 @@ class PersonalizedSearchService:
 
             # 8. Persist + create UserJobState
             for job in top_jobs:
+                set_log_context(source=job.get("source", ""))
                 job_id = self.job_repo.save(job)
                 if job_id:
                     self._upsert_user_job_state(user_id, job_id)
@@ -158,6 +163,11 @@ class PersonalizedSearchService:
 
         except Exception as e:
             logger.exception("Search failed for user %d", user_id)
+            try:
+                from ..monitoring.sentry_setup import capture_exception
+                capture_exception(e, {"user_id": user_id, "search_run_id": search_run.id})
+            except Exception:
+                pass
             return self._fail(search_run, str(e))
 
     def get_due_users(self) -> List[int]:

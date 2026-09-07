@@ -24,7 +24,7 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
     """Middleware that logs all HTTP requests with structured context."""
 
     # Paths to exclude from logging (e.g., health checks, metrics)
-    EXCLUDE_PATHS = {"/health", "/metrics", "/favicon.ico"}
+    EXCLUDE_PATHS = {"/health", "/ready", "/metrics", "/favicon.ico"}
 
     async def dispatch(self, request: Request, call_next) -> Response:
         # Generate request ID
@@ -46,6 +46,7 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
 
         # Start timer
         start_time = time.monotonic()
+        response = None
 
         try:
             response = await call_next(request)
@@ -62,34 +63,35 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
         finally:
             duration_ms = (time.monotonic() - start_time) * 1000
 
-            # Add response headers
-            response.headers["X-Request-ID"] = request_id
-            response.headers["X-Response-Time"] = f"{duration_ms:.1f}ms"
+            if response is not None:
+                # Add response headers
+                response.headers["X-Request-ID"] = request_id
+                response.headers["X-Response-Time"] = f"{duration_ms:.1f}ms"
 
-            # Log completed request (skip excluded paths)
-            if request.url.path not in self.EXCLUDE_PATHS:
-                log_data = {
-                    "method": request.method,
-                    "path": request.url.path,
-                    "status": response.status_code,
-                    "duration_ms": round(duration_ms, 1),
-                    "client_ip": client_ip,
-                }
+                # Log completed request (skip excluded paths)
+                if request.url.path not in self.EXCLUDE_PATHS:
+                    log_data = {
+                        "method": request.method,
+                        "path": request.url.path,
+                        "status": response.status_code,
+                        "duration_ms": round(duration_ms, 1),
+                        "client_ip": client_ip,
+                    }
 
-                # Add user_id if available from context
-                from ...logging_config import get_request_context
-                ctx = get_request_context()
-                if ctx.get("user_id"):
-                    log_data["user_id"] = ctx["user_id"]
+                    # Add user_id if available from context
+                    from ...logging_config import get_request_context
+                    ctx = get_request_context()
+                    if ctx.get("user_id"):
+                        log_data["user_id"] = ctx["user_id"]
 
-                # Log at appropriate level based on status code
-                status = response.status_code
-                if status >= 500:
-                    logger.error("Request completed", extra=log_data)
-                elif status >= 400:
-                    logger.warning("Request completed", extra=log_data)
-                else:
-                    logger.info("Request completed", extra=log_data)
+                    # Log at appropriate level based on status code
+                    status = response.status_code
+                    if status >= 500:
+                        logger.error("Request completed", extra=log_data)
+                    elif status >= 400:
+                        logger.warning("Request completed", extra=log_data)
+                    else:
+                        logger.info("Request completed", extra=log_data)
 
             # Clear context
             clear_request_context()

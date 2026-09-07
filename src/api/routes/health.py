@@ -3,7 +3,7 @@ import time
 import platform
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
 from ...db import check_db_health
@@ -19,7 +19,7 @@ APP_VERSION = VERSION
 
 @router.get("/health")
 def health_check(db: Session = Depends(get_db)):
-    """Full health check — verifies DB connectivity and returns system info."""
+    """Liveness probe — verifies DB connectivity and returns system info."""
     health = check_db_health()
     db_ok = health["healthy"]
     uptime_seconds = int(time.time() - _start_time)
@@ -31,6 +31,34 @@ def health_check(db: Session = Depends(get_db)):
         "uptime_seconds": uptime_seconds,
         "python": platform.python_version(),
         "platform": platform.system(),
+        "checked_at": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+@router.get("/ready")
+def readiness_check(request: Request, db: Session = Depends(get_db)):
+    """Readiness probe — verifies all critical dependencies are reachable."""
+    dependencies = {}
+
+    db_health = check_db_health()
+    dependencies["database"] = "connected" if db_health["healthy"] else "error"
+
+    redis_client = getattr(request.app.state, "redis", None)
+    if redis_client:
+        try:
+            redis_client.ping()
+            dependencies["redis"] = "connected"
+        except Exception:
+            dependencies["redis"] = "error"
+    else:
+        dependencies["redis"] = "unavailable"
+
+    all_ok = db_health["healthy"] and dependencies.get("redis", "connected") != "error"
+
+    return {
+        "status": "ready" if all_ok else "not_ready",
+        "dependencies": dependencies,
+        "version": APP_VERSION,
         "checked_at": datetime.now(timezone.utc).isoformat(),
     }
 

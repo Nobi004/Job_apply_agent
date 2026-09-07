@@ -19,11 +19,20 @@ def init_sentry(
         dsn: Sentry DSN. If empty, Sentry is not initialized.
         environment: deployment environment name.
         traces_sample_rate: percentage of transactions to trace (0.0-1.0).
+            Overridden by SENTRY_TRACES_SAMPLE_RATE env var if set.
         release: application release version.
     """
     if not dsn:
         logger.info("Sentry DSN not configured — error tracking disabled")
         return
+
+    import os
+    env_rate = os.environ.get("SENTRY_TRACES_SAMPLE_RATE")
+    if env_rate is not None:
+        try:
+            traces_sample_rate = float(env_rate)
+        except ValueError:
+            pass
 
     try:
         import sentry_sdk

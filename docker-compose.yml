@@ -3,7 +3,7 @@ services:
     image: postgres:16-alpine
     environment:
       POSTGRES_USER: careeros
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-careeros_password}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
       POSTGRES_DB: careeros
     volumes:
       - postgres-data:/var/lib/postgresql/data
@@ -72,14 +72,14 @@ services:
       - "8000:8000"
     environment:
       - ENVIRONMENT=production
-      - DATABASE_URL=postgresql://careeros:${POSTGRES_PASSWORD:-careeros_password}@postgres:5432/careeros
+      - DATABASE_URL=postgresql://careeros:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}@postgres:5432/careeros
       - CORS_ORIGINS=http://localhost:3000,http://localhost:3001
       - LLM_PROVIDER=${LLM_PROVIDER:-ollama}
       - LLM_MODEL=${LLM_MODEL:-llama3}
-      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
-      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - LLM_API_KEY=${LLM_API_KEY:-}
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
       - SENTRY_DSN=${SENTRY_DSN:-}
-      - REDIS_URL=${REDIS_URL:-}
+      - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
       - JWT_SECRET_KEY=${JWT_SECRET_KEY:?JWT_SECRET_KEY must be set}
       - ACCESS_TOKEN_EXPIRE_MINUTES=${ACCESS_TOKEN_EXPIRE_MINUTES:-60}
       - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN:-}
@@ -129,7 +129,7 @@ services:
     ports:
       - "3000:3000"
     environment:
-      - NEXT_PUBLIC_API_URL=http://localhost:8000/api
+      - NEXT_PUBLIC_API_URL=/api
       - BACKEND_URL=http://web:8000
       - NODE_ENV=production
     depends_on:
@@ -173,12 +173,12 @@ services:
     environment:
       - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN:?TELEGRAM_BOT_TOKEN must be set}
       - TELEGRAM_BOT_USERNAME=${TELEGRAM_BOT_USERNAME:-}
-      - DATABASE_URL=postgresql://careeros:${POSTGRES_PASSWORD:-careeros_password}@postgres:5432/careeros
+      - DATABASE_URL=postgresql://careeros:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}@postgres:5432/careeros
       - JWT_SECRET_KEY=${JWT_SECRET_KEY:?JWT_SECRET_KEY must be set}
       - LLM_PROVIDER=${LLM_PROVIDER:-ollama}
       - LLM_MODEL=${LLM_MODEL:-llama3}
-      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
-      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - LLM_API_KEY=${LLM_API_KEY:-}
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
       - ENVIRONMENT=production
     volumes:
       - app-data:/app/data
@@ -218,12 +218,12 @@ services:
     command: python -m src.worker.scheduler
     environment:
       - ENVIRONMENT=production
-      - DATABASE_URL=postgresql://careeros:${POSTGRES_PASSWORD:-careeros_password}@postgres:5432/careeros
+      - DATABASE_URL=postgresql://careeros:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}@postgres:5432/careeros
       - JWT_SECRET_KEY=${JWT_SECRET_KEY:?JWT_SECRET_KEY must be set}
       - LLM_PROVIDER=${LLM_PROVIDER:-ollama}
       - LLM_MODEL=${LLM_MODEL:-llama3}
-      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
-      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - LLM_API_KEY=${LLM_API_KEY:-}
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
       - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
       - SCHEDULER_INTERVAL_MINUTES=${SCHEDULER_INTERVAL_MINUTES:-5}
     volumes:
@@ -266,8 +266,6 @@ networks:
 
 volumes:
   postgres-data:
-    driver: local
-  app-data:
     driver: local
   app-data:
     driver: local

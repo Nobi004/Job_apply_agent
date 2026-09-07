@@ -25,8 +25,8 @@ class SearchRunResponse(BaseModel):
 
     id: int
     user_id: int
-    started_at: Optional[str] = None
-    completed_at: Optional[str] = None
+    started_at: Optional[datetime] = None
+    completed_at: Optional[datetime] = None
     status: str
     sources_attempted: int = 0
     sources_succeeded: int = 0

@@ -41,6 +41,11 @@ class JSONFormatter(logging.Formatter):
             log_entry["path"] = ctx.get("path")
             log_entry["client_ip"] = ctx.get("client_ip")
 
+        # Add search_run_id from context
+        search_run_id = ctx.get("search_run_id")
+        if search_run_id:
+            log_entry["search_run_id"] = search_run_id
+
         # Add extra fields from record
         for field in ("job_id", "application_id", "company", "source", "duration_ms"):
             val = getattr(record, field, None)
