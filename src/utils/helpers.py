@@ -11,6 +11,23 @@ def generate_job_id(title: str, company: str, url: str) -> str:
     return hashlib.md5(content.encode()).hexdigest()
 
 
+def make_job_key(job: dict) -> str:
+    """Build a stable deduplication key for a job record."""
+    title = str(job.get("title", "") or "").strip().lower()
+    company = str(job.get("company", "") or "").strip().lower()
+    url = str(job.get("url", "") or "").strip().lower()
+
+    if url:
+        return f"url:{url}"
+    if title and company:
+        return f"title:{title}|company:{company}"
+    if title:
+        return f"title:{title}"
+    if company:
+        return f"company:{company}"
+    return generate_job_id(title or "untitled", company or "unknown", url or "n/a")
+
+
 def clean_html(text: str) -> str:
     """Remove HTML tags from text."""
     clean = re.compile("<.*?>")
