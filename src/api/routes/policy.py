@@ -1,10 +1,12 @@
-"""Policy routes."""
+"""Policy routes — full CRUD for agent policies."""
+from typing import List
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from ...models.policy import AgentPolicy
 from ..deps import get_db, get_current_user_id, get_current_candidate_id
-from ..schemas.policy import PolicyResponse, PolicyUpdate
+from ..schemas.policy import PolicyResponse, PolicyUpdate, PolicyCreate
 
 router = APIRouter(prefix="/policy", tags=["policy"])
 
@@ -29,6 +31,45 @@ def get_active_policy(
         db.add(policy)
         db.commit()
         db.refresh(policy)
+    return PolicyResponse.model_validate(policy.__dict__)
+
+
+@router.get("/all", response_model=List[PolicyResponse])
+def list_policies(
+    user_id: int = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+):
+    """List all policies for current user."""
+    policies = db.query(AgentPolicy).filter(
+        AgentPolicy.user_id == user_id,
+    ).order_by(AgentPolicy.created_at.desc()).all()
+    return [PolicyResponse.model_validate(p.__dict__) for p in policies]
+
+
+@router.post("", response_model=PolicyResponse, status_code=201)
+def create_policy(
+    data: PolicyCreate,
+    user_id: int = Depends(get_current_user_id),
+    candidate_id: int = Depends(get_current_candidate_id),
+    db: Session = Depends(get_db),
+):
+    """Create a new policy (deactivates previous active policy)."""
+    # Deactivate current active policy
+    old_active = db.query(AgentPolicy).filter(
+        AgentPolicy.user_id == user_id,
+        AgentPolicy.is_active == True,
+    ).first()
+    if old_active:
+        old_active.is_active = False
+
+    policy = AgentPolicy(
+        user_id=user_id,
+        candidate_id=candidate_id,
+        **data.model_dump(),
+    )
+    db.add(policy)
+    db.commit()
+    db.refresh(policy)
     return PolicyResponse.model_validate(policy.__dict__)
 
 
@@ -60,3 +101,20 @@ def update_policy(
     db.commit()
     db.refresh(policy)
     return PolicyResponse.model_validate(policy.__dict__)
+
+
+@router.delete("", status_code=204)
+def deactivate_policy(
+    user_id: int = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+):
+    """Deactivate (soft-delete) the current active policy."""
+    policy = db.query(AgentPolicy).filter(
+        AgentPolicy.user_id == user_id,
+        AgentPolicy.is_active == True,
+    ).first()
+    if not policy:
+        raise HTTPException(status_code=404, detail="No active policy found")
+
+    policy.is_active = False
+    db.commit()

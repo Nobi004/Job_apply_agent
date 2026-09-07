@@ -110,6 +110,8 @@ class Events:
     INTERVIEW_SCHEDULED = "interview_scheduled"
     PIPELINE_STARTED = "pipeline_started"
     PIPELINE_COMPLETED = "pipeline_completed"
+    POLICY_BLOCKED = "policy_blocked"
+    POLICY_APPROVED = "policy_approved"
 
 
 # Default event bus instance
