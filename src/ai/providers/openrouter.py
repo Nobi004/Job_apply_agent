@@ -5,11 +5,12 @@ Uses OpenAI-compatible format with extra headers for attribution.
 
 Docs: https://openrouter.ai/docs/api-reference/overview
 """
+
 from __future__ import annotations
 
 import logging
 import time
-from typing import Any, Dict, List, Optional
+from typing import Dict, List, Optional
 
 from ..client import BaseLLMClient, LLMResponse
 
@@ -96,7 +97,9 @@ class OpenRouterClient(BaseLLMClient):
             self._client = openai.OpenAI(**kwargs)
         return self._client
 
-    def _calculate_cost(self, prompt_tokens: int, completion_tokens: int, reported_cost: Optional[float] = None) -> float:
+    def _calculate_cost(
+        self, prompt_tokens: int, completion_tokens: int, reported_cost: Optional[float] = None
+    ) -> float:
         """Calculate cost. Prefer OpenRouter's reported cost, fall back to our pricing table."""
         if isinstance(reported_cost, (int, float)) and reported_cost > 0:
             return reported_cost

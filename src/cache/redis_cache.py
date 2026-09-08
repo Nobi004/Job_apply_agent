@@ -1,4 +1,5 @@
 """Redis-backed caching with in-memory fallback."""
+
 from __future__ import annotations
 
 import hashlib
@@ -26,6 +27,7 @@ class RedisCache:
     def _connect(self):
         try:
             import redis
+
             self._client = redis.from_url(
                 self.redis_url,
                 decode_responses=True,
@@ -105,6 +107,7 @@ class RedisCache:
             except Exception:
                 pass
         import fnmatch
+
         return [k for k in self._memory_cache.keys() if fnmatch.fnmatch(k, pattern)]
 
     def clear(self):

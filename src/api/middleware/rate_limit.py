@@ -1,9 +1,8 @@
 """Rate limiting middleware for FastAPI."""
+
 from __future__ import annotations
 
-import time
-from collections import defaultdict
-from typing import Callable, Optional
+from typing import Callable
 
 from fastapi import Request, Response
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -61,7 +60,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         remaining = max(0, self._limiter.max_requests - self._limiter.count_attempts(key))
         response.headers["X-RateLimit-Limit"] = str(self.max_requests)
         response.headers["X-RateLimit-Remaining"] = str(remaining)
-        return response
+        return response  # type: ignore[no-any-return]
 
     def _get_client_ip(self, request: Request) -> str:
         forwarded = request.headers.get("X-Forwarded-For")

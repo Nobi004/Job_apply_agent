@@ -3,17 +3,17 @@
 Loads the user's active AgentPolicy and validates actions against it
 before allowing application creation, submission, or auto-apply.
 """
+
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import List, Optional
+from typing import Optional
 
 from sqlalchemy.orm import Session
 
 from ..models.policy import AgentPolicy
-from ..models.application import ApplicationStatus
 from ..models.user import Subscription
 
 logger = logging.getLogger(__name__)
@@ -22,6 +22,7 @@ logger = logging.getLogger(__name__)
 @dataclass
 class PolicyCheckResult:
     """Result of a policy check."""
+
     allowed: bool
     reason: str = ""
     blocked_by: str = ""  # Which policy rule blocked
@@ -44,19 +45,28 @@ class PolicyGuard:
 
     def _get_policy(self) -> Optional[AgentPolicy]:
         """Load the user's active policy."""
-        return self.db.query(AgentPolicy).filter(
-            AgentPolicy.user_id == self.user_id,
-            AgentPolicy.is_active == True,
-        ).first()
+        return (
+            self.db.query(AgentPolicy)
+            .filter(
+                AgentPolicy.user_id == self.user_id,
+                AgentPolicy.is_active == True,  # noqa: E712
+            )
+            .first()
+        )
 
     def _get_daily_application_count(self) -> int:
         """Count applications created today."""
         from ..models.application import Application
+
         today_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
-        return self.db.query(Application).filter(
-            Application.user_id == self.user_id,
-            Application.created_at >= today_start,
-        ).count()
+        return (
+            self.db.query(Application)
+            .filter(
+                Application.user_id == self.user_id,
+                Application.created_at >= today_start,
+            )
+            .count()
+        )
 
     def check_can_apply(
         self,
@@ -168,7 +178,7 @@ class PolicyGuard:
         # Check auto-apply experience fit
         if policy.auto_apply_if_experience_fit is not None:
             fit_levels = {"high": 3, "medium": 2, "low": 1}
-            required_fit = fit_levels.get(policy.auto_apply_if_experience_fit, 2)
+            required_fit = fit_levels.get(str(policy.auto_apply_if_experience_fit), 2)
             actual_fit = fit_levels.get(experience_fit, 2)
             if actual_fit < required_fit:
                 return PolicyCheckResult(
@@ -181,9 +191,13 @@ class PolicyGuard:
 
     def check_monthly_limit(self) -> PolicyCheckResult:
         """Check if the user has exceeded their subscription monthly limit."""
-        subscription = self.db.query(Subscription).filter(
-            Subscription.user_id == self.user_id,
-        ).first()
+        subscription = (
+            self.db.query(Subscription)
+            .filter(
+                Subscription.user_id == self.user_id,
+            )
+            .first()
+        )
 
         if not subscription:
             return PolicyCheckResult(allowed=True)

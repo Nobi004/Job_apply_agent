@@ -1,10 +1,10 @@
 """Facebook Groups scraper — async with Playwright."""
+
 import asyncio
 import json
 import logging
 import os
-from pathlib import Path
-from typing import List, Dict
+from typing import Dict, List, Optional
 
 from ..base import BaseScraper
 
@@ -20,7 +20,7 @@ DEFAULT_GROUPS = [
 class FacebookGroupsScraper(BaseScraper):
     rate_limit_delay = 3.0
 
-    def __init__(self, cookie_file: str = None):
+    def __init__(self, cookie_file: Optional[str] = None):
         super().__init__()
         self.cookie_file = cookie_file or "data/facebook_auth.json"
         self.groups = DEFAULT_GROUPS
@@ -43,7 +43,7 @@ class FacebookGroupsScraper(BaseScraper):
                 context = await browser.new_context()
 
                 # Load cookies
-                with open(self.cookie_file, "r") as f:
+                with open(self.cookie_file) as f:
                     cookies = json.load(f)
                 await context.add_cookies(cookies)
 
@@ -55,8 +55,7 @@ class FacebookGroupsScraper(BaseScraper):
                         await asyncio.sleep(3)
 
                         posts = await page.query_selector_all(
-                            "[data-ad-rendering-role='comment_container'], "
-                            ".userContent, [role='article']"
+                            "[data-ad-rendering-role='comment_container'], .userContent, [role='article']"
                         )
 
                         for post in posts:
@@ -67,16 +66,20 @@ class FacebookGroupsScraper(BaseScraper):
                                 link_el = await post.query_selector("a[href]")
                                 href = ""
                                 if link_el:
-                                    href = await link_el.get_attribute("href")
+                                    href = await link_el.get_attribute("href") or ""
 
-                                results.append(self.normalize_job({
-                                    "title": text[:100].strip(),
-                                    "company": "Facebook Group",
-                                    "location": "Bangladesh",
-                                    "url": href or group_url,
-                                    "description": text[:500],
-                                    "remote": False,
-                                }))
+                                results.append(
+                                    self.normalize_job(
+                                        {
+                                            "title": text[:100].strip(),
+                                            "company": "Facebook Group",
+                                            "location": "Bangladesh",
+                                            "url": href or group_url,
+                                            "description": text[:500],
+                                            "remote": False,
+                                        }
+                                    )
+                                )
                     except Exception as e:
                         logger.warning(f"Error scraping {group_url}: {e}")
 

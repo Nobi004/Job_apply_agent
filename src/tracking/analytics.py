@@ -1,14 +1,15 @@
 """Tracking Analytics — event-based lifecycle tracking and outcome analytics."""
+
 import logging
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
-from sqlalchemy import select, func
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..events.triggers import event_bus
 from ..models.application import Application, ApplicationEvent, ApplicationStatus
 from ..models.outcome import Outcome
-from ..events.triggers import event_bus, Events
 
 logger = logging.getLogger(__name__)
 
@@ -30,29 +31,43 @@ class TrackingAnalytics:
         """Get summary of application lifecycle over time period."""
         cutoff = datetime.now(timezone.utc) - timedelta(days=days)
 
-        apps = self._session.execute(
-            select(Application).where(
-                self._user_filter(Application),
-                Application.created_at >= cutoff,
+        apps = (
+            self._session.execute(
+                select(Application).where(
+                    self._user_filter(Application),
+                    Application.created_at >= cutoff,
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
 
         total = len(apps)
         if total == 0:
             return self._empty_summary()
 
-        by_status = {}
+        by_status: Dict[str, int] = {}
         for app in apps:
             status = app.status.value if hasattr(app.status, "value") else str(app.status)
             by_status[status] = by_status.get(status, 0) + 1
 
-        applied = sum(1 for a in apps if a.applied_at and a.applied_at >= cutoff
-                      or a.status in (
-                          ApplicationStatus.SUBMITTED, ApplicationStatus.VERIFIED,
-                          ApplicationStatus.SCREENING, ApplicationStatus.INTERVIEW,
-                          ApplicationStatus.TECHNICAL, ApplicationStatus.FINAL,
-                          ApplicationStatus.OFFER, ApplicationStatus.ACCEPTED,
-                      ))
+        applied = sum(
+            1
+            for a in apps
+            if a.applied_at
+            and a.applied_at >= cutoff
+            or a.status
+            in (
+                ApplicationStatus.SUBMITTED,
+                ApplicationStatus.VERIFIED,
+                ApplicationStatus.SCREENING,
+                ApplicationStatus.INTERVIEW,
+                ApplicationStatus.TECHNICAL,
+                ApplicationStatus.FINAL,
+                ApplicationStatus.OFFER,
+                ApplicationStatus.ACCEPTED,
+            )
+        )
         interviewed = by_status.get("interview", 0) + by_status.get("technical", 0) + by_status.get("final", 0)
         offers = by_status.get("offer", 0) + by_status.get("accepted", 0)
         rejected = by_status.get("rejected", 0)
@@ -74,11 +89,15 @@ class TrackingAnalytics:
 
     def get_event_timeline(self, application_id: int) -> List[Dict[str, Any]]:
         """Get event timeline for an application."""
-        events = self._session.execute(
-            select(ApplicationEvent)
-            .where(ApplicationEvent.application_id == application_id)
-            .order_by(ApplicationEvent.created_at.asc())
-        ).scalars().all()
+        events = (
+            self._session.execute(
+                select(ApplicationEvent)
+                .where(ApplicationEvent.application_id == application_id)
+                .order_by(ApplicationEvent.created_at.asc())
+            )
+            .scalars()
+            .all()
+        )
 
         return [
             {
@@ -95,12 +114,16 @@ class TrackingAnalytics:
         """Get summary of recorded outcomes."""
         cutoff = datetime.now(timezone.utc) - timedelta(days=days)
 
-        outcomes = self._session.execute(
-            select(Outcome).where(
-                self._user_filter(Outcome),
-                Outcome.created_at >= cutoff,
+        outcomes = (
+            self._session.execute(
+                select(Outcome).where(
+                    self._user_filter(Outcome),
+                    Outcome.created_at >= cutoff,
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
 
         total = len(outcomes)
         if total == 0:
@@ -112,9 +135,9 @@ class TrackingAnalytics:
                 "avg_offer_salary": 0,
             }
 
-        by_status = {}
+        by_status: Dict[str, int] = {}
         for o in outcomes:
-            status = o.final_status or "unknown"
+            status = str(o.final_status) if o.final_status else "unknown"
             by_status[status] = by_status.get(status, 0) + 1
 
         response_days = [o.response_time_days for o in outcomes if o.response_time_days is not None]
@@ -133,37 +156,74 @@ class TrackingAnalytics:
         """Get conversion funnel from discovery to outcome."""
         cutoff = datetime.now(timezone.utc) - timedelta(days=days)
 
-        apps = self._session.execute(
-            select(Application).where(
-                self._user_filter(Application),
-                Application.created_at >= cutoff,
+        apps = (
+            self._session.execute(
+                select(Application).where(
+                    self._user_filter(Application),
+                    Application.created_at >= cutoff,
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
 
         total = len(apps)
-        prepared = sum(1 for a in apps if a.status in (
-            ApplicationStatus.PREPARED, ApplicationStatus.WAITING_FOR_REVIEW,
-            ApplicationStatus.APPROVED, ApplicationStatus.SUBMITTED,
-            ApplicationStatus.VERIFIED, ApplicationStatus.SCREENING,
-            ApplicationStatus.INTERVIEW, ApplicationStatus.TECHNICAL,
-            ApplicationStatus.FINAL, ApplicationStatus.OFFER,
-            ApplicationStatus.ACCEPTED,
-        ))
-        applied = sum(1 for a in apps if a.applied_at and a.applied_at >= cutoff
-                      or a.status in (
-                          ApplicationStatus.SUBMITTED, ApplicationStatus.VERIFIED,
-                          ApplicationStatus.SCREENING, ApplicationStatus.INTERVIEW,
-                          ApplicationStatus.TECHNICAL, ApplicationStatus.FINAL,
-                          ApplicationStatus.OFFER, ApplicationStatus.ACCEPTED,
-                      ))
-        interviewed = sum(1 for a in apps if a.status in (
-            ApplicationStatus.INTERVIEW, ApplicationStatus.TECHNICAL,
-            ApplicationStatus.FINAL, ApplicationStatus.OFFER,
-            ApplicationStatus.ACCEPTED,
-        ))
-        offered = sum(1 for a in apps if a.status in (
-            ApplicationStatus.OFFER, ApplicationStatus.ACCEPTED,
-        ))
+        prepared = sum(
+            1
+            for a in apps
+            if a.status
+            in (
+                ApplicationStatus.PREPARED,
+                ApplicationStatus.WAITING_FOR_REVIEW,
+                ApplicationStatus.APPROVED,
+                ApplicationStatus.SUBMITTED,
+                ApplicationStatus.VERIFIED,
+                ApplicationStatus.SCREENING,
+                ApplicationStatus.INTERVIEW,
+                ApplicationStatus.TECHNICAL,
+                ApplicationStatus.FINAL,
+                ApplicationStatus.OFFER,
+                ApplicationStatus.ACCEPTED,
+            )
+        )
+        applied = sum(
+            1
+            for a in apps
+            if a.applied_at
+            and a.applied_at >= cutoff
+            or a.status
+            in (
+                ApplicationStatus.SUBMITTED,
+                ApplicationStatus.VERIFIED,
+                ApplicationStatus.SCREENING,
+                ApplicationStatus.INTERVIEW,
+                ApplicationStatus.TECHNICAL,
+                ApplicationStatus.FINAL,
+                ApplicationStatus.OFFER,
+                ApplicationStatus.ACCEPTED,
+            )
+        )
+        interviewed = sum(
+            1
+            for a in apps
+            if a.status
+            in (
+                ApplicationStatus.INTERVIEW,
+                ApplicationStatus.TECHNICAL,
+                ApplicationStatus.FINAL,
+                ApplicationStatus.OFFER,
+                ApplicationStatus.ACCEPTED,
+            )
+        )
+        offered = sum(
+            1
+            for a in apps
+            if a.status
+            in (
+                ApplicationStatus.OFFER,
+                ApplicationStatus.ACCEPTED,
+            )
+        )
 
         return {
             "period_days": days,

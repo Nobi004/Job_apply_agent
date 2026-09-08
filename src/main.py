@@ -12,12 +12,11 @@ Usage:
     python -m src.main --user 1     # Run search for user 1
     python -m src.main --bot        # Run Telegram bot
 """
+
 import asyncio
 import sys
-from datetime import datetime
 from typing import Dict
 
-from .config import load_config
 from .db import create_session, init_models
 
 
@@ -31,6 +30,7 @@ async def run_daily() -> Dict:
     session = create_session()
     try:
         from .search.service import PersonalizedSearchService
+
         service = PersonalizedSearchService(session)
 
         due_users = service.get_due_users()
@@ -46,8 +46,8 @@ async def run_daily() -> Dict:
             search_run = await service.run_for_user(user_id)
             session.commit()
 
-            total_discovered += search_run.jobs_discovered
-            total_matched += search_run.jobs_matched
+            total_discovered += search_run.jobs_discovered  # type: ignore[assignment]
+            total_matched += search_run.jobs_matched  # type: ignore[assignment]
 
             print(f"  Status: {search_run.status}")
             print(f"  Discovered: {search_run.jobs_discovered}")
@@ -76,6 +76,7 @@ async def run_daily() -> Dict:
 
 def run_bot():
     from .telegram_bot import JobSearchBot
+
     print("Starting Telegram bot...")
     bot = JobSearchBot()
     bot.run()
@@ -91,6 +92,7 @@ async def run_single_user(user_id: int):
     session = create_session()
     try:
         from .search.service import PersonalizedSearchService
+
         service = PersonalizedSearchService(session)
 
         search_run = await service.run_for_user(user_id)

@@ -1,12 +1,14 @@
 """Job API schemas."""
+
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import List, Optional
 
 from pydantic import BaseModel, ConfigDict
 
 
 class JobResponse(BaseModel):
     """Job response schema."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -36,6 +38,7 @@ class JobResponse(BaseModel):
 
 class JobListResponse(BaseModel):
     """Paginated job list response."""
+
     items: List[JobResponse]
     total: int
     page: int
@@ -44,6 +47,7 @@ class JobListResponse(BaseModel):
 
 class JobSearchRequest(BaseModel):
     """Job search request."""
+
     keywords: Optional[List[str]] = None
     source: Optional[str] = None
     min_score: Optional[float] = None

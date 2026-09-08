@@ -3,6 +3,7 @@
 Provides decoupled event-driven communication between modules.
 Supports both in-memory pub/sub and persistent database storage.
 """
+
 from __future__ import annotations
 
 import json
@@ -17,6 +18,7 @@ logger = logging.getLogger(__name__)
 @dataclass
 class Event:
     """An event that can be published and subscribed to."""
+
     name: str
     data: Dict[str, Any] = field(default_factory=dict)
     timestamp: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
@@ -40,9 +42,7 @@ class EventBus:
     def unsubscribe(self, event_name: str, handler: Callable) -> None:
         """Unsubscribe from an event."""
         if event_name in self._subscribers:
-            self._subscribers[event_name] = [
-                h for h in self._subscribers[event_name] if h != handler
-            ]
+            self._subscribers[event_name] = [h for h in self._subscribers[event_name] if h != handler]
 
     def publish(self, event: Event) -> None:
         """Publish an event to all subscribers."""
@@ -59,8 +59,11 @@ class EventBus:
                 )
 
     def emit(
-        self, event_name: str, data: Optional[Dict[str, Any]] = None,
-        source: str = "", user_id: Optional[int] = None,
+        self,
+        event_name: str,
+        data: Optional[Dict[str, Any]] = None,
+        source: str = "",
+        user_id: Optional[int] = None,
     ) -> None:
         """Convenience method to create and publish an event."""
         event = Event(name=event_name, data=data or {}, source=source, user_id=user_id)
@@ -144,9 +147,7 @@ class PersistentEventBus(EventBus):
             if user_id is not None:
                 query = query.filter(DomainEvent.user_id == user_id)
 
-            records = query.order_by(
-                DomainEvent.created_at.desc()
-            ).offset(offset).limit(limit).all()
+            records = query.order_by(DomainEvent.created_at.desc()).offset(offset).limit(limit).all()
 
             return [
                 {
@@ -164,8 +165,9 @@ class PersistentEventBus(EventBus):
 
     def get_event_counts(self, user_id: Optional[int] = None) -> Dict[str, int]:
         """Get event counts grouped by event name."""
-        from ..models.event import DomainEvent
         from sqlalchemy import func
+
+        from ..models.event import DomainEvent
 
         session = self._session_factory()
         try:
@@ -185,6 +187,7 @@ class PersistentEventBus(EventBus):
 # Predefined event names
 class Events:
     """Constants for event names."""
+
     JOB_DISCOVERED = "job_discovered"
     JOB_SCORED = "job_scored"
     JOB_SAVED = "job_saved"

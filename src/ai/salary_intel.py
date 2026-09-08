@@ -3,8 +3,8 @@
 Provides salary range estimation based on role, location, and experience.
 Uses LLM with fallback to statistical estimation.
 """
+
 import logging
-import re
 from dataclasses import dataclass
 from typing import Optional
 
@@ -85,12 +85,24 @@ _SALARY_TABLE = {
 
 # Location multipliers
 _LOCATION_MULTIPLIER = {
-    "san francisco": 1.4, "new york": 1.35, "seattle": 1.3,
-    "boston": 1.2, "los angeles": 1.15, "chicago": 1.05,
-    "austin": 1.1, "denver": 1.1, "dc": 1.2, "washington": 1.2,
-    "london": 1.1, "bangalore": 0.3, "hyderabad": 0.3,
-    "toronto": 1.0, "berlin": 0.9, "singapore": 1.05,
-    "remote": 1.0, "remote (us)": 1.0,
+    "san francisco": 1.4,
+    "new york": 1.35,
+    "seattle": 1.3,
+    "boston": 1.2,
+    "los angeles": 1.15,
+    "chicago": 1.05,
+    "austin": 1.1,
+    "denver": 1.1,
+    "dc": 1.2,
+    "washington": 1.2,
+    "london": 1.1,
+    "bangalore": 0.3,
+    "hyderabad": 0.3,
+    "toronto": 1.0,
+    "berlin": 0.9,
+    "singapore": 1.05,
+    "remote": 1.0,
+    "remote (us)": 1.0,
 }
 
 
@@ -111,10 +123,11 @@ class SalaryIntelligence:
     def _estimate_llm(self, role: str, location: str, level: str) -> SalaryEstimate:
         prompt = (
             f"Estimate the salary range for a {level} {role} in {location or 'US'}. "
-            "Return JSON: {\"salary_min\": int, \"salary_max\": int, \"median\": int, "
-            "\"currency\": str, \"confidence\": float 0-1}"
+            'Return JSON: {"salary_min": int, "salary_max": int, "median": int, '
+            '"currency": str, "confidence": float 0-1}'
         )
         import json
+
         response = self._llm.generate(prompt, temperature=0.1)
         data = json.loads(response)
         sal_min = data.get("salary_min")
@@ -123,10 +136,15 @@ class SalaryIntelligence:
         if not median and sal_min and sal_max:
             median = (sal_min + sal_max) // 2
         return SalaryEstimate(
-            role=role, location=location, experience_level=level,
-            salary_min=sal_min, salary_max=sal_max, median=median,
+            role=role,
+            location=location,
+            experience_level=level,
+            salary_min=sal_min,
+            salary_max=sal_max,
+            median=median,
             currency=data.get("currency", "USD"),
-            confidence=data.get("confidence", 0.7), source="ai",
+            confidence=data.get("confidence", 0.7),
+            source="ai",
         )
 
     def _estimate_statistical(self, role: str, location: str, level: str) -> SalaryEstimate:
@@ -150,9 +168,14 @@ class SalaryIntelligence:
         median = (sal_min + sal_max) // 2
 
         return SalaryEstimate(
-            role=role, location=location, experience_level=level,
-            salary_min=sal_min, salary_max=sal_max, median=median,
-            confidence=0.6, source="fallback",
+            role=role,
+            location=location,
+            experience_level=level,
+            salary_min=sal_min,
+            salary_max=sal_max,
+            median=median,
+            confidence=0.6,
+            source="fallback",
         )
 
     def _match_role(self, role: str) -> str:

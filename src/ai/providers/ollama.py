@@ -1,10 +1,10 @@
 """Ollama self-hosted LLM provider."""
+
 from __future__ import annotations
 
-import json
 import logging
 import time
-from typing import Any, Dict, List, Optional
+from typing import Dict, List, Optional
 
 import requests
 
@@ -125,6 +125,6 @@ class OllamaClient(BaseLLMClient):
     def is_available(self) -> bool:
         try:
             resp = requests.get(f"{self.base_url}/api/tags", timeout=5)
-            return resp.status_code == 200
+            return resp.status_code == 200  # type: ignore[no-any-return]
         except Exception:
             return False

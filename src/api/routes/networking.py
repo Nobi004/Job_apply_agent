@@ -1,22 +1,23 @@
 """Networking routes."""
+
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from ...networking.crm import NetworkingCRM
-from ...networking.outreach import OutreachGenerator, OutreachContext, OutreachType
 from ...networking.followup import FollowUpEngine
 from ...networking.interview_prep import InterviewPrepEngine
-from ..deps import get_db, get_current_user_id
+from ...networking.outreach import OutreachContext, OutreachGenerator, OutreachType
+from ..deps import get_current_user_id, get_db
 from ..schemas.networking import (
     ContactCreate,
     ContactResponse,
+    FollowUpCreate,
+    FollowUpResponse,
+    InterviewPrepResponse,
     OutreachRequest,
     OutreachResponse,
-    FollowUpResponse,
-    FollowUpCreate,
-    InterviewPrepResponse,
 )
 
 router = APIRouter(prefix="/networking", tags=["networking"])
@@ -31,9 +32,15 @@ def get_crm(
 
 def _contact_response(c) -> ContactResponse:
     return ContactResponse(
-        id=c.id, name=c.name, role=c.role, company_name=c.company_name,
-        email=c.email, linkedin_url=c.linkedin_url, notes=c.notes,
-        discovery_source=c.discovery_source, last_contacted_at=c.last_contacted_at,
+        id=c.id,
+        name=c.name,
+        role=c.role,
+        company_name=c.company_name,
+        email=c.email,
+        linkedin_url=c.linkedin_url,
+        notes=c.notes,
+        discovery_source=c.discovery_source,
+        last_contacted_at=c.last_contacted_at,
         created_at=c.created_at,
     )
 
@@ -110,7 +117,9 @@ def generate_outreach(data: OutreachRequest):
     return OutreachResponse(
         subject=result.subject,
         body=result.body,
-        outreach_type=result.outreach_type.value if hasattr(result.outreach_type, "value") else result.outreach_type,
+        outreach_type=str(result.outreach_type.value)
+        if hasattr(result.outreach_type, "value")
+        else str(result.outreach_type),
         tone=result.tone,
         personalization_score=result.personalization_score,
         suggestions=result.suggestions,
@@ -125,6 +134,7 @@ def list_followups(
 ):
     """List follow-up schedules for current user."""
     from ...models.networking import FollowUpSchedule
+
     query = db.query(FollowUpSchedule).filter(
         FollowUpSchedule.user_id == user_id,
         FollowUpSchedule.status == status,
@@ -141,15 +151,18 @@ def create_followup(
 ):
     """Create a follow-up schedule for current user."""
     engine = FollowUpEngine()
+    from ...networking.followup import FollowUpPriority
+
     followup = engine.schedule_followup(
         contact_id=data.contact_id,
         contact_name=data.contact_name,
-        company=data.company,
-        job_title=data.job_title,
-        priority=data.priority,
+        company=data.company or "",
+        job_title=data.job_title or "",
+        priority=FollowUpPriority(data.priority),
         notes=data.notes,
     )
     from ...models.networking import FollowUpSchedule
+
     schedule = FollowUpSchedule(
         user_id=user_id,
         contact_id=data.contact_id or 0,

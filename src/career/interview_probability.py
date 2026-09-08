@@ -4,15 +4,14 @@ Predicts the probability of getting an interview based on
 historical outcomes, job characteristics, and timing.
 Now uses learned weights from CalibrationEngine instead of hardcoded defaults.
 """
+
 import logging
-from collections import defaultdict
-from datetime import datetime
-from typing import Dict, List, Optional
+from typing import Any, Dict, Optional
 
 from sqlalchemy.orm import Session
 
-from ..models.application import Application, ApplicationStatus
 from ..learning.calibration import CalibrationEngine
+from ..models.application import Application, ApplicationStatus
 
 logger = logging.getLogger(__name__)
 
@@ -46,7 +45,7 @@ class InterviewProbabilityPredictor:
         Returns:
             Dict with probability, confidence, and contributing factors.
         """
-        factors = []
+        factors: list[dict[str, Any]] = []
 
         # Base rate from historical data
         base_rate = self._get_base_rate()
@@ -67,8 +66,8 @@ class InterviewProbabilityPredictor:
             factors.append({"factor": "timing", "value": timing_factor, "weight": 0.5})
 
         # Calculate weighted probability
-        total_weight = sum(f["weight"] for f in factors)
-        weighted_sum = sum(f["value"] * f["weight"] for f in factors)
+        total_weight = sum(float(f["weight"]) for f in factors)
+        weighted_sum = sum(float(f["value"]) * float(f["weight"]) for f in factors)
         raw_probability = weighted_sum / total_weight if total_weight > 0 else base_rate
 
         # Clamp to [0, 1]
@@ -94,13 +93,15 @@ class InterviewProbabilityPredictor:
         interviewed = (
             self.session.query(Application)
             .filter(
-                Application.status.in_([
-                    ApplicationStatus.INTERVIEW,
-                    ApplicationStatus.TECHNICAL,
-                    ApplicationStatus.FINAL,
-                    ApplicationStatus.OFFER,
-                    ApplicationStatus.ACCEPTED,
-                ])
+                Application.status.in_(
+                    [
+                        ApplicationStatus.INTERVIEW,
+                        ApplicationStatus.TECHNICAL,
+                        ApplicationStatus.FINAL,
+                        ApplicationStatus.OFFER,
+                        ApplicationStatus.ACCEPTED,
+                    ]
+                )
             )
             .count()
         )
@@ -124,7 +125,7 @@ class InterviewProbabilityPredictor:
         """Historical interview rate by source — uses learned weights."""
         source_weights = self._weights.get("source_weights", {})
         if source in source_weights:
-            return source_weights[source]
+            return source_weights[source]  # type: ignore[no-any-return]
 
         # Fallback: calculate from application history
         stats = (
@@ -153,9 +154,7 @@ class InterviewProbabilityPredictor:
 
         return source_defaults.get(source, 0.15)
 
-    def _timing_factor(
-        self, hour: int, day: Optional[str] = None
-    ) -> float:
+    def _timing_factor(self, hour: int, day: Optional[str] = None) -> float:
         """Timing-based probability modifier."""
         # Best times: Tuesday-Thursday, 9-11 AM
         base = 0.15
@@ -209,7 +208,7 @@ class InterviewProbabilityPredictor:
             "afternoon": timing_weights.get("afternoon", 0.15),
             "evening": timing_weights.get("evening", 0.10),
         }
-        best_period = max(time_scores, key=time_scores.get)
+        best_period = max(time_scores, key=time_scores.get)  # type: ignore[arg-type]
 
         period_to_hours = {
             "morning": [9, 10, 11],

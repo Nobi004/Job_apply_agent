@@ -2,6 +2,7 @@
 
 Generates tailored resume bullets that match job descriptions.
 """
+
 from __future__ import annotations
 
 import logging
@@ -137,7 +138,7 @@ class AIResumeBullets:
             # Remove bullet markers
             for prefix in ["- ", "• ", "* ", "1. ", "2. ", "3. ", "4. ", "5. "]:
                 if line.startswith(prefix):
-                    line = line[len(prefix):]
+                    line = line[len(prefix) :]
                     break
             if line:
                 bullets.append(line)
@@ -153,4 +154,4 @@ class AIResumeBullets:
                 bullets.append(a.get("description", a.get("text", str(a))))
             else:
                 bullets.append(str(a))
-        return bullets or ["Contributed to key AI projects"]
+        return [b for b in bullets if b] or ["Contributed to key AI projects"]

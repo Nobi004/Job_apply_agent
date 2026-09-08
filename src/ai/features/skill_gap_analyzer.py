@@ -3,6 +3,7 @@
 Compares candidate skills against job requirements to identify gaps
 and suggest learning priorities.
 """
+
 from __future__ import annotations
 
 import logging
@@ -35,13 +36,23 @@ class SkillGapReport:
     def to_dict(self) -> dict:
         return {
             "matched_skills": [
-                {"skill": m.skill, "matched": m.matched, "category": m.category,
-                 "proficiency": m.proficiency, "in_resume": m.in_resume}
+                {
+                    "skill": m.skill,
+                    "matched": m.matched,
+                    "category": m.category,
+                    "proficiency": m.proficiency,
+                    "in_resume": m.in_resume,
+                }
                 for m in self.matched_skills
             ],
             "missing_skills": [
-                {"skill": m.skill, "matched": m.matched, "category": m.category,
-                 "proficiency": m.proficiency, "in_resume": m.in_resume}
+                {
+                    "skill": m.skill,
+                    "matched": m.matched,
+                    "category": m.category,
+                    "proficiency": m.proficiency,
+                    "in_resume": m.in_resume,
+                }
                 for m in self.missing_skills
             ],
             "partial_matches": self.partial_matches,
@@ -56,45 +67,125 @@ class SkillGapReport:
 
 _SKILL_CATEGORIES = {
     "language": [
-        "python", "java", "javascript", "typescript", "golang", "go", "rust",
-        "c++", "c#", "ruby", "php", "swift", "kotlin", "scala", "r",
+        "python",
+        "java",
+        "javascript",
+        "typescript",
+        "golang",
+        "go",
+        "rust",
+        "c++",
+        "c#",
+        "ruby",
+        "php",
+        "swift",
+        "kotlin",
+        "scala",
+        "r",
     ],
     "framework": [
-        "react", "angular", "vue", "nextjs", "next.js", "node.js", "nodejs",
-        "django", "flask", "fastapi", "spring", "rails", "express",
-        "pytorch", "tensorflow", "keras", "scikit-learn", "huggingface",
+        "react",
+        "angular",
+        "vue",
+        "nextjs",
+        "next.js",
+        "node.js",
+        "nodejs",
+        "django",
+        "flask",
+        "fastapi",
+        "spring",
+        "rails",
+        "express",
+        "pytorch",
+        "tensorflow",
+        "keras",
+        "scikit-learn",
+        "huggingface",
     ],
     "cloud": [
-        "aws", "gcp", "azure", "docker", "kubernetes", "terraform",
-        "ci/cd", "jenkins", "github actions", "gitlab ci",
+        "aws",
+        "gcp",
+        "azure",
+        "docker",
+        "kubernetes",
+        "terraform",
+        "ci/cd",
+        "jenkins",
+        "github actions",
+        "gitlab ci",
     ],
     "database": [
-        "sql", "postgresql", "mysql", "mongodb", "redis", "elasticsearch",
-        "dynamodb", "cassandra", "neo4j", "snowflake",
+        "sql",
+        "postgresql",
+        "mysql",
+        "mongodb",
+        "redis",
+        "elasticsearch",
+        "dynamodb",
+        "cassandra",
+        "neo4j",
+        "snowflake",
     ],
     "ai_ml": [
-        "machine learning", "deep learning", "nlp", "computer vision",
-        "llm", "genai", "generative ai", "transformers", "bert", "gpt",
-        "langchain", "rag", "fine-tuning", "mlops",
+        "machine learning",
+        "deep learning",
+        "nlp",
+        "computer vision",
+        "llm",
+        "genai",
+        "generative ai",
+        "transformers",
+        "bert",
+        "gpt",
+        "langchain",
+        "rag",
+        "fine-tuning",
+        "mlops",
     ],
     "soft": [
-        "communication", "teamwork", "leadership", "problem solving",
-        "critical thinking", "time management", "collaboration",
+        "communication",
+        "teamwork",
+        "leadership",
+        "problem solving",
+        "critical thinking",
+        "time management",
+        "collaboration",
     ],
 }
 
 # ── Learning resource mapping ──────────────────────────────────────────
 
 _LEARNING_RESOURCES = {
-    "python": {"type": "course", "name": "Python for Data Science", "url": "https://www.coursera.org/specializations/python"},
-    "react": {"type": "course", "name": "React - The Complete Guide", "url": "https://www.udemy.com/course/react-the-complete-guide-incl-redux/"},
+    "python": {
+        "type": "course",
+        "name": "Python for Data Science",
+        "url": "https://www.coursera.org/specializations/python",
+    },
+    "react": {
+        "type": "course",
+        "name": "React - The Complete Guide",
+        "url": "https://www.udemy.com/course/react-the-complete-guide-incl-redux/",
+    },
     "aws": {"type": "certification", "name": "AWS Solutions Architect", "url": "https://aws.amazon.com/certification/"},
     "docker": {"type": "course", "name": "Docker for Beginners", "url": "https://www.youtube.com/watch?v=fqMOX6JJhGo"},
-    "kubernetes": {"type": "certification", "name": "CKA Certification", "url": "https://www.cncf.io/certification/cka/"},
-    "machine learning": {"type": "course", "name": "ML Specialization", "url": "https://www.coursera.org/specializations/machine-learning-introduction"},
+    "kubernetes": {
+        "type": "certification",
+        "name": "CKA Certification",
+        "url": "https://www.cncf.io/certification/cka/",
+    },
+    "machine learning": {
+        "type": "course",
+        "name": "ML Specialization",
+        "url": "https://www.coursera.org/specializations/machine-learning-introduction",
+    },
     "pytorch": {"type": "course", "name": "PyTorch for Deep Learning", "url": "https://www.pytorch.org/tutorials/"},
     "sql": {"type": "practice", "name": "SQLZoo", "url": "https://sqlzoo.net/"},
-    "terraform": {"type": "certification", "name": "HashiCorp Terraform Associate", "url": "https://www.hashicorp.com/certification/terraform-associate"},
+    "terraform": {
+        "type": "certification",
+        "name": "HashiCorp Terraform Associate",
+        "url": "https://www.hashicorp.com/certification/terraform-associate",
+    },
     "fastapi": {"type": "docs", "name": "FastAPI Official Tutorial", "url": "https://fastapi.tiangolo.com/tutorial/"},
 }
 
@@ -126,15 +217,19 @@ class SkillGapAnalyzer:
         if self._llm:
             try:
                 return self._analyze_llm(
-                    candidate_skills, job_description,
-                    candidate_resume, proficiency_map,
+                    candidate_skills,
+                    job_description,
+                    candidate_resume,
+                    proficiency_map,
                 )
             except Exception as e:
                 logger.warning("LLM skill gap analysis failed: %s", e)
 
         return self._analyze_rule_based(
-            candidate_skills, job_description,
-            candidate_resume, proficiency_map,
+            candidate_skills,
+            job_description,
+            candidate_resume,
+            proficiency_map,
         )
 
     def _analyze_llm(
@@ -146,9 +241,7 @@ class SkillGapAnalyzer:
     ) -> SkillGapReport:
         prof_text = ""
         if proficiency_map:
-            prof_text = "\nProficiency levels: " + ", ".join(
-                f"{k} ({v})" for k, v in proficiency_map.items()
-            )
+            prof_text = "\nProficiency levels: " + ", ".join(f"{k} ({v})" for k, v in proficiency_map.items())
 
         prompt = (
             "Analyze the skill gap between a candidate and a job posting.\n\n"
@@ -165,6 +258,7 @@ class SkillGapAnalyzer:
             "- critical_gaps: [str]"
         )
         import json
+
         response = self._llm.generate(prompt, temperature=0.2, max_tokens=2000)
         data = json.loads(response)
 
@@ -202,15 +296,18 @@ class SkillGapAnalyzer:
             category = self._categorize_skill(skill_lower)
 
             # Exact match
-            if skill_lower in candidate_lower or any(
-                skill_lower in c for c in candidate_lower
-            ):
+            if skill_lower in candidate_lower or any(skill_lower in c for c in candidate_lower):
                 prof = proficiency_map.get(skill_lower, "") if proficiency_map else ""
                 in_resume = skill_lower in resume_lower
-                matched.append(SkillMatch(
-                    skill=job_skill, matched=True, category=category,
-                    proficiency=prof, in_resume=in_resume,
-                ))
+                matched.append(
+                    SkillMatch(
+                        skill=job_skill,
+                        matched=True,
+                        category=category,
+                        proficiency=prof,
+                        in_resume=in_resume,
+                    )
+                )
                 continue
 
             # Partial / fuzzy match
@@ -223,20 +320,31 @@ class SkillGapAnalyzer:
                     best_match = cand_skill
 
             if best_sim >= 0.6:
-                partial.append({
-                    "candidate_skill": best_match,
-                    "job_skill": job_skill,
-                    "similarity": round(best_sim, 2),
-                })
-                prof = proficiency_map.get(best_match, "") if proficiency_map else ""
-                matched.append(SkillMatch(
-                    skill=job_skill, matched=True, category=category,
-                    proficiency=prof, in_resume=best_match in resume_lower,
-                ))
+                partial.append(
+                    {
+                        "candidate_skill": best_match,
+                        "job_skill": job_skill,
+                        "similarity": round(best_sim, 2),
+                    }
+                )
+                prof = proficiency_map.get(best_match or "", "") if proficiency_map else ""
+                matched.append(
+                    SkillMatch(
+                        skill=job_skill,
+                        matched=True,
+                        category=category,
+                        proficiency=prof,
+                        in_resume=best_match is not None and best_match in resume_lower,
+                    )
+                )
             else:
-                missing.append(SkillMatch(
-                    skill=job_skill, matched=False, category=category,
-                ))
+                missing.append(
+                    SkillMatch(
+                        skill=job_skill,
+                        matched=False,
+                        category=category,
+                    )
+                )
 
         # Compute match percentage
         total = len(job_skills)
@@ -250,23 +358,27 @@ class SkillGapAnalyzer:
         for m in missing[:5]:
             resource = _LEARNING_RESOURCES.get(m.skill.lower())
             if resource:
-                suggestions.append({
-                    "skill": m.skill,
-                    "type": resource["type"],
-                    "name": resource["name"],
-                    "url": resource["url"],
-                    "priority": "high" if m.category in ("language", "framework") else "medium",
-                    "estimated_time": self._estimate_learning_time(m.skill),
-                })
+                suggestions.append(
+                    {
+                        "skill": m.skill,
+                        "type": resource["type"],
+                        "name": resource["name"],
+                        "url": resource["url"],
+                        "priority": "high" if m.category in ("language", "framework") else "medium",
+                        "estimated_time": self._estimate_learning_time(m.skill),
+                    }
+                )
             else:
-                suggestions.append({
-                    "skill": m.skill,
-                    "type": "self-study",
-                    "name": f"Learn {m.skill}",
-                    "url": "",
-                    "priority": "medium",
-                    "estimated_time": self._estimate_learning_time(m.skill),
-                })
+                suggestions.append(
+                    {
+                        "skill": m.skill,
+                        "type": "self-study",
+                        "name": f"Learn {m.skill}",
+                        "url": "",
+                        "priority": "medium",
+                        "estimated_time": self._estimate_learning_time(m.skill),
+                    }
+                )
 
         return SkillGapReport(
             matched_skills=matched,
@@ -289,7 +401,7 @@ class SkillGapAnalyzer:
                     skills.append(skill)
 
         # Also extract capitalized terms that look like technologies
-        tech_terms = re.findall(r'\b([A-Z][a-zA-Z#+.]{2,15})\b', jd)
+        tech_terms = re.findall(r"\b([A-Z][a-zA-Z#+.]{2,15})\b", jd)
         for term in tech_terms:
             if term.lower() not in {s.lower() for s in skills}:
                 # Only add if it looks like a tech name

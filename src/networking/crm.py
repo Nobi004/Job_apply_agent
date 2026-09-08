@@ -3,6 +3,7 @@
 Provides CRUD operations on the Contact model with search, filtering,
 and relationship tracking.
 """
+
 import logging
 from datetime import datetime, timezone
 from typing import Dict, List, Optional
@@ -11,7 +12,6 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from ..models.networking import Contact, OutreachMessage
-from ..models.job import Company
 
 logger = logging.getLogger(__name__)
 
@@ -105,9 +105,7 @@ class NetworkingCRM:
             query = query.filter(Contact.user_id == self._user_id)
 
         if company_name:
-            query = query.filter(
-                Contact.company_name.ilike(f"%{company_name}%")
-            )
+            query = query.filter(Contact.company_name.ilike(f"%{company_name}%"))
         if role:
             query = query.filter(Contact.role == role)
 
@@ -176,7 +174,7 @@ class NetworkingCRM:
         # Update contact's last_contacted_at
         contact = self.get_contact(contact_id)
         if contact:
-            contact.last_contacted_at = datetime.now(timezone.utc)
+            contact.last_contacted_at = datetime.now(timezone.utc)  # type: ignore[assignment]
 
         self.session.commit()
         return message
@@ -193,22 +191,19 @@ class NetworkingCRM:
     def get_pending_outreach(self) -> List[Dict]:
         """Get all outreach messages awaiting action."""
         messages = (
-            self.session.query(OutreachMessage)
-            .filter(OutreachMessage.status.in_(["draft", "approved", "sent"]))
-            .all()
+            self.session.query(OutreachMessage).filter(OutreachMessage.status.in_(["draft", "approved", "sent"])).all()
         )
 
         result = []
         for msg in messages:
-            contact = self.get_contact(msg.contact_id)
-            result.append({
-                "message": msg,
-                "contact": contact,
-                "days_since_sent": (
-                    (datetime.now(timezone.utc) - msg.sent_at).days
-                    if msg.sent_at else None
-                ),
-            })
+            contact = self.get_contact(msg.contact_id)  # type: ignore[arg-type]
+            result.append(
+                {
+                    "message": msg,
+                    "contact": contact,
+                    "days_since_sent": ((datetime.now(timezone.utc) - msg.sent_at).days if msg.sent_at else None),
+                }
+            )
 
         return result
 
@@ -218,29 +213,18 @@ class NetworkingCRM:
 
         by_role = {}
         for role in ["recruiter", "hiring_manager", "engineer", "referral"]:
-            count = (
-                self.session.query(Contact)
-                .filter(Contact.role == role)
-                .count()
-            )
+            count = self.session.query(Contact).filter(Contact.role == role).count()
             if count > 0:
                 by_role[role] = count
 
         total_messages = self.session.query(OutreachMessage).count()
-        sent_messages = (
-            self.session.query(OutreachMessage)
-            .filter(OutreachMessage.status == "sent")
-            .count()
-        )
-        responded_messages = (
-            self.session.query(OutreachMessage)
-            .filter(OutreachMessage.status == "responded")
-            .count()
-        )
+        sent_messages = self.session.query(OutreachMessage).filter(OutreachMessage.status == "sent").count()
+        responded_messages = self.session.query(OutreachMessage).filter(OutreachMessage.status == "responded").count()
 
         # Contacts not contacted in 30+ days
         stale_threshold = datetime.now(timezone.utc)
         from datetime import timedelta
+
         stale_threshold -= timedelta(days=30)
         stale_contacts = (
             self.session.query(Contact)
@@ -259,8 +243,6 @@ class NetworkingCRM:
             "total_messages": total_messages,
             "sent_messages": sent_messages,
             "responded_messages": responded_messages,
-            "response_rate": round(
-                responded_messages / max(sent_messages, 1) * 100, 1
-            ),
+            "response_rate": round(responded_messages / max(sent_messages, 1) * 100, 1),
             "stale_contacts": stale_contacts,
         }

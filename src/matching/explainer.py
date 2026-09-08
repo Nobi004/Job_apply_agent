@@ -3,6 +3,7 @@
 Generates human-readable explanations for why a job is a good (or bad) fit,
 including specific strengths, risks, and an application strategy.
 """
+
 from typing import Dict, List
 
 from .fit_scorer import FitBreakdown
@@ -91,9 +92,7 @@ class JobExplainer:
         else:
             return "DO NOT APPLY — Significant mismatches"
 
-    def _get_application_strategy(
-        self, job: Dict, fit: FitBreakdown
-    ) -> List[str]:
+    def _get_application_strategy(self, job: Dict, fit: FitBreakdown) -> List[str]:
         """Generate application strategy steps."""
         strategy = []
         job_desc = (job.get("description", "") or "").lower()
@@ -107,29 +106,19 @@ class JobExplainer:
 
         # Address risks
         if fit.experience_fit < 60:
-            strategy.append(
-                "Address experience gap by highlighting transferable skills"
-            )
+            strategy.append("Address experience gap by highlighting transferable skills")
 
         if fit.sponsorship_fit < 50:
-            strategy.append(
-                "Clarify visa sponsorship requirements early"
-            )
+            strategy.append("Clarify visa sponsorship requirements early")
 
         # Tailor to job type
         if "startup" in job_desc:
-            strategy.append(
-                "Highlight ability to work independently and ship fast"
-            )
+            strategy.append("Highlight ability to work independently and ship fast")
         if "enterprise" in job_desc or "large" in job_desc:
-            strategy.append(
-                "Emphasize experience with large-scale systems"
-            )
+            strategy.append("Emphasize experience with large-scale systems")
 
         # Skill-specific strategy
         if "typescript" in job_desc:
-            strategy.append(
-                "Be honest about TypeScript experience level"
-            )
+            strategy.append("Be honest about TypeScript experience level")
 
         return strategy

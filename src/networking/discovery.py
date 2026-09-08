@@ -6,12 +6,13 @@ Combines multiple signals to identify potential contacts:
 - Company website parsing
 - Manual input
 """
+
 import logging
 import re
-from dataclasses import dataclass, field
-from typing import Dict, List, Optional
+from dataclasses import dataclass
+from typing import List, Optional
 
-from .linkedin_parser import LinkedInParser, LinkedInProfile
+from .linkedin_parser import LinkedInParser
 
 logger = logging.getLogger(__name__)
 
@@ -19,6 +20,7 @@ logger = logging.getLogger(__name__)
 @dataclass
 class DiscoveredContact:
     """A discovered potential contact."""
+
     name: str
     role: str
     company: str
@@ -44,12 +46,8 @@ class DiscoveredContact:
 class ContactDiscovery:
     """Discover contacts at target companies."""
 
-    EMAIL_PATTERN = re.compile(
-        r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}"
-    )
-    LINKEDIN_PATTERN = re.compile(
-        r"linkedin\.com/in/[a-zA-Z0-9_-]+"
-    )
+    EMAIL_PATTERN = re.compile(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}")
+    LINKEDIN_PATTERN = re.compile(r"linkedin\.com/in/[a-zA-Z0-9_-]+")
 
     def __init__(self):
         self.parser = LinkedInParser()
@@ -72,15 +70,17 @@ class ContactDiscovery:
         # Extract emails
         emails = self.EMAIL_PATTERN.findall(job_description)
         for email in emails:
-            contacts.append(DiscoveredContact(
-                name="",
-                role="recruiter",
-                company=company_name,
-                email=email,
-                confidence=0.6,
-                source="job_description",
-                notes="Found in job description",
-            ))
+            contacts.append(
+                DiscoveredContact(
+                    name="",
+                    role="recruiter",
+                    company=company_name,
+                    email=email,
+                    confidence=0.6,
+                    source="job_description",
+                    notes="Found in job description",
+                )
+            )
 
         # Extract LinkedIn URLs
         linkedin_urls = self.LINKEDIN_PATTERN.findall(job_description)
@@ -88,15 +88,17 @@ class ContactDiscovery:
             full_url = f"https://www.{url}" if not url.startswith("http") else url
             profile = self.parser.parse_url(full_url)
             if profile:
-                contacts.append(DiscoveredContact(
-                    name=profile.name,
-                    role=self.parser.infer_contact_type(profile),
-                    company=company_name,
-                    linkedin_url=full_url,
-                    confidence=0.7,
-                    source="job_description",
-                    notes="LinkedIn profile found in job description",
-                ))
+                contacts.append(
+                    DiscoveredContact(
+                        name=profile.name,
+                        role=self.parser.infer_contact_type(profile),
+                        company=company_name,
+                        linkedin_url=full_url,
+                        confidence=0.7,
+                        source="job_description",
+                        notes="LinkedIn profile found in job description",
+                    )
+                )
 
         # Look for contact person patterns
         # "Contact: John Smith" or "Reach out to john@company.com"
@@ -108,14 +110,16 @@ class ContactDiscovery:
         for pattern in contact_patterns:
             match = re.search(pattern, job_description)
             if match:
-                contacts.append(DiscoveredContact(
-                    name=match.group(1),
-                    role="recruiter",
-                    company=company_name,
-                    confidence=0.5,
-                    source="job_description",
-                    notes="Contact person mentioned in job description",
-                ))
+                contacts.append(
+                    DiscoveredContact(
+                        name=match.group(1),
+                        role="recruiter",
+                        company=company_name,
+                        confidence=0.5,
+                        source="job_description",
+                        notes="Contact person mentioned in job description",
+                    )
+                )
 
         return contacts
 
@@ -174,14 +178,16 @@ class ContactDiscovery:
             # Check if it's an email
             email_match = self.EMAIL_PATTERN.search(line)
             if email_match:
-                contacts.append(DiscoveredContact(
-                    name="",
-                    role="recruiter",
-                    company=default_company,
-                    email=email_match.group(),
-                    confidence=0.5,
-                    source="manual",
-                ))
+                contacts.append(
+                    DiscoveredContact(
+                        name="",
+                        role="recruiter",
+                        company=default_company,
+                        email=email_match.group(),
+                        confidence=0.5,
+                        source="manual",
+                    )
+                )
                 continue
 
             # Try to parse "Name, Role, Company" or "Name - Role at Company"
@@ -191,9 +197,7 @@ class ContactDiscovery:
                 role_company = parts[1].strip()
 
                 # Try to extract role and company
-                role_match = re.match(
-                    r"(.+?)\s+at\s+(.+)", role_company, re.IGNORECASE
-                )
+                role_match = re.match(r"(.+?)\s+at\s+(.+)", role_company, re.IGNORECASE)
                 if role_match:
                     role = role_match.group(1).strip()
                     company = role_match.group(2).strip()
@@ -202,12 +206,14 @@ class ContactDiscovery:
                     company = parts[2].strip() if len(parts) > 2 else default_company
 
                 if len(name.split()) >= 2:  # At least first + last name
-                    contacts.append(DiscoveredContact(
-                        name=name,
-                        role=role,
-                        company=company,
-                        confidence=0.6,
-                        source="manual",
-                    ))
+                    contacts.append(
+                        DiscoveredContact(
+                            name=name,
+                            role=role,
+                            company=company,
+                            confidence=0.6,
+                            source="manual",
+                        )
+                    )
 
         return contacts

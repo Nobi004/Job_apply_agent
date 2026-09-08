@@ -4,8 +4,8 @@ After each application outcome, updates feature weights based on
 what worked and what didn't. Uses simple moving average / logistic-style updates.
 Now wired to Outcome table and CalibrationEngine for actual learning.
 """
+
 import logging
-import copy
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional
@@ -52,13 +52,13 @@ class OutcomeLearner:
             "no_response": ApplicationStatus.APPLIED,
         }
         if outcome in status_map:
-            self.session.query(Application).filter(
-                Application.id == application_id
-            ).update({"status": status_map[outcome]})
+            self.session.query(Application).filter(Application.id == application_id).update(
+                {"status": status_map[outcome]}
+            )
             self.session.expire(app)
 
         if outcome in ("interview", "offer"):
-            app.response_at = datetime.now(timezone.utc)
+            app.response_at = datetime.now(timezone.utc)  # type: ignore[assignment]
 
         self.session.commit()
 
@@ -70,11 +70,7 @@ class OutcomeLearner:
         Returns weights for: source, fit_score_range, timing.
         """
         cutoff = datetime.now(timezone.utc) - timedelta(days=days)
-        apps = (
-            self.session.query(Application)
-            .filter(Application.created_at >= cutoff)
-            .all()
-        )
+        apps = self.session.query(Application).filter(Application.created_at >= cutoff).all()
 
         weights = {
             "source": self._calc_source_weights(apps),
@@ -86,7 +82,7 @@ class OutcomeLearner:
 
     def _calc_source_weights(self, apps: List[Application]) -> Dict[str, float]:
         """Calculate interview rate by source."""
-        source_stats = defaultdict(lambda: {"total": 0, "positive": 0})
+        source_stats: defaultdict[str, dict[str, int]] = defaultdict(lambda: {"total": 0, "positive": 0})
 
         for app in apps:
             if app.job:
@@ -101,14 +97,11 @@ class OutcomeLearner:
                 ):
                     source_stats[source]["positive"] += 1
 
-        return {
-            source: round(stats["positive"] / max(stats["total"], 1), 3)
-            for source, stats in source_stats.items()
-        }
+        return {source: round(stats["positive"] / max(stats["total"], 1), 3) for source, stats in source_stats.items()}
 
     def _calc_fit_weights(self, apps: List[Application]) -> Dict[str, float]:
         """Calculate interview rate by fit score range."""
-        ranges = defaultdict(lambda: {"total": 0, "positive": 0})
+        ranges: defaultdict[str, dict[str, int]] = defaultdict(lambda: {"total": 0, "positive": 0})
 
         for app in apps:
             if app.quality_score is not None:
@@ -127,18 +120,11 @@ class OutcomeLearner:
                 ):
                     ranges[bucket]["positive"] += 1
 
-        return {
-            bucket: round(stats["positive"] / max(stats["total"], 1), 3)
-            for bucket, stats in ranges.items()
-        }
+        return {bucket: round(stats["positive"] / max(stats["total"], 1), 3) for bucket, stats in ranges.items()}
 
-    def _calc_timing_weights_from_outcomes(
-        self, apps: List[Application], cutoff: datetime
-    ) -> Dict[str, float]:
+    def _calc_timing_weights_from_outcomes(self, apps: List[Application], cutoff: datetime) -> Dict[str, float]:
         """Calculate timing weights from actual Outcome data."""
-        outcomes = self.session.execute(
-            select(Outcome).where(Outcome.created_at >= cutoff)
-        ).scalars().all()
+        outcomes = self.session.execute(select(Outcome).where(Outcome.created_at >= cutoff)).scalars().all()
 
         if not outcomes:
             return {
@@ -185,8 +171,8 @@ class OutcomeLearner:
             worst_source = min(source_weights, key=source_weights.get)
             if source_weights[best_source] > source_weights[worst_source] * 2:
                 suggestions.append(
-                    f"Focus on {best_source} — {source_weights[best_source]*100:.0f}% "
-                    f"interview rate vs {source_weights[worst_source]*100:.0f}% "
+                    f"Focus on {best_source} — {source_weights[best_source] * 100:.0f}% "
+                    f"interview rate vs {source_weights[worst_source] * 100:.0f}% "
                     f"for {worst_source}"
                 )
 
@@ -194,8 +180,7 @@ class OutcomeLearner:
         fit_weights = weights.get("fit_score_range", {})
         if fit_weights.get("high", 0) > fit_weights.get("low", 0) * 2:
             suggestions.append(
-                "Higher quality scores correlate with interviews — "
-                "invest more time in tailoring applications"
+                "Higher quality scores correlate with interviews — invest more time in tailoring applications"
             )
 
         # Timing suggestions

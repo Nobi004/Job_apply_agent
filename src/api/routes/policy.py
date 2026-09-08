@@ -1,12 +1,13 @@
 """Policy routes — full CRUD for agent policies."""
+
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from ...models.policy import AgentPolicy
-from ..deps import get_db, get_current_user_id, get_current_candidate_id
-from ..schemas.policy import PolicyResponse, PolicyUpdate, PolicyCreate
+from ..deps import get_current_candidate_id, get_current_user_id, get_db
+from ..schemas.policy import PolicyCreate, PolicyResponse, PolicyUpdate
 
 router = APIRouter(prefix="/policy", tags=["policy"])
 
@@ -18,10 +19,14 @@ def get_active_policy(
     db: Session = Depends(get_db),
 ):
     """Get the active agent policy for current user."""
-    policy = db.query(AgentPolicy).filter(
-        AgentPolicy.user_id == user_id,
-        AgentPolicy.is_active == True,
-    ).first()
+    policy = (
+        db.query(AgentPolicy)
+        .filter(
+            AgentPolicy.user_id == user_id,
+            AgentPolicy.is_active == True,  # noqa: E712
+        )
+        .first()
+    )
     if not policy:
         policy = AgentPolicy(
             user_id=user_id,
@@ -40,9 +45,14 @@ def list_policies(
     db: Session = Depends(get_db),
 ):
     """List all policies for current user."""
-    policies = db.query(AgentPolicy).filter(
-        AgentPolicy.user_id == user_id,
-    ).order_by(AgentPolicy.created_at.desc()).all()
+    policies = (
+        db.query(AgentPolicy)
+        .filter(
+            AgentPolicy.user_id == user_id,
+        )
+        .order_by(AgentPolicy.created_at.desc())
+        .all()
+    )
     return [PolicyResponse.model_validate(p.__dict__) for p in policies]
 
 
@@ -55,12 +65,16 @@ def create_policy(
 ):
     """Create a new policy (deactivates previous active policy)."""
     # Deactivate current active policy
-    old_active = db.query(AgentPolicy).filter(
-        AgentPolicy.user_id == user_id,
-        AgentPolicy.is_active == True,
-    ).first()
+    old_active = (
+        db.query(AgentPolicy)
+        .filter(
+            AgentPolicy.user_id == user_id,
+            AgentPolicy.is_active == True,  # noqa: E712
+        )
+        .first()
+    )
     if old_active:
-        old_active.is_active = False
+        old_active.is_active = False  # type: ignore[assignment]
 
     policy = AgentPolicy(
         user_id=user_id,
@@ -81,10 +95,14 @@ def update_policy(
     db: Session = Depends(get_db),
 ):
     """Update the active agent policy for current user."""
-    policy = db.query(AgentPolicy).filter(
-        AgentPolicy.user_id == user_id,
-        AgentPolicy.is_active == True,
-    ).first()
+    policy = (
+        db.query(AgentPolicy)
+        .filter(
+            AgentPolicy.user_id == user_id,
+            AgentPolicy.is_active == True,  # noqa: E712
+        )
+        .first()
+    )
     if not policy:
         policy = AgentPolicy(
             user_id=user_id,
@@ -109,12 +127,16 @@ def deactivate_policy(
     db: Session = Depends(get_db),
 ):
     """Deactivate (soft-delete) the current active policy."""
-    policy = db.query(AgentPolicy).filter(
-        AgentPolicy.user_id == user_id,
-        AgentPolicy.is_active == True,
-    ).first()
+    policy = (
+        db.query(AgentPolicy)
+        .filter(
+            AgentPolicy.user_id == user_id,
+            AgentPolicy.is_active == True,  # noqa: E712
+        )
+        .first()
+    )
     if not policy:
         raise HTTPException(status_code=404, detail="No active policy found")
 
-    policy.is_active = False
+    policy.is_active = False  # type: ignore[assignment]
     db.commit()

@@ -4,6 +4,7 @@ Nodes represent roles/skills/industries. Edges represent transitions
 with probability and difficulty scores. Used to identify skill gaps
 and recommend career moves.
 """
+
 import logging
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -15,6 +16,7 @@ logger = logging.getLogger(__name__)
 @dataclass
 class CareerNode:
     """A node in the career graph."""
+
     id: str
     label: str
     node_type: str  # "role", "skill", "industry"
@@ -34,6 +36,7 @@ class CareerNode:
 @dataclass
 class CareerEdge:
     """An edge in the career graph representing a transition."""
+
     from_node: str
     to_node: str
     probability: float  # 0-1: likelihood of successful transition
@@ -89,9 +92,7 @@ class CareerGraph:
             return None
 
         visited: Set[str] = set()
-        queue: List[Tuple[str, List[Tuple[CareerNode, CareerEdge]]]] = [
-            (start_id, [])
-        ]
+        queue: List[Tuple[str, List[Tuple[CareerNode, CareerEdge]]]] = [(start_id, [])]
 
         while queue:
             current, path = queue.pop(0)
@@ -127,11 +128,13 @@ class CareerGraph:
                 skill_node = self.nodes.get(edge.from_node)
                 if skill_node and skill_node.node_type == "skill":
                     if skill_node.label.lower() not in current_set:
-                        gaps.append({
-                            "skill": skill_node.label,
-                            "importance": edge.probability,
-                            "difficulty": edge.difficulty,
-                        })
+                        gaps.append(
+                            {
+                                "skill": skill_node.label,
+                                "importance": edge.probability,
+                                "difficulty": edge.difficulty,
+                            }
+                        )
 
         return sorted(gaps, key=lambda x: x["importance"], reverse=True)
 
@@ -151,13 +154,15 @@ class CareerGraph:
                 if neighbor.node_type == "industry" and neighbor.label != target_industry:
                     continue
 
-            moves.append({
-                "role": neighbor.label,
-                "node_type": neighbor.node_type,
-                "probability": edge.probability,
-                "difficulty": edge.difficulty,
-                "score": edge.probability * (1 - edge.difficulty),
-            })
+            moves.append(
+                {
+                    "role": neighbor.label,
+                    "node_type": neighbor.node_type,
+                    "probability": edge.probability,
+                    "difficulty": edge.difficulty,
+                    "score": edge.probability * (1 - edge.difficulty),
+                }
+            )
 
         return sorted(moves, key=lambda x: x["score"], reverse=True)
 

@@ -3,6 +3,7 @@
 Replaces the simplistic keyword scorer with a multi-factor weighted system.
 Each factor produces a 0-100 sub-score, weighted to produce a final fit score.
 """
+
 from dataclasses import dataclass, field
 from typing import Dict, List
 
@@ -60,30 +61,54 @@ WEIGHTS = {
 # Role keyword groups
 ROLE_GROUPS = {
     "ai_engineer": [
-        "ai engineer", "artificial intelligence", "machine learning engineer",
-        "ml engineer", "deep learning", "neural network",
+        "ai engineer",
+        "artificial intelligence",
+        "machine learning engineer",
+        "ml engineer",
+        "deep learning",
+        "neural network",
     ],
     "llm_engineer": [
-        "llm engineer", "llm", "large language model", "gen ai",
-        "generative ai", "nlp engineer", "natural language",
+        "llm engineer",
+        "llm",
+        "large language model",
+        "gen ai",
+        "generative ai",
+        "nlp engineer",
+        "natural language",
     ],
     "data_scientist": [
-        "data scientist", "data analyst", "analytics", "statistical",
+        "data scientist",
+        "data analyst",
+        "analytics",
+        "statistical",
     ],
     "ml_researcher": [
-        "research engineer", "research scientist", "ml researcher",
+        "research engineer",
+        "research scientist",
+        "ml researcher",
         "machine learning researcher",
     ],
     "cv_engineer": [
-        "computer vision", "cv engineer", "image processing", "object detection",
+        "computer vision",
+        "cv engineer",
+        "image processing",
+        "object detection",
     ],
     "mlops": [
-        "mlops", "ml platform", "ml infrastructure", "ml engineer",
+        "mlops",
+        "ml platform",
+        "ml infrastructure",
+        "ml engineer",
         "machine learning platform",
     ],
     "backend": [
-        "backend engineer", "software engineer", "full stack", "fullstack",
-        "server side", "api engineer",
+        "backend engineer",
+        "software engineer",
+        "full stack",
+        "fullstack",
+        "server side",
+        "api engineer",
     ],
 }
 
@@ -185,10 +210,7 @@ class JobFitScorer:
 
     def _score_skill_fit(self, job: Dict) -> float:
         """Score skill overlap between candidate and job requirements."""
-        job_text = (
-            f"{job.get('title', '')} {job.get('description', '')} "
-            f"{job.get('tags', '')}"
-        ).lower()
+        job_text = (f"{job.get('title', '')} {job.get('description', '')} {job.get('tags', '')}").lower()
 
         if not self.skills or not job_text:
             return 0.0
@@ -309,8 +331,14 @@ class JobFitScorer:
 
         # Check for domain keywords in both
         domain_keywords = [
-            "ai", "machine learning", "nlp", "computer vision",
-            "llm", "data science", "automation", "deep learning",
+            "ai",
+            "machine learning",
+            "nlp",
+            "computer vision",
+            "llm",
+            "data science",
+            "automation",
+            "deep learning",
         ]
 
         job_domains = [kw for kw in domain_keywords if kw in job_desc]
@@ -331,16 +359,18 @@ class JobFitScorer:
 
         # Check for startup signals
         startup_signals = [
-            "startup", "series a", "series b",
-            "seed", "early stage", "funded",
+            "startup",
+            "series a",
+            "series b",
+            "seed",
+            "early stage",
+            "funded",
         ]
         is_startup = any(sig in job_desc for sig in startup_signals)
 
         # Check candidate preference for startup
         candidate_title = (self.profile.get("title", "") or "").lower()
-        prefers_startup = any(
-            kw in candidate_title for kw in ["startup", "founder", "early"]
-        )
+        prefers_startup = any(kw in candidate_title for kw in ["startup", "founder", "early"])
 
         if is_startup and prefers_startup:
             return 90.0
@@ -361,8 +391,12 @@ class JobFitScorer:
         combined = f"{job_desc} {job_tags}"
 
         sponsorship_keywords = [
-            "visa sponsorship", "sponsor visa", "h1b", "work permit",
-            "international candidates", "visa sponsor",
+            "visa sponsorship",
+            "sponsor visa",
+            "h1b",
+            "work permit",
+            "international candidates",
+            "visa sponsor",
         ]
 
         offers_sponsorship = any(kw in combined for kw in sponsorship_keywords)
@@ -376,17 +410,22 @@ class JobFitScorer:
         job_desc = (job.get("description", "") or "").lower()
 
         growth_signals = [
-            "growth", "learning", "mentor", "career development",
-            "promotion", "leadership", "scale", "greenfield",
-            "build from scratch", "technical challenge",
+            "growth",
+            "learning",
+            "mentor",
+            "career development",
+            "promotion",
+            "leadership",
+            "scale",
+            "greenfield",
+            "build from scratch",
+            "technical challenge",
         ]
 
         matches = sum(1 for sig in growth_signals if sig in job_desc)
         return min(100.0, 50.0 + matches * 10.0)
 
-    def _identify_strengths_risks(
-        self, job: Dict, breakdown: FitBreakdown
-    ) -> None:
+    def _identify_strengths_risks(self, job: Dict, breakdown: FitBreakdown) -> None:
         """Identify strengths and risks from the scoring."""
         job_desc = (job.get("description", "") or "").lower()
 
@@ -395,9 +434,7 @@ class JobFitScorer:
             breakdown.strengths.append("Strong role alignment")
         if breakdown.skill_fit >= 70:
             matched = [s for s in self.skills if s in job_desc]
-            breakdown.strengths.append(
-                f"Skills match: {', '.join(matched[:5])}"
-            )
+            breakdown.strengths.append(f"Skills match: {', '.join(matched[:5])}")
         if breakdown.experience_fit >= 80:
             breakdown.strengths.append("Experience level fits well")
         if breakdown.location_fit >= 80:

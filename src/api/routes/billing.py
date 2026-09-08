@@ -1,13 +1,13 @@
 """Billing / subscription routes (mock Stripe)."""
+
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from ...models.user import User, Subscription
-from ..deps import get_db
+from ...models.user import Subscription, User
+from ..deps import get_current_user, get_db
 from ..schemas.auth import SubscriptionResponse
-from ..deps import get_current_user
 
 router = APIRouter(prefix="/billing", tags=["billing"])
 

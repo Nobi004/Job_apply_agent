@@ -1,4 +1,5 @@
 """Search routes — manual search trigger, search run history, job actions, and metrics."""
+
 from datetime import datetime, timezone
 from typing import List, Optional
 
@@ -6,12 +7,11 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session
 
-from ...models.search_run import SearchRun
-from ...models.search_preferences import SearchPreferences
-from ...models.user_job_state import UserJobState
 from ...models.job import Job
-from ...monitoring.metrics import metrics
-from ..deps import get_db, get_current_user_id
+from ...models.search_preferences import SearchPreferences
+from ...models.search_run import SearchRun
+from ...models.user_job_state import UserJobState
+from ..deps import get_current_user_id, get_db
 from ..schemas.profile import SearchSettingsResponse
 
 router = APIRouter(prefix="/search", tags=["search"])
@@ -19,8 +19,10 @@ router = APIRouter(prefix="/search", tags=["search"])
 
 # ── Schemas ────────────────────────────────────────────────────────────
 
+
 class SearchRunResponse(BaseModel):
     """Response for a search run."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -41,6 +43,7 @@ class SearchRunResponse(BaseModel):
 
 class SearchNowResponse(BaseModel):
     """Response for manual search trigger."""
+
     status: str
     search_run_id: int
     jobs_found: int
@@ -49,6 +52,7 @@ class SearchNowResponse(BaseModel):
 
 class JobActionResponse(BaseModel):
     """Response for job action (save/ignore/open)."""
+
     status: str
     job_id: int
     action: str
@@ -57,6 +61,7 @@ class JobActionResponse(BaseModel):
 
 class JobListItem(BaseModel):
     """Job item in history/saved lists."""
+
     id: int
     title: str
     company: Optional[str] = None
@@ -72,6 +77,7 @@ class JobListItem(BaseModel):
 
 class SearchMetricsResponse(BaseModel):
     """Aggregate search metrics."""
+
     total_runs: int = 0
     completed_runs: int = 0
     failed_runs: int = 0
@@ -85,6 +91,7 @@ class SearchMetricsResponse(BaseModel):
 
 class SchedulerHealthResponse(BaseModel):
     """Scheduler health status."""
+
     status: str
     total_users: int = 0
     due_users: int = 0
@@ -92,6 +99,7 @@ class SchedulerHealthResponse(BaseModel):
 
 
 # ── Routes ─────────────────────────────────────────────────────────────
+
 
 @router.post("/now", response_model=SearchNowResponse)
 async def search_now(
@@ -161,13 +169,10 @@ def get_search_schedule(
 
 # ── Job Actions ────────────────────────────────────────────────────────
 
-def _upsert_job_state(
-    db: Session, user_id: int, job_id: int, **kwargs
-) -> UserJobState:
+
+def _upsert_job_state(db: Session, user_id: int, job_id: int, **kwargs) -> UserJobState:
     """Get or create UserJobState and apply updates."""
-    state = db.query(UserJobState).filter_by(
-        user_id=user_id, job_id=job_id
-    ).first()
+    state = db.query(UserJobState).filter_by(user_id=user_id, job_id=job_id).first()
     if not state:
         state = UserJobState(
             user_id=user_id,
@@ -196,7 +201,7 @@ def save_job(
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
 
-    state = _upsert_job_state(db, user_id, job_id, saved=True, ignored=False)
+    _state = _upsert_job_state(db, user_id, job_id, saved=True, ignored=False)
     db.commit()
 
     return JobActionResponse(
@@ -218,7 +223,7 @@ def ignore_job(
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
 
-    state = _upsert_job_state(db, user_id, job_id, ignored=True, saved=False)
+    _state = _upsert_job_state(db, user_id, job_id, ignored=True, saved=False)
     db.commit()
 
     return JobActionResponse(
@@ -240,7 +245,7 @@ def open_job(
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
 
-    state = _upsert_job_state(db, user_id, job_id, opened=True)
+    _state = _upsert_job_state(db, user_id, job_id, opened=True)
     db.commit()
 
     return JobActionResponse(
@@ -260,7 +265,7 @@ def list_saved_jobs(
     """List all saved jobs for the current user."""
     states = (
         db.query(UserJobState)
-        .filter(UserJobState.user_id == user_id, UserJobState.saved == True)
+        .filter(UserJobState.user_id == user_id, UserJobState.saved == True)  # noqa: E712
         .order_by(UserJobState.last_seen_at.desc())
         .limit(limit)
         .all()
@@ -270,19 +275,21 @@ def list_saved_jobs(
     for state in states:
         job = db.query(Job).filter_by(id=state.job_id).first()
         if job:
-            result.append(JobListItem(
-                id=job.id,
-                title=job.title,
-                company=job.company_name,
-                location=job.location,
-                url=job.url,
-                match_score=getattr(state, "match_score", None),
-                saved=state.saved,
-                ignored=state.ignored,
-                opened=state.opened,
-                first_seen_at=state.first_seen_at.isoformat() if state.first_seen_at else None,
-                last_seen_at=state.last_seen_at.isoformat() if state.last_seen_at else None,
-            ))
+            result.append(
+                JobListItem(
+                    id=job.id,
+                    title=job.title,
+                    company=job.company_name,
+                    location=job.location,
+                    url=job.url,
+                    match_score=getattr(state, "match_score", None),
+                    saved=state.saved,
+                    ignored=state.ignored,
+                    opened=state.opened,
+                    first_seen_at=state.first_seen_at.isoformat() if state.first_seen_at else None,
+                    last_seen_at=state.last_seen_at.isoformat() if state.last_seen_at else None,
+                )
+            )
     return result
 
 
@@ -305,23 +312,26 @@ def list_job_history(
     for state in states:
         job = db.query(Job).filter_by(id=state.job_id).first()
         if job:
-            result.append(JobListItem(
-                id=job.id,
-                title=job.title,
-                company=job.company_name,
-                location=job.location,
-                url=job.url,
-                match_score=getattr(state, "match_score", None),
-                saved=state.saved,
-                ignored=state.ignored,
-                opened=state.opened,
-                first_seen_at=state.first_seen_at.isoformat() if state.first_seen_at else None,
-                last_seen_at=state.last_seen_at.isoformat() if state.last_seen_at else None,
-            ))
+            result.append(
+                JobListItem(
+                    id=job.id,
+                    title=job.title,
+                    company=job.company_name,
+                    location=job.location,
+                    url=job.url,
+                    match_score=getattr(state, "match_score", None),
+                    saved=state.saved,
+                    ignored=state.ignored,
+                    opened=state.opened,
+                    first_seen_at=state.first_seen_at.isoformat() if state.first_seen_at else None,
+                    last_seen_at=state.last_seen_at.isoformat() if state.last_seen_at else None,
+                )
+            )
     return result
 
 
 # ── Metrics ────────────────────────────────────────────────────────────
+
 
 @router.get("/metrics", response_model=SearchMetricsResponse)
 def get_search_metrics(
@@ -349,7 +359,7 @@ def get_search_metrics(
         if r.sources_attempted > 0:
             attempted = r.sources_attempted
             succeeded = r.sources_succeeded
-            rate = (succeeded / attempted * 100) if attempted > 0 else 0
+            _rate = (succeeded / attempted * 100) if attempted > 0 else 0
             if "overall" not in source_health:
                 source_health["overall"] = {"attempted": 0, "succeeded": 0, "rate_pct": 0}
             source_health["overall"]["attempted"] += attempted
@@ -373,6 +383,7 @@ def get_search_metrics(
 
 # ── Scheduler ──────────────────────────────────────────────────────────
 
+
 @router.get("/scheduler/health", response_model=SchedulerHealthResponse)
 def scheduler_health(
     db: Session = Depends(get_db),
@@ -380,11 +391,10 @@ def scheduler_health(
     """Get scheduler health and status."""
 
     from ...search.service import PersonalizedSearchService
+
     service = PersonalizedSearchService(db)
 
-    all_prefs = db.query(SearchPreferences).filter(
-        SearchPreferences.frequency.in_(["daily", "every_2_days"])
-    ).all()
+    all_prefs = db.query(SearchPreferences).filter(SearchPreferences.frequency.in_(["daily", "every_2_days"])).all()
 
     due_users = service.get_due_users()
 

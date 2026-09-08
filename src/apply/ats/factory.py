@@ -2,17 +2,17 @@
 
 Returns the correct adapter for a given ATS type.
 """
+
 from typing import Optional
 
-from .types import ATSType
+from .ashby import AshbyAdapter
 from .base import BaseATSAdapter
 from .greenhouse import GreenhouseAdapter
-from .lever import LeverAdapter
-from .ashby import AshbyAdapter
-from .workday import WorkdayAdapter
-from .smartrecruiters import SmartRecruitersAdapter
 from .icims import ICIMSAdapter
-
+from .lever import LeverAdapter
+from .smartrecruiters import SmartRecruitersAdapter
+from .types import ATSType
+from .workday import WorkdayAdapter
 
 _ADAPTERS = {
     ATSType.GREENHOUSE: GreenhouseAdapter,
@@ -27,7 +27,7 @@ _ADAPTERS = {
 def get_adapter(ats_type: ATSType) -> Optional[BaseATSAdapter]:
     adapter_class = _ADAPTERS.get(ats_type)
     if adapter_class:
-        return adapter_class()
+        return adapter_class()  # type: ignore[abstract]
     return None
 
 

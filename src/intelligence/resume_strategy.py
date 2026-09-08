@@ -3,11 +3,12 @@
 Orchestrates resume customization for a specific job application.
 Wraps EvidenceSelector with strategy-aware behavior from ApplicationPlanner.
 """
+
 import logging
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
-from ..apply.resume_engine import EvidenceSelector, EvidenceSelection
+from ..apply.resume_engine import EvidenceSelector
 
 logger = logging.getLogger(__name__)
 
@@ -15,6 +16,7 @@ logger = logging.getLogger(__name__)
 @dataclass
 class ResumeData:
     """Ready-to-render resume data."""
+
     title: str = ""
     summary: str = ""
     skills: List[Dict] = field(default_factory=list)
@@ -102,7 +104,7 @@ class ResumeStrategy:
 
     def get_renderer_config(self, resume_data: ResumeData) -> Dict[str, Any]:
         """Convert ResumeData to resume.generator.js config format."""
-        config = {
+        config: Dict[str, Any] = {
             "personal": {
                 "name": self._profile.get("name", ""),
                 "email": self._profile.get("email", ""),
@@ -119,30 +121,39 @@ class ResumeStrategy:
         }
 
         for skill_cat in resume_data.skills:
-            config["skills"].append({
-                "category": skill_cat.get("category", ""),
-                "items": skill_cat.get("items", ""),
-            })
+            config["skills"].append(
+                {
+                    "category": skill_cat.get("category", ""),
+                    "items": skill_cat.get("items", ""),
+                }
+            )
 
         for exp in resume_data.experiences:
-            config["experience"].append({
-                "company": exp.get("company", ""),
-                "role": exp.get("role", ""),
-                "dates": exp.get("dates", ""),
-                "bullets": exp.get("bullets", []),
-            })
+            config["experience"].append(
+                {
+                    "company": exp.get("company", ""),
+                    "role": exp.get("role", ""),
+                    "dates": exp.get("dates", ""),
+                    "bullets": exp.get("bullets", []),
+                }
+            )
 
         for proj in resume_data.projects:
-            config["projects"].append({
-                "name": proj.get("name", ""),
-                "description": proj.get("description", ""),
-                "technologies": proj.get("technologies", ""),
-            })
+            config["projects"].append(
+                {
+                    "name": proj.get("name", ""),
+                    "description": proj.get("description", ""),
+                    "technologies": proj.get("technologies", ""),
+                }
+            )
 
         return config
 
     def _select_skills(
-        self, evidence_summary: Dict, job_desc: str, emphasis_areas: List[str],
+        self,
+        evidence_summary: Dict,
+        job_desc: str,
+        emphasis_areas: List[str],
     ) -> List[Dict]:
         all_skills = evidence_summary.get("skills", [])
         selected = self._selector.select_skills(all_skills, job_desc)
@@ -161,7 +172,10 @@ class ResumeStrategy:
         return self._selector.select_projects(all_projects, job_desc)
 
     def _build_highlights(
-        self, skills: List[Dict], experiences: List[Dict], emphasis_areas: List[str],
+        self,
+        skills: List[Dict],
+        experiences: List[Dict],
+        emphasis_areas: List[str],
     ) -> List[str]:
         highlights = []
 

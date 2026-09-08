@@ -2,6 +2,7 @@
 
 Supports SMTP, SendGrid, and Amazon SES.
 """
+
 from __future__ import annotations
 
 import logging
@@ -9,7 +10,7 @@ import smtplib
 from dataclasses import dataclass, field
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 logger = logging.getLogger(__name__)
 
@@ -17,6 +18,7 @@ logger = logging.getLogger(__name__)
 @dataclass
 class EmailMessage:
     """Email message structure."""
+
     to: List[str]
     subject: str
     body_text: str = ""
@@ -52,7 +54,7 @@ class EmailService:
         self.ses_region = ses_region
 
     @classmethod
-    def from_config(cls, config: Dict[str, Any]) -> "EmailService":
+    def from_config(cls, config: Dict[str, Any]) -> EmailService:
         """Create from app config dict."""
         return cls(
             provider=config.get("email_provider", "smtp"),
@@ -126,7 +128,8 @@ class EmailService:
 
     def _send_sendgrid(self, message: EmailMessage) -> Dict[str, Any]:
         import requests
-        payload = {
+
+        payload: Dict[str, Any] = {
             "personalizations": [{"to": [{"email": t} for t in message.to]}],
             "from": {"email": message.from_email},
             "subject": message.subject,
@@ -152,6 +155,7 @@ class EmailService:
 
     def _send_ses(self, message: EmailMessage) -> Dict[str, Any]:
         import boto3
+
         client = boto3.client("ses", region_name=self.ses_region)
         body = message.body_html or message.body_text
         charset = "UTF-8"

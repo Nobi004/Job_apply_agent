@@ -219,7 +219,7 @@ export default function TelegramPage() {
             <div className="text-xs text-white/30 space-y-1">
               <p>1. Click the button above</p>
               <p>2. Telegram will open with the bot</p>
-              <p>3. Click "Start" in the bot to complete connection</p>
+              <p>3. Click &quot;Start&quot; in the bot to complete connection</p>
             </div>
           </div>
         )}

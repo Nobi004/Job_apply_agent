@@ -2,9 +2,11 @@
 
 Endpoints for personalized outreach generation and LinkedIn strategy.
 """
-from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+
 from typing import Any, Dict, List, Optional
+
+from fastapi import APIRouter
+from pydantic import BaseModel
 
 from ...ai.features.outreach_engine import OutreachEngine
 from ...automation.linkedin import LinkedInAutomation
@@ -13,6 +15,7 @@ router = APIRouter(prefix="/outreach", tags=["Outreach"])
 
 
 # ── Request/Response Models ──
+
 
 class Recipient(BaseModel):
     name: str = ""
@@ -51,6 +54,7 @@ class LinkedInOutreachRequest(BaseModel):
 
 
 # ── Endpoints ──
+
 
 @router.post("/generate")
 async def generate_outreach(request: OutreachRequest):

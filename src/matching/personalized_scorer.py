@@ -3,13 +3,14 @@
 Translates database models into the dict format expected by JobFitScorer,
 then augments results with match explanations and skill gap analysis.
 """
+
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, List
+from typing import Any, Dict
 
-from .fit_scorer import FitBreakdown, JobFitScorer
 from .explainer import JobExplainer
+from .fit_scorer import JobFitScorer
 
 
 def _build_profile_dict(profile, preferences) -> Dict[str, Any]:
@@ -73,35 +74,51 @@ class PersonalizedScorer:
 
     def _extract_skill_gaps(self, job: Dict) -> tuple[list[str], list[str]]:
         """Compare job requirements against candidate skills."""
-        job_text = " ".join([
-            job.get("title", ""),
-            job.get("description", ""),
-            " ".join(job.get("tags", []) if isinstance(job.get("tags"), list) else []),
-        ])
+        job_text = " ".join(
+            [
+                job.get("title", ""),
+                job.get("description", ""),
+                " ".join(job.get("tags", []) if isinstance(job.get("tags"), list) else []),
+            ]
+        )
         job_tokens = _tokenize(job_text)
 
         candidate_skills_lower = {s.name.lower(): s.name for s in self._skills}
 
         matched = []
-        gaps = []
+        gaps: list[str] = []
 
         for skill_lower, skill_name in candidate_skills_lower.items():
-            if skill_lower in job_tokens or any(
-                skill_lower in token for token in job_tokens
-            ):
+            if skill_lower in job_tokens or any(skill_lower in token for token in job_tokens):
                 matched.append(skill_name)
 
         for token in job_tokens:
             if len(token) < 3:
                 continue
-            is_skill = any(
-                token in sn.lower() or sn.lower() in token
-                for sn in candidate_skills_lower
-            )
+            is_skill = any(token in sn.lower() or sn.lower() in token for sn in candidate_skills_lower)
             if not is_skill and token not in {
-                "the", "and", "for", "with", "this", "that", "from", "our",
-                "your", "will", "can", "are", "has", "have", "you", "we",
-                "team", "work", "experience", "years", "job", "role",
+                "the",
+                "and",
+                "for",
+                "with",
+                "this",
+                "that",
+                "from",
+                "our",
+                "your",
+                "will",
+                "can",
+                "are",
+                "has",
+                "have",
+                "you",
+                "we",
+                "team",
+                "work",
+                "experience",
+                "years",
+                "job",
+                "role",
             }:
                 if token not in [g.lower() for g in gaps]:
                     gaps.append(token)

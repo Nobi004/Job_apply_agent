@@ -8,18 +8,19 @@ Generates personalized outreach messages for different contexts:
 
 Uses writing style analysis and user profile to generate authentic messages.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
 from enum import Enum
-from typing import Any, Dict, List, Optional
+from typing import List, Optional
 
 from .message_style import StyleProfile, WritingStyleAnalyzer
 
 
 class OutreachType(Enum):
     """Types of outreach messages."""
+
     RECRUITER_INTRO = "recruiter_intro"
     HIRING_MANAGER = "hiring_manager"
     CONNECTION_REQUEST = "connection_request"
@@ -32,6 +33,7 @@ class OutreachType(Enum):
 @dataclass
 class OutreachContext:
     """Context for generating an outreach message."""
+
     outreach_type: OutreachType
     contact_name: str
     contact_role: Optional[str] = None
@@ -48,6 +50,7 @@ class OutreachContext:
 @dataclass
 class GeneratedMessage:
     """A generated outreach message."""
+
     subject: Optional[str] = None
     body: str = ""
     outreach_type: OutreachType = OutreachType.RECRUITER_INTRO
@@ -235,11 +238,7 @@ class OutreachGenerator:
 
     def _fill_template(self, template: str, context: OutreachContext) -> str:
         """Fill template placeholders with context values."""
-        shared_interest = (
-            context.shared_interests[0]
-            if context.shared_interests
-            else "innovation"
-        )
+        shared_interest = context.shared_interests[0] if context.shared_interests else "innovation"
 
         replacements = {
             "{contact_name}": context.contact_name or "there",
@@ -276,9 +275,7 @@ class OutreachGenerator:
 
     def _maybe_add_emoji(self, message: str) -> str:
         """Add appropriate emoji if user uses them."""
-        if "!" in message and not any(
-            e in message for e in ["👋", "😊", "🚀", "✨"]
-        ):
+        if "!" in message and not any(e in message for e in ["👋", "😊", "🚀", "✨"]):
             lines = message.split("\n")
             for i, line in enumerate(lines):
                 if line.strip() and line.strip().endswith("!"):

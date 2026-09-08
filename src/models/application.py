@@ -1,5 +1,6 @@
 import enum
 from datetime import datetime, timezone
+from typing import Any
 
 from sqlalchemy import (
     Column,
@@ -49,13 +50,34 @@ class ApplicationTrigger(enum.Enum):
 # Kept in sync with repositories/application_repo.py VALID_TRANSITIONS
 _VALID_TRANSITIONS: dict[ApplicationStatus, set[ApplicationStatus]] = {
     ApplicationStatus.DISCOVERED: {ApplicationStatus.QUALIFIED, ApplicationStatus.REJECTED},
-    ApplicationStatus.QUALIFIED: {ApplicationStatus.SHORTLISTED, ApplicationStatus.PREPARED, ApplicationStatus.REJECTED},
+    ApplicationStatus.QUALIFIED: {
+        ApplicationStatus.SHORTLISTED,
+        ApplicationStatus.PREPARED,
+        ApplicationStatus.REJECTED,
+    },
     ApplicationStatus.SHORTLISTED: {ApplicationStatus.PREPARED, ApplicationStatus.REJECTED},
-    ApplicationStatus.PREPARED: {ApplicationStatus.READY_TO_APPLY, ApplicationStatus.WAITING_FOR_REVIEW, ApplicationStatus.REJECTED},
-    ApplicationStatus.READY_TO_APPLY: {ApplicationStatus.APPLIED, ApplicationStatus.REJECTED, ApplicationStatus.WITHDRAWN},
-    ApplicationStatus.WAITING_FOR_REVIEW: {ApplicationStatus.APPROVED, ApplicationStatus.REJECTED, ApplicationStatus.WITHDRAWN},
+    ApplicationStatus.PREPARED: {
+        ApplicationStatus.READY_TO_APPLY,
+        ApplicationStatus.WAITING_FOR_REVIEW,
+        ApplicationStatus.REJECTED,
+    },
+    ApplicationStatus.READY_TO_APPLY: {
+        ApplicationStatus.APPLIED,
+        ApplicationStatus.REJECTED,
+        ApplicationStatus.WITHDRAWN,
+    },
+    ApplicationStatus.WAITING_FOR_REVIEW: {
+        ApplicationStatus.APPROVED,
+        ApplicationStatus.REJECTED,
+        ApplicationStatus.WITHDRAWN,
+    },
     ApplicationStatus.APPROVED: {ApplicationStatus.SUBMITTED, ApplicationStatus.WITHDRAWN},
-    ApplicationStatus.APPLIED: {ApplicationStatus.SUBMITTED, ApplicationStatus.SCREENING, ApplicationStatus.REJECTED, ApplicationStatus.WITHDRAWN},
+    ApplicationStatus.APPLIED: {
+        ApplicationStatus.SUBMITTED,
+        ApplicationStatus.SCREENING,
+        ApplicationStatus.REJECTED,
+        ApplicationStatus.WITHDRAWN,
+    },
     ApplicationStatus.SUBMITTED: {ApplicationStatus.VERIFIED, ApplicationStatus.SCREENING, ApplicationStatus.REJECTED},
     ApplicationStatus.VERIFIED: {ApplicationStatus.SCREENING, ApplicationStatus.INTERVIEW, ApplicationStatus.REJECTED},
     ApplicationStatus.SCREENING: {ApplicationStatus.INTERVIEW, ApplicationStatus.REJECTED},
@@ -77,7 +99,7 @@ class Application(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     job_id = Column(Integer, ForeignKey("jobs_v2.id", ondelete="CASCADE"), nullable=False, index=True)
-    status = Column(Enum(ApplicationStatus), default=ApplicationStatus.DISCOVERED, index=True)
+    status: Any = Column(Enum(ApplicationStatus), default=ApplicationStatus.DISCOVERED, index=True)
     version = Column(Integer, default=0, nullable=False)  # Optimistic locking
     resume_path = Column(Text)
     cover_letter_path = Column(Text)
@@ -89,7 +111,9 @@ class Application(Base):
     interview_at = Column(DateTime)
     offer_at = Column(DateTime)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), index=True)
-    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+    updated_at = Column(
+        DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc)
+    )
 
     # Relationships
     job = relationship("Job", back_populates="applications")
@@ -124,9 +148,9 @@ class Application(Base):
                 f"Invalid transition: {old_status.value} → {new_status.value}. "
                 f"Valid: {[s.value for s in valid] or '(terminal state)'}"
             )
-        self.status = new_status
-        self.version = (self.version or 0) + 1
-        self.updated_at = datetime.now(timezone.utc)
+        self.status = new_status  # type: ignore[assignment]
+        self.version = (self.version or 0) + 1  # type: ignore[assignment]
+        self.updated_at = datetime.now(timezone.utc)  # type: ignore[assignment]
         event = ApplicationEvent(
             application_id=self.id,
             from_status=old_status.value if old_status else None,

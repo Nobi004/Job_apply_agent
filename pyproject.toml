@@ -6,11 +6,48 @@ target-version = ['py311']
 profile = "black"
 line_length = 88
 
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]
+ignore = [
+    "E501",   # line-too-long — deferred to formatter
+    "E402",   # module-import-not-at-top — intentional in some files
+    "E741",   # ambiguous-variable-name — used intentionally
+    "UP006",  # non-pep585-annotation — deferred (annotation modernization)
+    "UP045",  # non-pep604-annotation-optional — deferred (annotation modernization)
+    "UP035",  # deprecated-import — deferred (annotation modernization)
+    "UP017",  # datetime-timezone-utc — deferred (annotation modernization)
+    "UP042",  # replace-str-enum — deferred (annotation modernization)
+]
+
 [tool.mypy]
 python_version = "3.11"
 warn_return_any = true
 warn_unused_configs = true
 ignore_missing_imports = true
+
+# Targeted overrides for modules with heavy third-party typing issues
+# (SQLAlchemy Column descriptors, Pydantic BaseSettings, etc.)
+[[tool.mypy.overrides]]
+module = [
+    "src.telegram_bot",
+    "src.config",
+    "src.candidate.evidence_store",
+    "src.api.routes.search",
+    "src.search.service",
+    "src.networking.followup",
+    "src.api.routes.notifications",
+    "src.repositories.application_repo",
+    "src.api.routes.telegram",
+    "src.ai.providers",
+    "src.application.service",
+    "src.api.routes.billing",
+    "src.search.aggregator",
+]
+ignore_errors = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

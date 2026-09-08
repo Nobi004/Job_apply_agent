@@ -4,8 +4,9 @@ Given a job description and the candidate's evidence graph,
 selects the most relevant skills, experiences, and projects
 to include in a tailored resume.
 """
+
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional
+from typing import Dict, List
 
 
 @dataclass
@@ -107,8 +108,8 @@ class EvidenceSelector:
         scored = []
         for exp in all_experiences:
             bullets = exp.get("bullets", [])
-            role = exp.get("role", "").lower()
-            company = exp.get("company", "").lower()
+            _role = exp.get("role", "").lower()
+            _company = exp.get("company", "").lower()
 
             # Score based on bullet relevance
             bullet_scores = []
@@ -138,10 +139,12 @@ class EvidenceSelector:
         for exp, _, bullet_scores in scored[:max_experiences]:
             # Take top 5 bullets (or fewer)
             best_bullets = [b for b, _ in bullet_scores[:5]]
-            result.append({
-                **exp,
-                "bullets": best_bullets,
-            })
+            result.append(
+                {
+                    **exp,
+                    "bullets": best_bullets,
+                }
+            )
 
         return result
 

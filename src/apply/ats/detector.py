@@ -3,12 +3,12 @@
 Combines URL pattern matching with HTML signature detection
 to classify job posting URLs into their ATS platform.
 """
+
 import re
 from typing import Optional
 from urllib.parse import urlparse
 
 from .types import ATSType
-
 
 # URL domain patterns → ATS type
 URL_PATTERNS = {
@@ -126,22 +126,18 @@ class ATSDetector:
         scores = {}
 
         for ats_type, signatures in HTML_SIGNATURES.items():
-            matches = sum(
-                1 for sig in signatures if sig in html_lower
-            )
+            matches = sum(1 for sig in signatures if sig in html_lower)
             if matches > 0:
                 scores[ats_type] = matches / len(signatures)
 
         if not scores:
             return ATSType.UNKNOWN, 0.0
 
-        best_type = max(scores, key=scores.get)
+        best_type = max(scores, key=scores.get)  # type: ignore[arg-type]
         confidence = min(1.0, scores[best_type])
         return best_type, confidence
 
-    def detect(
-        self, url: str, html: Optional[str] = None
-    ) -> tuple:
+    def detect(self, url: str, html: Optional[str] = None) -> tuple:
         """
         Detect ATS using URL + optional HTML.
 

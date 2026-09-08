@@ -3,6 +3,7 @@
 Parses Greenhouse job posting pages to extract application form fields.
 Greenhouse forms typically use specific CSS classes and data attributes.
 """
+
 import re
 from typing import List
 
@@ -58,7 +59,7 @@ class GreenhouseAdapter(BaseATSAdapter):
         labels = {}
         for match in label_pattern.finditer(html):
             field_id = match.group(1)
-            label_text = re.sub(r'<[^>]+>', '', match.group(2)).strip()
+            label_text = re.sub(r"<[^>]+>", "", match.group(2)).strip()
             labels[field_id] = label_text
 
         # Extract input fields
@@ -74,18 +75,20 @@ class GreenhouseAdapter(BaseATSAdapter):
 
             # Determine type from surrounding HTML
             field_type = self._get_input_type(html, name)
-            required = f'required' in context
+            required = "required" in context
 
             label = labels.get(name, self._format_label(name))
             category = self.categorize_field(name, label)
 
-            fields.append(FormField(
-                name=name,
-                label=label,
-                field_type=field_type,
-                required=required,
-                category=category,
-            ))
+            fields.append(
+                FormField(
+                    name=name,
+                    label=label,
+                    field_type=field_type,
+                    required=required,
+                    category=category,
+                )
+            )
 
         return fields
 
@@ -101,23 +104,23 @@ class GreenhouseAdapter(BaseATSAdapter):
             name = match.group(1)
             options_html = match.group(2)
 
-            options = re.findall(
-                r'<option[^>]*?value="([^"]*)"', options_html, re.IGNORECASE
-            )
+            options = re.findall(r'<option[^>]*?value="([^"]*)"', options_html, re.IGNORECASE)
             options = [o for o in options if o and o != ""]
 
             label = self._format_label(name)
             category = self.categorize_field(name, label)
             required = "required" in self._get_context(html, name)
 
-            fields.append(FormField(
-                name=name,
-                label=label,
-                field_type="select",
-                required=required,
-                options=options,
-                category=category,
-            ))
+            fields.append(
+                FormField(
+                    name=name,
+                    label=label,
+                    field_type="select",
+                    required=required,
+                    options=options,
+                    category=category,
+                )
+            )
 
         return fields
 
@@ -135,13 +138,15 @@ class GreenhouseAdapter(BaseATSAdapter):
             category = self.categorize_field(name, label)
             required = "required" in self._get_context(html, name)
 
-            fields.append(FormField(
-                name=name,
-                label=label,
-                field_type="textarea",
-                required=required,
-                category=category,
-            ))
+            fields.append(
+                FormField(
+                    name=name,
+                    label=label,
+                    field_type="textarea",
+                    required=required,
+                    category=category,
+                )
+            )
 
         return fields
 
@@ -156,22 +161,22 @@ class GreenhouseAdapter(BaseATSAdapter):
 
         for match in file_pattern.finditer(html):
             tag = match.group(0)
-            name_match = re.search(
-                r'(?:name|id)="([^"]*)"', tag, re.IGNORECASE
-            )
+            name_match = re.search(r'(?:name|id)="([^"]*)"', tag, re.IGNORECASE)
             if not name_match:
                 continue
             name = name_match.group(1)
             label = self._format_label(name)
             required = "required" in tag
 
-            fields.append(FormField(
-                name=name,
-                label=label,
-                field_type="file",
-                required=required,
-                category="documents",
-            ))
+            fields.append(
+                FormField(
+                    name=name,
+                    label=label,
+                    field_type="file",
+                    required=required,
+                    category="documents",
+                )
+            )
 
         return fields
 

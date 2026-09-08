@@ -3,10 +3,11 @@
 Gathers and synthesizes information about companies for interview prep.
 Uses LLM with fallback to basic web scraping patterns.
 """
+
 import logging
 import re
 from dataclasses import dataclass, field
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -63,18 +64,17 @@ class CompanyResearcher:
         prompt = (
             f"Research the company '{name}'. "
             f"Job context: {jd[:500] if jd else 'N/A'}\n"
-            "Return JSON: {\"name\": str, \"industry\": str, \"size\": str "
-            "(small/medium/large/enterprise), \"founded\": str, \"hq_location\": str, "
-            "\"tech_stack\": [str], \"culture_keywords\": [str], \"recent_news\": [str], "
-            "\"glassdoor_rating\": float|null, \"pros\": [str], \"cons\": [str], "
-            "\"interview_tips\": [str]}"
+            'Return JSON: {"name": str, "industry": str, "size": str '
+            '(small/medium/large/enterprise), "founded": str, "hq_location": str, '
+            '"tech_stack": [str], "culture_keywords": [str], "recent_news": [str], '
+            '"glassdoor_rating": float|null, "pros": [str], "cons": [str], '
+            '"interview_tips": [str]}'
         )
         import json
+
         response = self._llm.generate(prompt, temperature=0.2)
         data = json.loads(response)
-        return CompanyProfile(name=name, source="ai", **{
-            k: v for k, v in data.items() if k != "name"
-        })
+        return CompanyProfile(name=name, source="ai", **{k: v for k, v in data.items() if k != "name"})
 
     def _research_fallback(self, name: str, jd: str) -> CompanyProfile:
         profile = CompanyProfile(name=name, source="fallback")
@@ -82,11 +82,11 @@ class CompanyResearcher:
         # Infer tech stack from job description
         if jd:
             tech_patterns = [
-                r'\b(python|java|javascript|typescript|golang|rust|c\+\+|ruby|php|swift|kotlin)\b',
-                r'\b(react|angular|vue|nextjs|node\.?js|django|flask|fastapi|spring)\b',
-                r'\b(aws|gcp|azure|docker|kubernetes|terraform)\b',
-                r'\b(sql|postgresql|mysql|mongodb|redis)\b',
-                r'\b(machine learning|deep learning|nlp|llm|genai|pytorch|tensorflow)\b',
+                r"\b(python|java|javascript|typescript|golang|rust|c\+\+|ruby|php|swift|kotlin)\b",
+                r"\b(react|angular|vue|nextjs|node\.?js|django|flask|fastapi|spring)\b",
+                r"\b(aws|gcp|azure|docker|kubernetes|terraform)\b",
+                r"\b(sql|postgresql|mysql|mongodb|redis)\b",
+                r"\b(machine learning|deep learning|nlp|llm|genai|pytorch|tensorflow)\b",
             ]
             for pat in tech_patterns:
                 matches = re.findall(pat, jd, re.I)
@@ -94,29 +94,31 @@ class CompanyResearcher:
             profile.tech_stack = list(dict.fromkeys(profile.tech_stack))
 
             # Infer culture
-            if re.search(r'\b(fast.?paced|startup|move fast|ownership)\b', jd, re.I):
+            if re.search(r"\b(fast.?paced|startup|move fast|ownership)\b", jd, re.I):
                 profile.culture_keywords.append("fast-paced")
-            if re.search(r'\b(work.?life.?balance|flexible|remote.?friendly)\b', jd, re.I):
+            if re.search(r"\b(work.?life.?balance|flexible|remote.?friendly)\b", jd, re.I):
                 profile.culture_keywords.append("work-life-balance")
-            if re.search(r'\b(collaborative|team.?oriented|cross.?functional)\b', jd, re.I):
+            if re.search(r"\b(collaborative|team.?oriented|cross.?functional)\b", jd, re.I):
                 profile.culture_keywords.append("collaborative")
 
             # Visa sponsorship hints
-            if re.search(r'(visa sponsorship|sponsor|h1b)', jd, re.I):
+            if re.search(r"(visa sponsorship|sponsor|h1b)", jd, re.I):
                 profile.interview_tips.append("Ask about visa sponsorship timeline")
 
         # Generic interview tips based on company size hints
-        profile.interview_tips.extend([
-            f"Research {name}'s recent earnings calls and product launches",
-            f"Prepare 3 questions about {name}'s engineering challenges",
-            "Practice the STAR method for behavioral questions",
-        ])
+        profile.interview_tips.extend(
+            [
+                f"Research {name}'s recent earnings calls and product launches",
+                f"Prepare 3 questions about {name}'s engineering challenges",
+                "Practice the STAR method for behavioral questions",
+            ]
+        )
 
         return profile
 
     def generate_interview_prep(self, profile: CompanyProfile, role: str = "") -> dict:
         """Generate interview preparation materials from a company profile."""
-        prep = {
+        prep: Dict[str, Any] = {
             "company": profile.name,
             "role": role,
             "research_points": [],
@@ -130,15 +132,13 @@ class CompanyResearcher:
         if profile.tech_stack:
             prep["research_points"].append(f"Tech stack: {', '.join(profile.tech_stack[:10])}")
         if profile.recent_news:
-            prep["research_points"].extend(
-                [f"Recent: {n}" for n in profile.recent_news[:3]]
-            )
+            prep["research_points"].extend([f"Recent: {n}" for n in profile.recent_news[:3]])
 
         # Questions to ask
         prep["questions_to_ask"] = [
             f"What are {profile.name}'s biggest technical challenges right now?",
-            f"How does the team measure success?",
-            f"What does the onboarding process look like?",
+            "How does the team measure success?",
+            "What does the onboarding process look like?",
             "What's the engineering team's roadmap for the next quarter?",
         ]
 

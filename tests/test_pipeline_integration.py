@@ -188,19 +188,41 @@ class TestPipelineIntegration:
         # Clean up
         queue._save_index([])
 
-    def test_evidence_store_migration(self):
+    def test_evidence_store_migration(self, tmp_path):
         """Test: user_data.json → EvidenceStore migration."""
+        import json
+
+        # Create a minimal user_data.json for testing
+        user_data = {
+            "personal_info": {
+                "full_name": "Test Migrator",
+                "email": "migrator@test.com",
+                "phone": "+1234567890",
+                "location": "Test City",
+            },
+            "professional": {
+                "current_title": "Software Engineer",
+                "summary": "Test summary",
+                "skills": ["python", "fastapi", "docker"],
+                "target_role": "Backend Engineer",
+            },
+            "work_authorization": {
+                "requires_sponsorship": False,
+                "willing_to_relocate": True,
+            },
+        }
+        user_data_path = tmp_path / "user_data.json"
+        user_data_path.write_text(json.dumps(user_data), encoding="utf-8")
+
         init_models()
         session = create_session()
         try:
             store = EvidenceStore(session)
-            store.migrate_from_user_data(
-                "D:\\End to End projects\\job apply\\Job_apply_agent\\user_data.json"
-            )
+            store.migrate_from_user_data(str(user_data_path))
 
-            profile = store.get_profile("mdmnb435@gmail.com")
+            profile = store.get_profile("migrator@test.com")
             assert profile is not None
-            assert profile.name == "MD. MAHMUDUN NOBI"
+            assert profile.name == "Test Migrator"
 
             skills = store.get_skill_names(profile.id)
             assert len(skills) > 0

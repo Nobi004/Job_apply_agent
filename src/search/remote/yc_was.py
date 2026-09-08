@@ -1,5 +1,5 @@
 import os
-from typing import List, Dict
+from typing import Dict, List
 
 from ..base import BaseScraper
 
@@ -20,21 +20,29 @@ class YCWASScraper(BaseScraper):
 
         for keyword in keywords:
             try:
-                run = client.actor(self.ACTOR_ID).call(run_input={
-                    "queries": [keyword],
-                    "remoteOnly": True,
-                    "maxItems": 50,
-                })
+                run = client.actor(self.ACTOR_ID).call(
+                    run_input={
+                        "queries": [keyword],
+                        "remoteOnly": True,
+                        "maxItems": 50,
+                    }
+                )
+                if run is None:
+                    continue
                 for item in client.dataset(run["defaultDatasetId"]).iterate_items():
-                    results.append(self.normalize_job({
-                        "title": item.get("title"),
-                        "company": item.get("company"),
-                        "location": item.get("location", "Remote"),
-                        "url": item.get("url"),
-                        "description": item.get("description", ""),
-                        "tags": item.get("tags", []),
-                        "remote": True,
-                    }))
+                    results.append(
+                        self.normalize_job(
+                            {
+                                "title": item.get("title"),
+                                "company": item.get("company"),
+                                "location": item.get("location", "Remote"),
+                                "url": item.get("url"),
+                                "description": item.get("description", ""),
+                                "tags": item.get("tags", []),
+                                "remote": True,
+                            }
+                        )
+                    )
             except Exception as e:
                 print(f"  [YC WAS] Error searching '{keyword}': {e}")
 

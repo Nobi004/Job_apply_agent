@@ -7,6 +7,7 @@ Logs all HTTP requests with structured context:
 - Client IP
 - User ID (if authenticated)
 """
+
 import logging
 import time
 import uuid
@@ -15,7 +16,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
 
-from ...logging_config import set_request_context, clear_request_context
+from ...logging_config import clear_request_context, set_request_context
 
 logger = logging.getLogger("careeros.api.requests")
 
@@ -80,6 +81,7 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
 
                     # Add user_id if available from context
                     from ...logging_config import get_request_context
+
                     ctx = get_request_context()
                     if ctx.get("user_id"):
                         log_data["user_id"] = ctx["user_id"]
@@ -96,4 +98,4 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
             # Clear context
             clear_request_context()
 
-        return response
+        return response  # type: ignore[no-any-return]

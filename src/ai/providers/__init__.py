@@ -1,8 +1,9 @@
 """LLM provider factory."""
+
 from __future__ import annotations
 
-import os
 import logging
+import os
 from typing import Optional
 
 from ..client import BaseLLMClient
@@ -41,18 +42,23 @@ def create_client(
     # Lazy import to avoid loading all providers
     if provider == "openai":
         from .openai import OpenAIClient
+
         return OpenAIClient(model=model, api_key=api_key, base_url=base_url, **kwargs)
     elif provider == "anthropic":
         from .anthropic import AnthropicClient
+
         return AnthropicClient(model=model, api_key=api_key, **kwargs)
     elif provider == "ollama":
         from .ollama import OllamaClient
+
         return OllamaClient(model=model, base_url=base_url, **kwargs)
     elif provider == "litellm":
         from .litellm import LiteLLMClient
+
         return LiteLLMClient(model=model, api_key=api_key, **kwargs)
     elif provider == "openrouter":
         from .openrouter import OpenRouterClient
+
         return OpenRouterClient(model=model, api_key=api_key, **kwargs)
 
     raise ValueError(f"Provider {provider} not implemented")

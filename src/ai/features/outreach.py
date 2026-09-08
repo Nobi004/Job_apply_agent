@@ -2,10 +2,11 @@
 
 Generates personalized LinkedIn and email outreach messages using LLM.
 """
+
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 from ..client import LLMClient
 from ..prompts import render_prompt
@@ -146,4 +147,6 @@ class AIOutreachGenerator:
         elif outreach_type == "follow_up":
             return f"Hi {name}, I wanted to follow up on my application. I remain very interested in the opportunity at {company_text}."
         else:
-            return f"Hi {name}, I hope you're doing well. I'd love to connect regarding opportunities at {company_text}."
+            return (
+                f"Hi {name}, I hope you're doing well. I'd love to connect regarding opportunities at {company_text}."
+            )

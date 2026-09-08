@@ -1,6 +1,5 @@
 import json
 import os
-import sys
 from functools import lru_cache
 from pathlib import Path
 from typing import Optional
@@ -12,7 +11,7 @@ from pydantic_settings import BaseSettings
 BASE_DIR = Path(__file__).parent.parent
 CONFIG_PATH = BASE_DIR / "config" / "settings.json"
 
-VERSION = "10.0.0"
+VERSION = "0.2.0"
 
 # Load .env from project root
 load_dotenv(BASE_DIR / ".env")
@@ -109,6 +108,7 @@ class Settings(BaseSettings):
                 raise ValueError("DATABASE_URL is required in production")
             if "sqlite" in v.lower():
                 import logging
+
                 logging.getLogger("careeros.config").warning(
                     "SQLite is not recommended for production. Use PostgreSQL."
                 )
@@ -123,9 +123,7 @@ class Settings(BaseSettings):
         cloud_providers = {"openai", "anthropic", "litellm", "openrouter"}
         if env == "production" and provider in cloud_providers:
             if not v or v == "":
-                raise ValueError(
-                    f"LLM_API_KEY is required in production when using {provider}"
-                )
+                raise ValueError(f"LLM_API_KEY is required in production when using {provider}")
         return v
 
 

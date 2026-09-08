@@ -2,6 +2,7 @@
 
 Extracts structured data from job descriptions using LLM with fallback to regex.
 """
+
 import logging
 import re
 from dataclasses import dataclass, field
@@ -83,6 +84,7 @@ class JobDescriptionParser:
         )
         response = self._llm.generate(prompt, temperature=0.1)
         import json
+
         data = json.loads(response)
         return ParsedJobDescription(
             title=data.get("title", ""),
@@ -115,21 +117,22 @@ class JobDescriptionParser:
 
         # Location
         loc_match = re.search(
-            r'(?:location|based in|office)\s*[:\-]?\s*(.+)',
-            text, re.I,
+            r"(?:location|based in|office)\s*[:\-]?\s*(.+)",
+            text,
+            re.I,
         )
         if loc_match:
             result.location = loc_match.group(1).strip()[:100]
 
         # Remote
-        if re.search(r'\b(remote|work from home|wfh|distributed|anywhere)\b', text, re.I):
+        if re.search(r"\b(remote|work from home|wfh|distributed|anywhere)\b", text, re.I):
             result.remote = True
-        elif re.search(r'\b(on-site|onsite|in-office|in office)\b', text, re.I):
+        elif re.search(r"\b(on-site|onsite|in-office|in office)\b", text, re.I):
             result.remote = False
 
         # Salary
         sal_match = re.search(
-            r'\$?([\d,]+)\s*[\-–to]+\s*\$?([\d,]+)',
+            r"\$?([\d,]+)\s*[\-–to]+\s*\$?([\d,]+)",
             text,
         )
         if sal_match:
@@ -148,22 +151,22 @@ class JobDescriptionParser:
             result.experience_level = "executive"
 
         # Employment type
-        if re.search(r'\b(full.time|full time|permanent)\b', text_lower):
+        if re.search(r"\b(full.time|full time|permanent)\b", text_lower):
             result.employment_type = "full_time"
-        elif re.search(r'\b(part.time|part time)\b', text_lower):
+        elif re.search(r"\b(part.time|part time)\b", text_lower):
             result.employment_type = "part_time"
-        elif re.search(r'\b(contract|freelance|consultant|1099)\b', text_lower):
+        elif re.search(r"\b(contract|freelance|consultant|1099)\b", text_lower):
             result.employment_type = "contract"
-        elif re.search(r'\b(intern|internship|co-op)\b', text_lower):
+        elif re.search(r"\b(intern|internship|co-op)\b", text_lower):
             result.employment_type = "internship"
 
         # Skills extraction
         skill_patterns = [
-            r'(?:python|java|javascript|typescript|golang|rust|c\+\+|ruby|php|swift|kotlin)',
-            r'(?:react|angular|vue|nextjs|node\.?js|django|flask|fastapi|spring|rails)',
-            r'(?:aws|gcp|azure|docker|kubernetes|terraform|ci/cd)',
-            r'(?:sql|postgresql|mysql|mongodb|redis|elasticsearch)',
-            r'(?:machine learning|deep learning|nlp|computer vision|llm|genai)',
+            r"(?:python|java|javascript|typescript|golang|rust|c\+\+|ruby|php|swift|kotlin)",
+            r"(?:react|angular|vue|nextjs|node\.?js|django|flask|fastapi|spring|rails)",
+            r"(?:aws|gcp|azure|docker|kubernetes|terraform|ci/cd)",
+            r"(?:sql|postgresql|mysql|mongodb|redis|elasticsearch)",
+            r"(?:machine learning|deep learning|nlp|computer vision|llm|genai)",
         ]
         for pat in skill_patterns:
             matches = re.findall(pat, text, re.I)
@@ -171,9 +174,9 @@ class JobDescriptionParser:
         result.skills = list(dict.fromkeys(result.skills))  # deduplicate preserving order
 
         # Visa sponsorship
-        if re.search(r'(visa sponsorship|sponsor visa|will sponsor|h1b|h-1b)', text_lower):
+        if re.search(r"(visa sponsorship|sponsor visa|will sponsor|h1b|h-1b)", text_lower):
             result.visa_sponsorship = True
-        elif re.search(r'(no sponsorship|cannot sponsor|must be authorized|no visa)', text_lower):
+        elif re.search(r"(no sponsorship|cannot sponsor|must be authorized|no visa)", text_lower):
             result.visa_sponsorship = False
 
         return result

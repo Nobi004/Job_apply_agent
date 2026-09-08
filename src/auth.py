@@ -1,10 +1,10 @@
 """Authentication module — JWT + password hashing."""
+
 from __future__ import annotations
 
 import hashlib
 import hmac
 import os
-import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
@@ -16,7 +16,7 @@ SECRET_KEY = os.environ.get("JWT_SECRET_KEY", "")
 if not SECRET_KEY:
     raise RuntimeError(
         "JWT_SECRET_KEY environment variable is required. "
-        "Generate one with: python -c \"import secrets; print(secrets.token_hex(32))\""
+        'Generate one with: python -c "import secrets; print(secrets.token_hex(32))"'
     )
 
 ALGORITHM = "HS256"
@@ -44,9 +44,7 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
         # Detect legacy PBKDF2 format: hex$hex (no leading '$2')
         if _PBKDF2_MARKER in hashed_password and not hashed_password.startswith("$2"):
             salt, stored_hex = hashed_password.split("$", 1)
-            dk = hashlib.pbkdf2_hmac(
-                "sha256", plain_password.encode(), salt.encode(), 100000
-            )
+            dk = hashlib.pbkdf2_hmac("sha256", plain_password.encode(), salt.encode(), 100000)
             return hmac.compare_digest(dk.hex(), stored_hex)
 
         # bcrypt format
@@ -60,13 +58,13 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
     to_encode = data.copy()
     expire = datetime.now(timezone.utc) + (expires_delta or timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES))
     to_encode.update({"exp": expire})
-    return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+    return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)  # type: ignore[no-any-return]
 
 
 def decode_access_token(token: str) -> Optional[dict]:
     """Decode and validate a JWT token. Returns payload or None."""
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        return payload
+        return payload  # type: ignore[no-any-return]
     except JWTError:
         return None

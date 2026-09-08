@@ -2,12 +2,14 @@
 
 Market intelligence, salary negotiation, and skill trend endpoints.
 """
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+
 from typing import Any, Dict, List, Optional
 
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
+
 from ...intelligence import MarketIntelligence, SalaryNegotiator, SkillTrends
-from ..deps import get_current_user_id, get_current_candidate_id
+from ..deps import get_current_candidate_id, get_current_user_id
 
 router = APIRouter(prefix="/intelligence", tags=["Market Intelligence"])
 
@@ -95,9 +97,9 @@ async def generate_apply_package(
 ):
     """Generate a complete application package for a job."""
     from src.db import create_session
+    from src.intelligence.package_assembler import PackageAssembler
     from src.models.job import Job
     from src.repositories.candidate_repo import CandidateRepository
-    from src.intelligence.package_assembler import PackageAssembler
 
     session = create_session()
     try:

@@ -1,4 +1,5 @@
 """Auth API schemas."""
+
 from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, EmailStr, field_validator
@@ -6,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, field_validator
 
 class UserCreate(BaseModel):
     """Register new user."""
+
     email: EmailStr
     username: str
     password: str
@@ -39,12 +41,14 @@ class UserCreate(BaseModel):
 
 class UserLogin(BaseModel):
     """Login request."""
+
     email: EmailStr
     password: str
 
 
 class UserResponse(BaseModel):
     """User response (no password)."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -57,6 +61,7 @@ class UserResponse(BaseModel):
 
 class TokenResponse(BaseModel):
     """JWT token response."""
+
     access_token: str
     token_type: str = "bearer"
     user: UserResponse
@@ -65,6 +70,7 @@ class TokenResponse(BaseModel):
 
 class SubscriptionResponse(BaseModel):
     """Subscription response."""
+
     model_config = ConfigDict(from_attributes=True)
 
     plan: str

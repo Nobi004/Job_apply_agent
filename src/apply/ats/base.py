@@ -3,9 +3,10 @@
 All ATS adapters inherit from this class and implement
 get_form_fields() to extract application form structure.
 """
+
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional
+from typing import List, Optional
 
 
 @dataclass
@@ -95,45 +96,96 @@ class BaseATSAdapter(ABC):
         combined = f"{name_lower} {label_lower}"
 
         # Personal info
-        if any(kw in combined for kw in [
-            "first name", "last name", "full name", "email",
-            "phone", "address", "city", "state", "zip", "country",
-        ]):
+        if any(
+            kw in combined
+            for kw in [
+                "first name",
+                "last name",
+                "full name",
+                "email",
+                "phone",
+                "address",
+                "city",
+                "state",
+                "zip",
+                "country",
+            ]
+        ):
             return "personal"
 
         # Experience
-        if any(kw in combined for kw in [
-            "experience", "years", "current company",
-            "current title", "linkedin", "portfolio",
-        ]):
+        if any(
+            kw in combined
+            for kw in [
+                "experience",
+                "years",
+                "current company",
+                "current title",
+                "linkedin",
+                "portfolio",
+            ]
+        ):
             return "experience"
 
         # Skills
-        if any(kw in combined for kw in [
-            "skill", "technology", "programming", "language",
-        ]):
+        if any(
+            kw in combined
+            for kw in [
+                "skill",
+                "technology",
+                "programming",
+                "language",
+            ]
+        ):
             return "skills"
 
         # Education
-        if any(kw in combined for kw in [
-            "education", "degree", "university", "school",
-            "gpa", "graduation",
-        ]):
+        if any(
+            kw in combined
+            for kw in [
+                "education",
+                "degree",
+                "university",
+                "school",
+                "gpa",
+                "graduation",
+            ]
+        ):
             return "education"
 
         # Legal / work authorization
-        if any(kw in combined for kw in [
-            "authorized", "sponsorship", "visa", "work permit",
-            "legal", "citizenship", "discrimination", "disability",
-            "veteran", "equal", "gender", "race",
-        ]):
+        if any(
+            kw in combined
+            for kw in [
+                "authorized",
+                "sponsorship",
+                "visa",
+                "work permit",
+                "legal",
+                "citizenship",
+                "discrimination",
+                "disability",
+                "veteran",
+                "equal",
+                "gender",
+                "race",
+            ]
+        ):
             return "legal"
 
         # Documents
-        if any(kw in combined for kw in [
-            "resume", "cv", "cover letter", "upload", "file",
-            "document", "attachment",
-        ]):
+        if any(
+            kw in combined
+            for kw in [
+                "resume",
+                "cv",
+                "cover letter",
+                "upload",
+                "file",
+                "document",
+                "attachment",
+            ]
+        ):
             return "documents"
 
         return "custom"

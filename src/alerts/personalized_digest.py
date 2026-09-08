@@ -3,9 +3,10 @@
 Transforms search results into a rich Markdown message for Telegram delivery.
 Shows all matched jobs with match explanations and skill gap analysis.
 """
+
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 
 class PersonalizedDigest:
@@ -26,7 +27,7 @@ class PersonalizedDigest:
         """
         greeting = f"Hello {profile_name}!" if profile_name else "Hello!"
         lines = [
-            f"🔍 *Your Job Search*",
+            "🔍 *Your Job Search*",
             "",
             greeting,
             "",
@@ -70,7 +71,7 @@ class PersonalizedDigest:
         # Skill matches
         skill_matches = job.get("skill_matches", [])
         skill_gaps = job.get("skill_gaps", [])
-        fit = job.get("fit_breakdown", {})
+        _fit = job.get("fit_breakdown", {})
 
         if skill_matches:
             matched_str = ", ".join(skill_matches[:5])
@@ -122,7 +123,4 @@ class PersonalizedDigest:
 
     def build_short_summary(self, search_run: Any) -> str:
         """Build a brief one-line summary for notifications."""
-        return (
-            f"Search complete: {search_run.jobs_matched} jobs matched "
-            f"from {search_run.jobs_discovered} discovered"
-        )
+        return f"Search complete: {search_run.jobs_matched} jobs matched from {search_run.jobs_discovered} discovered"

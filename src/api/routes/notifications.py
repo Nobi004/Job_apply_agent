@@ -1,14 +1,13 @@
 """Notification preferences API routes — persistent DB storage."""
-from __future__ import annotations
 
-from typing import Any, Dict, Optional
+from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from ...models.notification import NotificationPreference
-from ..deps import get_db, get_current_user_id
+from ..deps import get_current_user_id, get_db
 
 router = APIRouter(prefix="/notifications", tags=["notifications"])
 
@@ -104,6 +103,7 @@ def test_notification(
     if req.type == "email":
         from src.config import get_secret
         from src.notifications.email_service import EmailService
+
         service = EmailService(
             smtp_host="smtp.gmail.com",
             smtp_port=587,
@@ -120,6 +120,7 @@ def test_notification(
 
     elif req.type == "webhook":
         from src.notifications.webhook import WebhookNotifier
+
         notifier = WebhookNotifier(
             webhook_url=prefs.webhook_url,
             webhook_type=prefs.webhook_type,

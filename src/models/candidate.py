@@ -31,7 +31,9 @@ class CandidateProfile(Base):
     requires_sponsorship = Column(Boolean, default=False)
     willing_to_relocate = Column(Boolean, default=True)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
-    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+    updated_at = Column(
+        DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc)
+    )
 
     # Relationships
     skills = relationship("CandidateSkill", back_populates="candidate", cascade="all, delete-orphan")
@@ -147,6 +149,8 @@ class CareerPreference(Base):
     preferred_industries = Column(Text)  # Comma-separated
     excluded_companies = Column(Text)  # Comma-separated
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
-    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+    updated_at = Column(
+        DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc)
+    )
 
     candidate = relationship("CandidateProfile", back_populates="preferences")

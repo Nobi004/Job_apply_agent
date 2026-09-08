@@ -29,7 +29,9 @@ class Company(Base):
     website = Column(Text)
     ats_type = Column(Text)  # greenhouse, lever, ashby, workday, etc.
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
-    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+    updated_at = Column(
+        DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc)
+    )
 
     jobs = relationship("Job", back_populates="company_rel")
 
@@ -78,7 +80,9 @@ class Job(Base):
     last_seen_at = Column(DateTime)
     times_seen = Column(Integer, default=0)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), index=True)
-    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+    updated_at = Column(
+        DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc)
+    )
 
     # Relationships
     company_rel = relationship("Company", back_populates="jobs")

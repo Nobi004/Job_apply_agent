@@ -249,7 +249,7 @@ export default function SearchSettingsPage() {
       <div className="glass p-6">
         <h2 className="text-lg font-semibold text-white mb-4">Recent Runs</h2>
         {runs.length === 0 ? (
-          <p className="text-sm text-white/30">No search runs yet. Click "Search Now" to start.</p>
+          <p className="text-sm text-white/30">No search runs yet. Click &quot;Search Now&quot; to start.</p>
         ) : (
           <div className="space-y-2">
             {runs.map((run) => (

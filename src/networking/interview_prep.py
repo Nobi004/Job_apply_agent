@@ -6,15 +6,17 @@ Generates interview prep materials including:
 - Technical topic review
 - Behavioral question frameworks
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Dict, List, Optional
+from typing import Dict, List, Optional
 
 
 class QuestionCategory(Enum):
     """Categories of interview questions."""
+
     BEHAVIORAL = "behavioral"
     TECHNICAL = "technical"
     SYSTEM_DESIGN = "system_design"
@@ -27,6 +29,7 @@ class QuestionCategory(Enum):
 @dataclass
 class InterviewQuestion:
     """An interview question with suggested answer framework."""
+
     question: str
     category: QuestionCategory
     answer_framework: str
@@ -38,6 +41,7 @@ class InterviewQuestion:
 @dataclass
 class CompanyResearch:
     """Company research summary for interview prep."""
+
     company_name: str
     industry: str = ""
     products: List[str] = field(default_factory=list)
@@ -51,6 +55,7 @@ class CompanyResearch:
 @dataclass
 class InterviewPrepKit:
     """Complete interview preparation kit."""
+
     company: str
     role: str
     questions: List[InterviewQuestion] = field(default_factory=list)
@@ -174,8 +179,7 @@ class InterviewPrepEngine:
         InterviewQuestion(
             question="Explain fine-tuning vs prompt engineering.",
             category=QuestionCategory.TECHNICAL,
-            answer_framework="Compare approaches: Cost, flexibility, performance, "
-            "and use cases for each method.",
+            answer_framework="Compare approaches: Cost, flexibility, performance, and use cases for each method.",
             key_points=[
                 "Cost comparison",
                 "Flexibility trade-offs",
@@ -302,23 +306,19 @@ class InterviewPrepEngine:
         self._prep_kits[f"{company}_{role}"] = kit
         return kit
 
-    def get_questions_by_category(
-        self, kit: InterviewPrepKit, category: QuestionCategory
-    ) -> List[InterviewQuestion]:
+    def get_questions_by_category(self, kit: InterviewPrepKit, category: QuestionCategory) -> List[InterviewQuestion]:
         """Get questions filtered by category."""
         return [q for q in kit.questions if q.category == category]
 
     def get_question_count(self, kit: InterviewPrepKit) -> Dict[str, int]:
         """Count questions by category."""
-        counts = {}
+        counts: Dict[str, int] = {}
         for q in kit.questions:
             cat = q.category.value
             counts[cat] = counts.get(cat, 0) + 1
         return counts
 
-    def generate_company_research_template(
-        self, company: str
-    ) -> CompanyResearch:
+    def generate_company_research_template(self, company: str) -> CompanyResearch:
         """Generate a template for company research."""
         return CompanyResearch(
             company_name=company,

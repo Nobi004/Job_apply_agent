@@ -1,4 +1,5 @@
 """Database module supporting SQLite and PostgreSQL."""
+
 import os
 import sqlite3
 from pathlib import Path
@@ -32,7 +33,7 @@ else:
     # SQLite fallback
     DB_PATH = Path(__file__).parent.parent.parent / "data" / "jobs.db"
 
-    def _get_conn() -> sqlite3.Connection:
+    def _get_conn() -> sqlite3.Connection:  # type: ignore[misc]
         """Get SQLite connection."""
         DB_PATH.parent.mkdir(exist_ok=True)
         conn = sqlite3.connect(str(DB_PATH))
@@ -183,8 +184,8 @@ def save_job(job: Dict) -> Optional[int]:
                 ),
             )
             conn.commit()
-            return cursor.lastrowid
-    except Exception as e:
+            return cursor.lastrowid  # type: ignore[no-any-return]
+    except Exception:
         conn.rollback()
         return None
     finally:
@@ -251,9 +252,7 @@ def get_pending_jobs() -> List[Dict]:
     try:
         if DATABASE_URL and DATABASE_URL.startswith("postgresql"):
             with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
-                cur.execute(
-                    "SELECT * FROM jobs WHERE applied = FALSE AND match_score >= 50 ORDER BY match_score DESC"
-                )
+                cur.execute("SELECT * FROM jobs WHERE applied = FALSE AND match_score >= 50 ORDER BY match_score DESC")
                 rows = cur.fetchall()
         else:
             rows = conn.execute(

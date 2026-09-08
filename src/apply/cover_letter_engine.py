@@ -3,10 +3,11 @@
 Uses the EvidenceStore and WritingStyleAnalyzer to produce
 personalized, evidence-backed cover letters instead of hardcoded templates.
 """
-from typing import Dict, List, Optional
+
+from typing import Any, Dict, List, Optional
 
 from ..candidate.evidence_store import EvidenceStore
-from .style_analyzer import WritingStyleAnalyzer, StyleProfile
+from .style_analyzer import WritingStyleAnalyzer
 
 
 class CoverLetterEvidenceEngine:
@@ -19,11 +20,11 @@ class CoverLetterEvidenceEngine:
     ):
         self.store = evidence_store
         self.email = candidate_email
-        self._profile = None
-        self._skills = None
-        self._experiences = None
-        self._projects = None
-        self._style = None
+        self._profile: Any = None
+        self._skills: Any = None
+        self._experiences: Any = None
+        self._projects: Any = None
+        self._style: Any = None
 
     def _load_evidence(self):
         """Lazy-load candidate evidence."""
@@ -76,7 +77,7 @@ class CoverLetterEvidenceEngine:
     def _greeting(self, job: Dict) -> str:
         """Generate greeting."""
         if self._style and self._style.preferred_greeting:
-            return self._style.preferred_greeting
+            return self._style.preferred_greeting  # type: ignore[no-any-return]
         return "Dear Hiring Manager,"
 
     def _opening(self, job: Dict) -> str:
@@ -159,10 +160,7 @@ class CoverLetterEvidenceEngine:
             )
 
         bullets = "\n".join(f"  - {a}" for a in achievement_texts)
-        return (
-            f"In my current role as {current.role} at "
-            f"{current.company}, I have:\n{bullets}"
-        )
+        return f"In my current role as {current.role} at {current.company}, I have:\n{bullets}"
 
     def _skills_paragraph(self, job: Dict) -> str:
         """Highlight relevant skills."""
@@ -179,9 +177,7 @@ class CoverLetterEvidenceEngine:
 
         if not matched_skills:
             # Just use primary skills
-            matched_skills = [
-                s.name for s in self._skills if s.is_primary
-            ][:5]
+            matched_skills = [s.name for s in self._skills if s.is_primary][:5]
 
         if not matched_skills:
             return ""
@@ -230,10 +226,7 @@ class CoverLetterEvidenceEngine:
         """Generate closing paragraph."""
         if self._style and self._style.preferred_closing:
             # Just the closing line, not the full signature
-            return (
-                "I look forward to discussing how my skills and "
-                "experience align with your needs."
-            )
+            return "I look forward to discussing how my skills and experience align with your needs."
         return (
             "I look forward to discussing how my skills and "
             "experience align with your needs. Thank you for "

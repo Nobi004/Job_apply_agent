@@ -1,8 +1,8 @@
 """SQLite-based prompt/response cache."""
+
 from __future__ import annotations
 
 import hashlib
-import json
 import logging
 import sqlite3
 import time
@@ -74,7 +74,7 @@ class PromptCache:
             )
             conn.commit()
 
-        return response
+        return response  # type: ignore[no-any-return]
 
     def set(
         self,
@@ -86,7 +86,7 @@ class PromptCache:
     ):
         """Cache a prompt/response pair."""
         key = self._make_key(prompt, system)
-        effective_ttl = ttl if ttl is not None else self.ttl
+        _effective_ttl = ttl if ttl is not None else self.ttl
 
         with sqlite3.connect(str(self.db_path)) as conn:
             conn.execute(
@@ -119,9 +119,7 @@ class PromptCache:
         """Remove all expired entries."""
         cutoff = time.time() - self.ttl
         with sqlite3.connect(str(self.db_path)) as conn:
-            result = conn.execute(
-                "DELETE FROM llm_cache WHERE created_at < ?", (cutoff,)
-            )
+            result = conn.execute("DELETE FROM llm_cache WHERE created_at < ?", (cutoff,))
             conn.commit()
             return result.rowcount
 

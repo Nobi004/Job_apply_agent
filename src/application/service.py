@@ -3,14 +3,15 @@
 Replaces direct ORM manipulation in main.py with a clean service layer.
 Handles: create, generate_package, transition, approve, submit, verify.
 """
+
 import logging
 from typing import Any, Dict, List, Optional
 
+from ..events.triggers import Events, event_bus
+from ..intelligence.application_package import ApplicationPackage
+from ..intelligence.package_assembler import PackageAssembler
 from ..models.application import Application, ApplicationStatus
 from ..repositories.application_repo import ApplicationRepository
-from ..intelligence.package_assembler import PackageAssembler
-from ..intelligence.application_package import ApplicationPackage
-from ..events.triggers import event_bus, Events
 
 logger = logging.getLogger(__name__)
 
@@ -84,6 +85,7 @@ class ApplicationService:
         # Build candidate data if not provided
         if candidate_profile is None or candidate_skills is None:
             from ..repositories.candidate_repo import CandidateRepository
+
             cand_repo = CandidateRepository(self._session)
             profile, skills = cand_repo.build_scoring_profile(self._candidate_id)
             if candidate_profile is None:
@@ -93,6 +95,7 @@ class ApplicationService:
 
         if preferences is None:
             from ..repositories.candidate_repo import CandidateRepository
+
             cand_repo = CandidateRepository(self._session)
             prefs = cand_repo.get_preferences(self._candidate_id)
             preferences = {}

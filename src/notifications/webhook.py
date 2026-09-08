@@ -1,9 +1,9 @@
 """Webhook notification service — Slack, Discord, custom."""
+
 from __future__ import annotations
 
-import json
 import logging
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 import requests
 
@@ -77,29 +77,38 @@ class WebhookNotifier:
         return self.send(msg, title="Error", level="error")
 
     def _send_slack(self, message: str, title: str, level: str) -> Dict[str, Any]:
-        color = {"info": "#36a64f", "success": "#36a64f", "warning": "#ff9900", "error": "#ff0000"}.get(level, "#36a64f")
+        color = {"info": "#36a64f", "success": "#36a64f", "warning": "#ff9900", "error": "#ff0000"}.get(
+            level, "#36a64f"
+        )
         payload = {
-            "attachments": [{
-                "color": color,
-                "title": title or "CareerOS Notification",
-                "text": message,
-                "footer": "CareerOS AI Agent",
-            }]
+            "attachments": [
+                {
+                    "color": color,
+                    "title": title or "CareerOS Notification",
+                    "text": message,
+                    "footer": "CareerOS AI Agent",
+                }
+            ]
         }
         resp = requests.post(self.webhook_url, json=payload, timeout=10)
         return {"success": resp.status_code == 200, "error": None if resp.status_code == 200 else resp.text}
 
     def _send_discord(self, message: str, title: str, level: str) -> Dict[str, Any]:
-        color = {"info": 0x36a64f, "success": 0x36a64f, "warning": 0xff9900, "error": 0xff0000}.get(level, 0x36a64f)
+        color = {"info": 0x36A64F, "success": 0x36A64F, "warning": 0xFF9900, "error": 0xFF0000}.get(level, 0x36A64F)
         payload = {
-            "embeds": [{
-                "title": title or "CareerOS Notification",
-                "description": message,
-                "color": color,
-            }]
+            "embeds": [
+                {
+                    "title": title or "CareerOS Notification",
+                    "description": message,
+                    "color": color,
+                }
+            ]
         }
         resp = requests.post(self.webhook_url, json=payload, timeout=10)
-        return {"success": resp.status_code in (200, 204), "error": None if resp.status_code in (200, 204) else resp.text}
+        return {
+            "success": resp.status_code in (200, 204),
+            "error": None if resp.status_code in (200, 204) else resp.text,
+        }
 
     def _send_generic(self, message: str, title: str, level: str) -> Dict[str, Any]:
         payload = {"title": title, "message": message, "level": level}

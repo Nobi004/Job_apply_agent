@@ -9,13 +9,14 @@ Hardened for production:
 - Connection health checks
 - Pool timeout and recycle settings
 """
-import os
-import logging
-from contextlib import contextmanager
-from typing import Generator, Optional
 
-from sqlalchemy import create_engine, event
-from sqlalchemy.orm import sessionmaker, Session
+import logging
+import os
+from contextlib import contextmanager
+from typing import Generator
+
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import QueuePool, StaticPool
 
 from .models.base import Base
@@ -87,7 +88,7 @@ def get_session_factory():
 def create_session() -> Session:
     """Create a new database session."""
     factory = get_session_factory()
-    return factory()
+    return factory()  # type: ignore[no-any-return]
 
 
 @contextmanager

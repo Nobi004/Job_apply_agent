@@ -1,4 +1,4 @@
-from typing import Dict, List
+from typing import Dict
 
 
 class JobScorer:
@@ -12,10 +12,17 @@ class JobScorer:
 
         title = job.get("title", "").lower()
         role_keywords = [
-            "ai engineer", "ml engineer", "machine learning",
-            "data scientist", "gen ai", "generative ai",
-            "llm engineer", "nlp engineer", "computer vision",
-            "deep learning", "research engineer",
+            "ai engineer",
+            "ml engineer",
+            "machine learning",
+            "data scientist",
+            "gen ai",
+            "generative ai",
+            "llm engineer",
+            "nlp engineer",
+            "computer vision",
+            "deep learning",
+            "research engineer",
         ]
         if any(role in title for role in role_keywords):
             score += 30
@@ -29,8 +36,13 @@ class JobScorer:
 
         description = job.get("description", "").lower()
         startup_keywords = [
-            "startup", "series a", "series b", "seed",
-            "early stage", "funded", "venture",
+            "startup",
+            "series a",
+            "series b",
+            "seed",
+            "early stage",
+            "funded",
+            "venture",
         ]
         if any(w in description for w in startup_keywords):
             score += 10

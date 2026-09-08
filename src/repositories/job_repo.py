@@ -1,15 +1,15 @@
 """Job repository — replaces legacy tracker/database.py raw SQL."""
+
 from __future__ import annotations
 
-import json
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
-from sqlalchemy import select, func
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ..models.job import Job, Company
-from ..models.application import Application
+from ..models.application import Application, ApplicationStatus, ApplicationTrigger
+from ..models.job import Job
 
 
 class JobRepository:
@@ -26,7 +26,7 @@ class JobRepository:
 
         existing = self.get_by_url(url)
         if existing:
-            return existing.id
+            return existing.id  # type: ignore[return-value]
 
         tags = job_data.get("tags", [])
         if isinstance(tags, list):
@@ -61,13 +61,11 @@ class JobRepository:
 
         self.session.add(job)
         self.session.flush()
-        return job.id
+        return job.id  # type: ignore[return-value]
 
     def get_by_url(self, url: str) -> Optional[Job]:
         """Get job by URL."""
-        result = self.session.execute(
-            select(Job).where(Job.url == url)
-        )
+        result = self.session.execute(select(Job).where(Job.url == url))
         return result.scalar_one_or_none()
 
     def get_by_id(self, job_id: int) -> Optional[Job]:
@@ -77,9 +75,7 @@ class JobRepository:
     def get_all(self, page: int = 1, limit: int = 20) -> List[Job]:
         """Get all jobs ordered by creation date (paginated)."""
         offset = (page - 1) * limit
-        result = self.session.execute(
-            select(Job).order_by(Job.created_at.desc()).offset(offset).limit(limit)
-        )
+        result = self.session.execute(select(Job).order_by(Job.created_at.desc()).offset(offset).limit(limit))
         return list(result.scalars().all())
 
     def count_all(self) -> int:
@@ -98,12 +94,10 @@ class JobRepository:
 
     def get_user_applied_job_ids(self, user_id: int) -> set:
         """Get all job IDs the user has applied to."""
-        result = self.session.execute(
-            select(Application.job_id).where(Application.user_id == user_id)
-        )
+        result = self.session.execute(select(Application.job_id).where(Application.user_id == user_id))
         return {row[0] for row in result.all()}
 
-    def get_pending(self, min_score: float = 50, user_id: int = None) -> List[Job]:
+    def get_pending(self, min_score: float = 50, user_id: Optional[int] = None) -> List[Job]:
         """Get jobs with score >= min_score, optionally excluding those user applied to."""
         query = select(Job).where(Job.total_score >= min_score)
         if user_id is not None:
@@ -113,17 +107,16 @@ class JobRepository:
         result = self.session.execute(query.order_by(Job.total_score.desc()))
         return list(result.scalars().all())
 
-    def get_stats(self, user_id: int = None) -> Dict[str, int]:
+    def get_stats(self, user_id: Optional[int] = None) -> Dict[str, int]:
         """Get job statistics."""
         total = self.session.execute(select(func.count(Job.id))).scalar() or 0
-        matched = self.session.execute(
-            select(func.count(Job.id)).where(Job.total_score >= 50)
-        ).scalar() or 0
+        matched = self.session.execute(select(func.count(Job.id)).where(Job.total_score >= 50)).scalar() or 0
         applied = 0
         if user_id is not None:
-            applied = self.session.execute(
-                select(func.count(Application.id)).where(Application.user_id == user_id)
-            ).scalar() or 0
+            applied = (
+                self.session.execute(select(func.count(Application.id)).where(Application.user_id == user_id)).scalar()
+                or 0
+            )
         return {
             "total_jobs": total,
             "matched": matched,
@@ -133,16 +126,35 @@ class JobRepository:
 
     def get_by_source(self, source: str) -> List[Job]:
         """Get all jobs from a specific source."""
-        result = self.session.execute(
-            select(Job).where(Job.source == source).order_by(Job.created_at.desc())
-        )
+        result = self.session.execute(select(Job).where(Job.source == source).order_by(Job.created_at.desc()))
         return list(result.scalars().all())
 
-    def to_dict(self, job: Job, user_id: int = None) -> Dict[str, Any]:
+    def mark_applied(self, job_id: int) -> None:
+        """Mark a job as applied by creating or updating an Application record."""
+        existing = self.session.execute(select(Application).where(Application.job_id == job_id)).scalar_one_or_none()
+
+        if existing:
+            if existing.status != ApplicationStatus.APPLIED:
+                existing.transition(
+                    ApplicationStatus.APPLIED,
+                    ApplicationTrigger.USER_ACTION,
+                    details="Marked as applied via bot command",
+                )
+                existing.applied_at = datetime.now(timezone.utc)  # type: ignore[assignment]
+        else:
+            app = Application(
+                job_id=job_id,
+                user_id=1,
+                status=ApplicationStatus.APPLIED,
+                applied_at=datetime.now(timezone.utc),
+            )
+            self.session.add(app)
+
+    def to_dict(self, job: Job, user_id: Optional[int] = None) -> Dict[str, Any]:
         """Convert Job model to dict. Annotates with applied status if user_id provided."""
         applied = False
         if user_id is not None:
-            applied = self.has_user_applied(job.id, user_id)
+            applied = self.has_user_applied(job.id, user_id)  # type: ignore[arg-type]
         return {
             "id": job.id,
             "title": job.title,

@@ -1,13 +1,14 @@
 """Career intelligence routes."""
+
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from ...career.analytics import CareerAnalytics
-from ...career.strategy import CareerStrategyAgent
-from ...career.recommendations import JobRecommendationEngine
-from ...career.interview_probability import InterviewProbabilityPredictor
 from ...career.graph import CareerGraph
-from ..deps import get_db, get_current_user_id
+from ...career.interview_probability import InterviewProbabilityPredictor
+from ...career.recommendations import JobRecommendationEngine
+from ...career.strategy import CareerStrategyAgent
+from ..deps import get_current_user_id, get_db
 
 router = APIRouter(prefix="/career", tags=["career"])
 
@@ -39,17 +40,19 @@ def get_recommendations(
 ):
     """Get job recommendations for current user."""
     from ...repositories.job_repo import JobRepository
+
     job_repo = JobRepository(db)
     jobs = job_repo.get_pending(min_score=0)
     engine = JobRecommendationEngine(db)
-    return engine.rank_jobs(jobs)
+    return engine.rank_jobs(jobs)  # type: ignore[arg-type]
 
 
 @router.get("/graph")
 def get_graph(user_id: int = Depends(get_current_user_id)):
     """Get career graph."""
     graph = CareerGraph()
-    from ...career.graph import CareerNode, CareerEdge
+    from ...career.graph import CareerEdge, CareerNode
+
     roles = [
         ("junior_ml", "Junior ML Engineer", 1),
         ("ml_engineer", "ML Engineer", 2),

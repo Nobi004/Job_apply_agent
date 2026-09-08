@@ -1,13 +1,15 @@
 """Profile schemas — request/response models for candidate profile management."""
-from typing import List, Optional
+
+from typing import Optional
 
 from pydantic import BaseModel, ConfigDict
 
-
 # ── Candidate Profile ─────────────────────────────────────────────────
+
 
 class CandidateProfileUpdate(BaseModel):
     """Partial update for candidate profile."""
+
     name: Optional[str] = None
     email: Optional[str] = None
     phone: Optional[str] = None
@@ -21,6 +23,7 @@ class CandidateProfileUpdate(BaseModel):
 
 class CandidateProfileResponse(BaseModel):
     """Candidate profile response."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -38,8 +41,10 @@ class CandidateProfileResponse(BaseModel):
 
 # ── Skills ────────────────────────────────────────────────────────────
 
+
 class SkillCreate(BaseModel):
     """Request to add a skill."""
+
     name: str
     category: Optional[str] = None
     proficiency: Optional[str] = None
@@ -49,6 +54,7 @@ class SkillCreate(BaseModel):
 
 class SkillResponse(BaseModel):
     """Skill response."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -62,8 +68,10 @@ class SkillResponse(BaseModel):
 
 # ── Experience ────────────────────────────────────────────────────────
 
+
 class ExperienceCreate(BaseModel):
     """Request to add experience."""
+
     company: str
     role: str
     location: Optional[str] = None
@@ -75,6 +83,7 @@ class ExperienceCreate(BaseModel):
 
 class ExperienceResponse(BaseModel):
     """Experience response."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -89,8 +98,10 @@ class ExperienceResponse(BaseModel):
 
 # ── Career Preferences ────────────────────────────────────────────────
 
+
 class CareerPreferencesUpdate(BaseModel):
     """Partial update for career preferences."""
+
     preferred_roles: Optional[str] = None
     min_salary: Optional[float] = None
     salary_currency: Optional[str] = None
@@ -104,6 +115,7 @@ class CareerPreferencesUpdate(BaseModel):
 
 class CareerPreferencesResponse(BaseModel):
     """Career preferences response."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -121,8 +133,10 @@ class CareerPreferencesResponse(BaseModel):
 
 # ── Search Settings ───────────────────────────────────────────────────
 
+
 class SearchSettingsUpdate(BaseModel):
     """Partial update for search settings."""
+
     frequency: Optional[str] = None
     preferred_hour: Optional[int] = None
     timezone: Optional[str] = None
@@ -134,6 +148,7 @@ class SearchSettingsUpdate(BaseModel):
 
 class SearchSettingsResponse(BaseModel):
     """Search settings response."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: int

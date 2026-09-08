@@ -1,4 +1,5 @@
 """Sentry error tracking setup."""
+
 from __future__ import annotations
 
 import logging
@@ -27,6 +28,7 @@ def init_sentry(
         return
 
     import os
+
     env_rate = os.environ.get("SENTRY_TRACES_SAMPLE_RATE")
     if env_rate is not None:
         try:
@@ -60,6 +62,7 @@ def capture_exception(error: Exception, context: Optional[dict] = None):
     """Capture an exception with additional context."""
     try:
         import sentry_sdk
+
         with sentry_sdk.push_scope() as scope:
             if context:
                 for key, value in context.items():
@@ -73,6 +76,7 @@ def capture_message(message: str, level: str = "info"):
     """Capture a message event."""
     try:
         import sentry_sdk
-        sentry_sdk.capture_message(message, level=level)
+
+        sentry_sdk.capture_message(message, level=level)  # type: ignore[arg-type]
     except Exception:
         pass

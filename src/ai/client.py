@@ -1,4 +1,5 @@
 """Abstract LLM client interface."""
+
 from __future__ import annotations
 
 import logging
@@ -12,6 +13,7 @@ logger = logging.getLogger(__name__)
 @dataclass
 class LLMResponse:
     """Response from an LLM call."""
+
     content: str
     model: str
     provider: str

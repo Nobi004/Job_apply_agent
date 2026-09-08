@@ -1,14 +1,15 @@
 """Health check routes."""
-import time
+
 import platform
+import time
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
+from ...config import VERSION
 from ...db import check_db_health
 from ..deps import get_db
-from ...config import VERSION
 
 router = APIRouter()
 

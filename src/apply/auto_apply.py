@@ -40,9 +40,7 @@ class AutoApplyer:
         ]
         return "\n".join(lines)
 
-    async def prepare_application(
-        self, job: Dict, resume_path: str, cover_letter_path: str
-    ) -> Dict:
+    async def prepare_application(self, job: Dict, resume_path: str, cover_letter_path: str) -> Dict:
         """
         Prepare application data for OpenTabs MCP tools.
 

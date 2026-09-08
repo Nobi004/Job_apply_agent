@@ -1,25 +1,26 @@
 """Application routes."""
+
 import logging
 import os
 from pathlib import Path
-from typing import Optional, List
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from ...models.application import ApplicationStatus
+from ...models.candidate import CandidateProfile
 from ...repositories.application_repo import ApplicationRepository
 from ...repositories.job_repo import JobRepository
-from ...models.application import ApplicationStatus
-from ...models.candidate import CandidateProfile, CandidateSkill, CandidateExperience
-from ..deps import get_db, get_current_user_id
+from ..deps import get_current_user_id, get_db
 from ..schemas.application import (
-    ApplicationResponse,
     ApplicationCreate,
-    StatusUpdate,
-    EventResponse,
+    ApplicationResponse,
     DocumentResponse,
+    EventResponse,
+    StatusUpdate,
 )
 
 logger = logging.getLogger(__name__)
@@ -351,11 +352,13 @@ def outcome_analytics(
 ):
     """Get outcome analytics for current user."""
     from ...repositories.outcome_repo import OutcomeRepository
+
     outcome_repo = OutcomeRepository(db)
     return outcome_repo.get_analytics(user_id=user_id)
 
 
 # ── Document Generation ──────────────────────────────────────────────
+
 
 @router.post("/{app_id}/generate-resume", response_model=ApplicationResponse)
 def generate_resume(
@@ -383,12 +386,13 @@ def generate_resume(
 
     try:
         from ...apply.resume_generator import ResumeGenerator
+
         generator = ResumeGenerator()
         result = generator.generate(job_dict)
 
         pdf_path = result.get("pdf", "")
         if pdf_path and os.path.exists(pdf_path):
-            app.resume_path = pdf_path
+            app.resume_path = pdf_path  # type: ignore[assignment]
             repo.add_document(
                 app_id,
                 doc_type="resume",
@@ -410,6 +414,7 @@ def generate_resume(
         logger.exception("Resume generation failed for application %d", app_id)
         try:
             from ...monitoring.sentry_setup import capture_exception
+
             capture_exception(e, {"app_id": app_id, "user_id": user_id})
         except Exception:
             pass
@@ -449,14 +454,12 @@ def generate_cover_letter(
             from ...apply.cover_letter_engine import CoverLetterEvidenceEngine
             from ...candidate.evidence_store import EvidenceStore
 
-            profile = repo.session.query(CandidateProfile).filter_by(
-                user_id=user_id
-            ).first()
+            profile = repo.session.query(CandidateProfile).filter_by(user_id=user_id).first()
             if not profile:
                 raise HTTPException(status_code=400, detail="Candidate profile not found. Complete your profile first.")
 
             store = EvidenceStore(repo.session)
-            engine_instance = CoverLetterEvidenceEngine(store, profile.email)
+            engine_instance = CoverLetterEvidenceEngine(store, profile.email)  # type: ignore[arg-type]
             cover_letter_text = engine_instance.generate(job_dict)
 
             # Save to file
@@ -469,11 +472,12 @@ def generate_cover_letter(
 
         else:
             from ...apply.cover_letter import CoverLetterGenerator
+
             generator = CoverLetterGenerator()
-            filepath = generator.generate(job_dict)
+            filepath = generator.generate(job_dict)  # type: ignore[assignment]
 
         if filepath and os.path.exists(str(filepath)):
-            app.cover_letter_path = str(filepath)
+            app.cover_letter_path = str(filepath)  # type: ignore[assignment]
             repo.add_document(
                 app_id,
                 doc_type="cover_letter",
@@ -492,6 +496,7 @@ def generate_cover_letter(
         logger.exception("Cover letter generation failed for application %d", app_id)
         try:
             from ...monitoring.sentry_setup import capture_exception
+
             capture_exception(e, {"app_id": app_id, "user_id": user_id, "engine": engine})
         except Exception:
             pass

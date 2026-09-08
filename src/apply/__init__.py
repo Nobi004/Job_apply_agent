@@ -1,9 +1,9 @@
+from .approval_queue import ApprovalQueue, ApprovalStatus
 from .auto_apply import AutoApplyer
 from .cover_letter import CoverLetterGenerator
-from .resume_generator import ResumeGenerator
 from .quality import ApplicationQualityScorer, QualityReport
-from .style_analyzer import WritingStyleAnalyzer, StyleProfile
-from .approval_queue import ApprovalQueue, ApprovalStatus
+from .resume_generator import ResumeGenerator
+from .style_analyzer import StyleProfile, WritingStyleAnalyzer
 
 __all__ = [
     "AutoApplyer",

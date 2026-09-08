@@ -1,4 +1,5 @@
 """Prompt template loader."""
+
 from __future__ import annotations
 
 import logging
@@ -53,7 +54,7 @@ class PromptLibrary:
             logger.warning("Templates file not found: %s", self.path)
             return
 
-        with open(self.path, "r") as f:
+        with open(self.path) as f:
             data = yaml.safe_load(f)
 
         if not data:

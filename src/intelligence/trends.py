@@ -3,10 +3,11 @@
 Tracks skill demand over time, identifies emerging/declining skills,
 and generates trend reports with LLM analysis.
 """
+
 from __future__ import annotations
 
 import logging
-from collections import Counter, defaultdict
+from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
@@ -35,8 +36,13 @@ class SkillTrendReport:
     def to_dict(self) -> dict:
         return {
             "current_demand": [
-                {"skill": p.skill, "period": p.period, "job_count": p.job_count,
-                 "growth_pct": p.growth_pct, "source": p.source}
+                {
+                    "skill": p.skill,
+                    "period": p.period,
+                    "job_count": p.job_count,
+                    "growth_pct": p.growth_pct,
+                    "source": p.source,
+                }
                 for p in self.current_demand
             ],
             "rising_skills": self.rising_skills,
@@ -88,13 +94,14 @@ class SkillTrends:
         timeframe_months: int,
     ) -> SkillTrendReport:
         import json
+
         # Summarize current skills
-        current_skills = Counter()
+        current_skills: Counter[str] = Counter()
         for j in jobs:
             for s in j.get("skills", []):
                 current_skills[s.lower().strip()] += 1
 
-        previous_skills = Counter()
+        previous_skills: Counter[str] = Counter()
         if previous_jobs:
             for j in previous_jobs:
                 for s in j.get("skills", []):
@@ -128,12 +135,10 @@ class SkillTrends:
                 growth = round((count - prev_count) / prev_count * 100, 1)
             elif previous_jobs is not None:
                 growth = 100.0  # New skill
-            report.current_demand.append(SkillTrendPoint(
-                skill=skill, period="current", job_count=count, growth_pct=growth
-            ))
-            report.top_10.append({
-                "skill": skill, "demand": count, "growth": growth
-            })
+            report.current_demand.append(
+                SkillTrendPoint(skill=skill, period="current", job_count=count, growth_pct=growth)
+            )
+            report.top_10.append({"skill": skill, "demand": count, "growth": growth})
 
         return report
 
@@ -146,13 +151,13 @@ class SkillTrends:
         report = SkillTrendReport(source="fallback")
 
         # Count current skills
-        current = Counter()
+        current: Counter[str] = Counter()
         for j in jobs:
             for s in j.get("skills", []):
                 current[s.lower().strip()] += 1
 
         # Count previous skills
-        previous = Counter()
+        previous: Counter[str] = Counter()
         if previous_jobs:
             for j in previous_jobs:
                 for s in j.get("skills", []):
@@ -167,9 +172,9 @@ class SkillTrends:
             elif previous_jobs is not None:
                 growth = 100.0
 
-            report.current_demand.append(SkillTrendPoint(
-                skill=skill, period="current", job_count=count, growth_pct=growth
-            ))
+            report.current_demand.append(
+                SkillTrendPoint(skill=skill, period="current", job_count=count, growth_pct=growth)
+            )
             report.top_10.append({"skill": skill, "demand": count, "growth": growth})
             if len(report.top_10) >= 10:
                 break
@@ -188,17 +193,11 @@ class SkillTrends:
                 elif growth < -20:
                     declining.append(skill)
 
-            report.rising_skills = sorted(
-                rising, key=lambda s: current[s] - previous.get(s, 0), reverse=True
-            )[:5]
-            report.declining_skills = sorted(
-                declining, key=lambda s: previous.get(s, 0) - current[s], reverse=True
-            )[:3]
+            report.rising_skills = sorted(rising, key=lambda s: current[s] - previous.get(s, 0), reverse=True)[:5]
+            report.declining_skills = sorted(declining, key=lambda s: previous.get(s, 0) - current[s], reverse=True)[:3]
 
             emerging = current_set - previous_set
-            report.emerging_skills = sorted(
-                emerging, key=lambda s: current[s], reverse=True
-            )[:3]
+            report.emerging_skills = sorted(emerging, key=lambda s: current[s], reverse=True)[:3]
         else:
             # No previous data — top skills are "rising"
             report.rising_skills = [s for s, _ in current.most_common(5)]

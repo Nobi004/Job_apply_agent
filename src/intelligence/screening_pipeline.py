@@ -3,6 +3,7 @@
 Unified pipeline for answering ATS screening questions.
 Orchestrates categorizer + evidence rules + AI fallback.
 """
+
 import logging
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
@@ -10,7 +11,7 @@ from typing import Any, Dict, List, Optional
 logger = logging.getLogger(__name__)
 
 # Common yes/no question patterns with rule-based answers
-YES_NO_RULES = {
+YES_NO_RULES: Dict[str, Dict[str, Any]] = {
     "sponsorship": {
         "keywords": ["sponsorship", "visa sponsorship", "require sponsorship", "need sponsorship"],
         "answer_yes": False,
@@ -46,6 +47,7 @@ PERSONAL_FIELDS = {
 @dataclass
 class ScreeningAnswer:
     """Answer to a single screening question."""
+
     field_name: str
     answer: str
     source: str = "unknown"  # evidence, rule, ai, human
@@ -67,6 +69,7 @@ class ScreeningAnswer:
 @dataclass
 class ScreeningResult:
     """Result of answering all screening questions."""
+
     answers: Dict[str, str] = field(default_factory=dict)
     detailed_answers: List[ScreeningAnswer] = field(default_factory=list)
     flags: List[str] = field(default_factory=list)

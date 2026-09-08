@@ -1,6 +1,7 @@
 """StartupJobs scraper — async aiohttp with retry."""
+
 import logging
-from typing import List, Dict
+from typing import Dict, List
 
 from bs4 import BeautifulSoup
 
@@ -16,9 +17,7 @@ class StartupJobsScraper(BaseScraper):
         results = []
 
         for keyword in keywords:
-            html = await self._fetch(
-                self.BASE_URL, params={"q": keyword}
-            )
+            html = await self._fetch(self.BASE_URL, params={"q": keyword})
             if not html:
                 continue
 
@@ -34,18 +33,22 @@ class StartupJobsScraper(BaseScraper):
                 title = title_el.get_text(strip=True)
                 href = link_el.get("href", "") if link_el else ""
 
-                if href and not href.startswith("http"):
+                if href and not str(href).startswith("http"):
                     href = f"https://startup.jobs{href}"
 
                 company_el = listing.select_one(".posting-company, .company")
                 company = company_el.get_text(strip=True) if company_el else ""
 
-                results.append(self.normalize_job({
-                    "title": title,
-                    "company": company,
-                    "location": "Remote",
-                    "url": href,
-                    "remote": True,
-                }))
+                results.append(
+                    self.normalize_job(
+                        {
+                            "title": title,
+                            "company": company,
+                            "location": "Remote",
+                            "url": href,
+                            "remote": True,
+                        }
+                    )
+                )
 
         return results

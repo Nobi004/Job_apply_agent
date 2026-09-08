@@ -1,4 +1,5 @@
 """ATS type definitions."""
+
 from enum import Enum
 
 

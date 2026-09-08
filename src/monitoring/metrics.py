@@ -1,4 +1,5 @@
 """Prometheus-style metrics collector."""
+
 from __future__ import annotations
 
 import logging
@@ -87,10 +88,7 @@ class MetricsCollector:
         return {
             "counters": dict(self._counters),
             "gauges": dict(self._gauges),
-            "histograms": {
-                k: self.get_histogram_stats(k.split("|")[0])
-                for k in self._histograms
-            },
+            "histograms": {k: self.get_histogram_stats(k.split("|")[0]) for k in self._histograms},
         }
 
     def reset(self):

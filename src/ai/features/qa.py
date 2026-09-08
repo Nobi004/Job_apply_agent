@@ -3,6 +3,7 @@
 Fills the gap where evidence store has no data — generates thoughtful
 answers for culture fit, why this company, behavioral questions, etc.
 """
+
 from __future__ import annotations
 
 import logging

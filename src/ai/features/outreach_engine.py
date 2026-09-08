@@ -3,6 +3,7 @@
 Generates tailored outreach based on recipient profile, company context,
 and job description. Returns outreach plans with multiple variants.
 """
+
 from __future__ import annotations
 
 import logging
@@ -37,8 +38,13 @@ class OutreachPlan:
             "recipient_role": self.recipient_role,
             "company": self.company,
             "variants": [
-                {"channel": v.channel, "subject": v.subject, "body": v.body,
-                 "tone": v.tone, "call_to_action": v.call_to_action}
+                {
+                    "channel": v.channel,
+                    "subject": v.subject,
+                    "body": v.body,
+                    "tone": v.tone,
+                    "call_to_action": v.call_to_action,
+                }
                 for v in self.variants
             ],
             "personalization_notes": self.personalization_notes,
@@ -95,6 +101,7 @@ class OutreachEngine:
         tone: str,
     ) -> OutreachPlan:
         import json
+
         prompt = (
             "Generate personalized outreach messages for job networking.\n\n"
             f"Recipient: {json.dumps(recipient)}\n"
@@ -133,7 +140,9 @@ class OutreachEngine:
         job_ctx: Optional[Dict],
     ) -> OutreachPlan:
         plan = OutreachPlan(
-            recipient_name=name, recipient_role=role, company=company,
+            recipient_name=name,
+            recipient_role=role,
+            company=company,
             source="fallback",
         )
 
@@ -143,50 +152,61 @@ class OutreachEngine:
 
         # Personalization notes
         if shared:
-            plan.personalization_notes.append(
-                f"Reference mutual connection: {shared[0]}"
-            )
+            plan.personalization_notes.append(f"Reference mutual connection: {shared[0]}")
         if posts:
-            plan.personalization_notes.append(
-                f"Reference their recent post about: {posts[0].get('topic', '')}"
-            )
+            plan.personalization_notes.append(f"Reference their recent post about: {posts[0].get('topic', '')}")
         if role:
-            plan.personalization_notes.append(
-                f"Recipient is {role} — tailor language to their function"
-            )
+            plan.personalization_notes.append(f"Recipient is {role} — tailor language to their function")
 
         # Cold email
         if "cold_email" in channels:
             subject = self._cold_email_subject(name, company, job_title)
             body = self._cold_email_body(name, role, company, shared, job_title)
-            plan.variants.append(OutreachVariant(
-                channel="cold_email", subject=subject, body=body,
-                tone=tone, call_to_action="Would you be open to a 15-minute chat?",
-            ))
+            plan.variants.append(
+                OutreachVariant(
+                    channel="cold_email",
+                    subject=subject,
+                    body=body,
+                    tone=tone,
+                    call_to_action="Would you be open to a 15-minute chat?",
+                )
+            )
 
         # LinkedIn DM
         if "linkedin_dm" in channels:
             body = self._linkedin_dm_body(name, role, company, shared, job_title)
-            plan.variants.append(OutreachVariant(
-                channel="linkedin_dm", body=body,
-                tone=tone, call_to_action="I'd love to connect and learn from your experience.",
-            ))
+            plan.variants.append(
+                OutreachVariant(
+                    channel="linkedin_dm",
+                    body=body,
+                    tone=tone,
+                    call_to_action="I'd love to connect and learn from your experience.",
+                )
+            )
 
         # Follow-up
         if "follow_up" in channels:
             body = self._follow_up_body(name, company)
-            plan.variants.append(OutreachVariant(
-                channel="follow_up", body=body,
-                tone=tone, call_to_action="Happy to work around your schedule.",
-            ))
+            plan.variants.append(
+                OutreachVariant(
+                    channel="follow_up",
+                    body=body,
+                    tone=tone,
+                    call_to_action="Happy to work around your schedule.",
+                )
+            )
 
         # Referral request
         if "referral_request" in channels:
             body = self._referral_body(name, company, job_title)
-            plan.variants.append(OutreachVariant(
-                channel="referral_request", body=body,
-                tone=tone, call_to_action="I'd be grateful for any referral or advice.",
-            ))
+            plan.variants.append(
+                OutreachVariant(
+                    channel="referral_request",
+                    body=body,
+                    tone=tone,
+                    call_to_action="I'd be grateful for any referral or advice.",
+                )
+            )
 
         plan.timing_advice = (
             "Send cold outreach Tuesday-Thursday, 8-10 AM recipient's timezone. "
@@ -198,10 +218,15 @@ class OutreachEngine:
     def _cold_email_subject(self, name: str, company: str, job_title: str) -> str:
         if job_title:
             return f"Interest in {job_title} at {company}"
-        return f"Connecting from the AI/ML community"
+        return "Connecting from the AI/ML community"
 
     def _cold_email_body(
-        self, name: str, role: str, company: str, shared: List, job_title: str,
+        self,
+        name: str,
+        role: str,
+        company: str,
+        shared: List,
+        job_title: str,
     ) -> str:
         lines = [f"Hi {name},"]
         lines.append("")
@@ -212,10 +237,7 @@ class OutreachEngine:
                 f"I've been following {company}'s work with great interest."
             )
         else:
-            lines.append(
-                f"I've been following {company}'s work and was impressed by "
-                f"your team's recent achievements."
-            )
+            lines.append(f"I've been following {company}'s work and was impressed by your team's recent achievements.")
 
         lines.append("")
 
@@ -227,35 +249,36 @@ class OutreachEngine:
             )
         else:
             lines.append(
-                "I'm an AI Engineer with production experience in LLM systems, "
-                "and I'm exploring new opportunities."
+                "I'm an AI Engineer with production experience in LLM systems, and I'm exploring new opportunities."
             )
 
-        lines.extend([
-            "",
-            "Would you be open to a brief 15-minute chat?",
-            "",
-            "Best regards",
-        ])
+        lines.extend(
+            [
+                "",
+                "Would you be open to a brief 15-minute chat?",
+                "",
+                "Best regards",
+            ]
+        )
         return "\n".join(lines)
 
     def _linkedin_dm_body(
-        self, name: str, role: str, company: str, shared: List, job_title: str,
+        self,
+        name: str,
+        role: str,
+        company: str,
+        shared: List,
+        job_title: str,
     ) -> str:
         lines = [f"Hi {name},"]
         if shared:
             lines.append(
-                f"I see we're both connected to {shared[0]}. "
-                f"I'm very interested in what {company} is building."
+                f"I see we're both connected to {shared[0]}. I'm very interested in what {company} is building."
             )
         else:
-            lines.append(
-                f"I've been following {company}'s work and wanted to reach out."
-            )
+            lines.append(f"I've been following {company}'s work and wanted to reach out.")
         if job_title:
-            lines.append(
-                f"I'm particularly interested in the {job_title} opportunity."
-            )
+            lines.append(f"I'm particularly interested in the {job_title} opportunity.")
         lines.append("Would you have time for a quick chat about your experience there?")
         return "\n".join(lines)
 

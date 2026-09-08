@@ -1,6 +1,8 @@
 """FastAPI application entry point."""
+
 import os
 from contextlib import asynccontextmanager
+
 from dotenv import load_dotenv
 
 # Load .env file before any other imports
@@ -10,33 +12,33 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from .routes import (
-    health_router,
-    jobs_router,
-    applications_router,
-    career_router,
-    networking_router,
-    policy_router,
-)
-from .routes.auth import router as auth_router
-from .routes.billing import router as billing_router
-from .routes.dashboard import router as dashboard_router
-from .routes.notifications import router as notifications_router
-from .routes.ats import router as ats_router
-from .routes.intelligence import router as intelligence_router
-from .routes.outreach import router as outreach_router
-from .routes.orchestration import router as orchestration_router
-from .routes.tracking import router as tracking_router
-from .routes.feedback import router as feedback_router
-from .routes.profile import router as profile_router
-from .routes.search import router as search_router
-from .routes.telegram import router as telegram_router
+from ..config import VERSION
+from ..logging_config import get_logger, setup_logging
+from .deps import get_current_user
 from .middleware import RateLimitMiddleware, SecurityHeadersMiddleware
 from .middleware.idempotency import IdempotencyMiddleware
 from .middleware.logging import RequestLoggingMiddleware
-from .deps import get_current_user, require_admin
-from ..logging_config import setup_logging, get_logger
-from ..config import VERSION
+from .routes import (
+    applications_router,
+    career_router,
+    health_router,
+    jobs_router,
+    networking_router,
+    policy_router,
+)
+from .routes.ats import router as ats_router
+from .routes.auth import router as auth_router
+from .routes.billing import router as billing_router
+from .routes.dashboard import router as dashboard_router
+from .routes.feedback import router as feedback_router
+from .routes.intelligence import router as intelligence_router
+from .routes.notifications import router as notifications_router
+from .routes.orchestration import router as orchestration_router
+from .routes.outreach import router as outreach_router
+from .routes.profile import router as profile_router
+from .routes.search import router as search_router
+from .routes.telegram import router as telegram_router
+from .routes.tracking import router as tracking_router
 
 # Initialize logging
 _log_json = os.getenv("LOG_JSON", "false").lower() == "true"
@@ -54,7 +56,7 @@ _auth_required = Depends(get_current_user)
 async def lifespan(app: FastAPI):
     """Application lifespan: startup validation and shutdown."""
     from ..config import get_settings
-    from ..db import init_models, create_session
+    from ..db import create_session, init_models
 
     # ── Fail-fast startup validation ─────────────────────────────────────
     settings = get_settings()
@@ -71,6 +73,7 @@ async def lifespan(app: FastAPI):
     redis_client = None
     try:
         import redis as redis_lib
+
         redis_client = redis_lib.from_url(
             settings.redis_url,
             decode_responses=True,
@@ -85,6 +88,7 @@ async def lifespan(app: FastAPI):
 
     # ── Wire rate limiters to Redis ──────────────────────────────────────
     from .routes.auth import init_login_limiter
+
     init_login_limiter(redis_client)
 
     # ── Database ──────────────────────────────────────────────────────────
@@ -97,6 +101,7 @@ async def lifespan(app: FastAPI):
 
     # ── Wire event bus to database ────────────────────────────────────────
     from ..events.triggers import event_bus
+
     event_bus.set_session_factory(create_session)
     logger.info("Event bus wired to database for persistence")
 
@@ -105,6 +110,7 @@ async def lifespan(app: FastAPI):
     if settings.environment != "production":
         try:
             from ..scheduler.personalized_scheduler import PersonalizedScheduler
+
             scheduler = PersonalizedScheduler(create_session)
             scheduler.start(interval_minutes=5)
             app.state.scheduler = scheduler
@@ -152,6 +158,7 @@ _sentry_dsn = os.environ.get("SENTRY_DSN", "")
 if _sentry_dsn:
     try:
         from ..monitoring.sentry_setup import init_sentry
+
         init_sentry(dsn=_sentry_dsn, environment=os.environ.get("ENVIRONMENT", "production"))
     except Exception:
         pass
@@ -205,6 +212,7 @@ def root():
 def metrics(user=Depends(get_current_user)):
     """Basic metrics endpoint for monitoring (requires auth)."""
     from ..events.triggers import event_bus
+
     events = event_bus.get_history()
     event_counts = {}
     for e in events:

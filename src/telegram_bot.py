@@ -1,40 +1,35 @@
 """Telegram bot for controlling the job search agent."""
-import asyncio
+
 import logging
-from typing import Dict, List, Optional
+from datetime import datetime, timezone
+from typing import Optional
 
 from telegram import (
     Bot,
-    Update,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
+    Update,
 )
 from telegram.ext import (
     Application,
-    CommandHandler,
     CallbackQueryHandler,
-    MessageHandler,
+    CommandHandler,
     ContextTypes,
-    filters,
 )
 
-from datetime import datetime, timezone
-
-from .config import load_config
-from .search.aggregator import JobAggregator
-from .matching.scorer import JobScorer
-from .matching.deduplicator import deduplicate, filter_applied
-from .apply.resume_generator import ResumeGenerator
 from .apply.cover_letter import CoverLetterGenerator
+from .apply.resume_generator import ResumeGenerator
+from .config import load_config
 from .db import create_session, init_models
-from .repositories.job_repo import JobRepository
-from .repositories.application_repo import ApplicationRepository
-from .networking.crm import NetworkingCRM
-from .networking.outreach import OutreachGenerator, OutreachContext, OutreachType
-from .networking.followup import FollowUpEngine, FollowUpPriority
-from .networking.interview_prep import InterviewPrepEngine
-from .models.application import ApplicationStatus
+from .matching.deduplicator import deduplicate, filter_applied
+from .matching.scorer import JobScorer
 from .models.user_telegram import UserTelegramConfig
+from .networking.crm import NetworkingCRM
+from .networking.followup import FollowUpEngine
+from .networking.interview_prep import InterviewPrepEngine
+from .networking.outreach import OutreachContext, OutreachGenerator, OutreachType
+from .repositories.job_repo import JobRepository
+from .search.aggregator import JobAggregator
 
 logger = logging.getLogger(__name__)
 
@@ -52,11 +47,7 @@ class JobSearchBot:
 
     def create_app(self) -> Application:
         """Create the Telegram application."""
-        self.app = (
-            Application.builder()
-            .token(self.bot_token)
-            .build()
-        )
+        self.app = Application.builder().token(self.bot_token).build()
 
         # Register handlers
         self.app.add_handler(CommandHandler("start", self.start_command))
@@ -74,15 +65,11 @@ class JobSearchBot:
         self.app.add_handler(CommandHandler("outreach", self.outreach_command))
         self.app.add_handler(CommandHandler("followups", self.followups_command))
         self.app.add_handler(CommandHandler("interviewprep", self.interviewprep_command))
-        self.app.add_handler(
-            CallbackQueryHandler(self.button_callback)
-        )
+        self.app.add_handler(CallbackQueryHandler(self.button_callback))
 
         return self.app
 
-    async def start_command(
-        self, update: Update, context: ContextTypes.DEFAULT_TYPE
-    ):
+    async def start_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Handle /start command.
 
         Supports deep link: /start user_{user_id} for Telegram connection.
@@ -94,18 +81,14 @@ class JobSearchBot:
             try:
                 user_id = int(args[0].replace("user_", ""))
             except ValueError:
-                await update.message.reply_text(
-                    "❌ Invalid connection link. Please try again from the web dashboard."
-                )
+                await update.message.reply_text("❌ Invalid connection link. Please try again from the web dashboard.")
                 return
 
             chat_id = str(update.effective_chat.id)
             init_models()
             session = create_session()
             try:
-                config = session.query(UserTelegramConfig).filter_by(
-                    user_id=user_id
-                ).first()
+                config = session.query(UserTelegramConfig).filter_by(user_id=user_id).first()
 
                 if not config:
                     config = UserTelegramConfig(user_id=user_id)
@@ -119,40 +102,29 @@ class JobSearchBot:
                 session.commit()
 
                 from .alerts.telegram import TelegramAlerter
+
                 alerter = TelegramAlerter()
                 user_name = self.config.get("user", {}).get("name", "")
                 await alerter.send_connection_confirmation(chat_id, user_name)
 
             except Exception as e:
                 logger.error("Failed to connect Telegram for user %d: %s", user_id, e)
-                await update.message.reply_text(
-                    "❌ Connection failed. Please try again or contact support."
-                )
+                await update.message.reply_text("❌ Connection failed. Please try again or contact support.")
             finally:
                 session.close()
         else:
             # Original welcome flow
             keyboard = [
                 [
-                    InlineKeyboardButton(
-                        "🔍 Search Jobs", callback_data="search"
-                    ),
-                    InlineKeyboardButton(
-                        "📊 Status", callback_data="status"
-                    ),
+                    InlineKeyboardButton("🔍 Search Jobs", callback_data="search"),
+                    InlineKeyboardButton("📊 Status", callback_data="status"),
                 ],
                 [
-                    InlineKeyboardButton(
-                        "📋 My Jobs", callback_data="jobs"
-                    ),
-                    InlineKeyboardButton(
-                        "🌐 Dashboard", callback_data="dashboard"
-                    ),
+                    InlineKeyboardButton("📋 My Jobs", callback_data="jobs"),
+                    InlineKeyboardButton("🌐 Dashboard", callback_data="dashboard"),
                 ],
                 [
-                    InlineKeyboardButton(
-                        "❓ Help", callback_data="help"
-                    ),
+                    InlineKeyboardButton("❓ Help", callback_data="help"),
                 ],
             ]
             reply_markup = InlineKeyboardMarkup(keyboard)
@@ -167,13 +139,9 @@ class JobSearchBot:
                 "Use the buttons below or type /help for commands."
             )
 
-            await update.message.reply_text(
-                welcome, reply_markup=reply_markup
-            )
+            await update.message.reply_text(welcome, reply_markup=reply_markup)
 
-    async def help_command(
-        self, update: Update, context: ContextTypes.DEFAULT_TYPE
-    ):
+    async def help_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Handle /help command."""
         help_text = (
             "📚 *Available Commands*\n\n"
@@ -198,17 +166,11 @@ class JobSearchBot:
             "- Use /outreach to draft personalized messages\n"
             "- Use /interviewprep before interviews"
         )
-        await update.message.reply_text(
-            help_text, parse_mode="Markdown"
-        )
+        await update.message.reply_text(help_text, parse_mode="Markdown")
 
-    async def search_command(
-        self, update: Update, context: ContextTypes.DEFAULT_TYPE
-    ):
+    async def search_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Handle /search command - run job search."""
-        msg = await update.message.reply_text(
-            "🔍 Searching for jobs... This may take a minute."
-        )
+        msg = await update.message.reply_text("🔍 Searching for jobs... This may take a minute.")
 
         try:
             aggregator = JobAggregator(self.config)
@@ -218,16 +180,12 @@ class JobSearchBot:
             jobs = deduplicate(jobs)
             jobs = filter_applied(jobs)
 
-            scorer = JobScorer(
-                self.user_data.get("professional", {})
-            )
+            scorer = JobScorer(self.user_data.get("professional", {}))
             for job in jobs:
                 job["match_score"] = scorer.score(job)
 
             min_score = self.config["search"]["min_match_score"]
-            matched = [
-                j for j in jobs if j["match_score"] >= min_score
-            ]
+            matched = [j for j in jobs if j["match_score"] >= min_score]
 
             init_models()
             session = create_session()
@@ -241,12 +199,8 @@ class JobSearchBot:
 
             keyboard = [
                 [
-                    InlineKeyboardButton(
-                        "📋 View Jobs", callback_data="jobs"
-                    ),
-                    InlineKeyboardButton(
-                        "📊 Status", callback_data="status"
-                    ),
+                    InlineKeyboardButton("📋 View Jobs", callback_data="jobs"),
+                    InlineKeyboardButton("📊 Status", callback_data="status"),
                 ]
             ]
             reply_markup = InlineKeyboardMarkup(keyboard)
@@ -262,14 +216,9 @@ class JobSearchBot:
 
         except Exception as e:
             logger.error(f"Search error: {e}")
-            await msg.edit_text(
-                f"❌ Search failed: {str(e)}\n\n"
-                "Please try again or check logs."
-            )
+            await msg.edit_text(f"❌ Search failed: {str(e)}\n\nPlease try again or check logs.")
 
-    async def status_command(
-        self, update: Update, context: ContextTypes.DEFAULT_TYPE
-    ):
+    async def status_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Handle /status command - show statistics."""
         init_models()
         session = create_session()
@@ -294,12 +243,8 @@ class JobSearchBot:
 
         keyboard = [
             [
-                InlineKeyboardButton(
-                    "🔍 Search Again", callback_data="search"
-                ),
-                InlineKeyboardButton(
-                    "📋 View Jobs", callback_data="jobs"
-                ),
+                InlineKeyboardButton("🔍 Search Again", callback_data="search"),
+                InlineKeyboardButton("📋 View Jobs", callback_data="jobs"),
             ]
         ]
         reply_markup = InlineKeyboardMarkup(keyboard)
@@ -310,9 +255,7 @@ class JobSearchBot:
             parse_mode="Markdown",
         )
 
-    async def jobs_command(
-        self, update: Update, context: ContextTypes.DEFAULT_TYPE
-    ):
+    async def jobs_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Handle /jobs command - list matched jobs."""
         init_models()
         session = create_session()
@@ -324,16 +267,11 @@ class JobSearchBot:
             session.close()
 
         if not jobs_dicts:
-            await update.message.reply_text(
-                "📋 No jobs found yet.\n\n"
-                "Use /search to find jobs first."
-            )
+            await update.message.reply_text("📋 No jobs found yet.\n\nUse /search to find jobs first.")
             return
 
         # Show top 10 jobs
-        jobs_sorted = sorted(
-            jobs_dicts, key=lambda x: x.get("match_score", 0), reverse=True
-        )[:10]
+        jobs_sorted = sorted(jobs_dicts, key=lambda x: x.get("match_score", 0), reverse=True)[:10]
 
         jobs_text = "📋 *Top Matched Jobs*\n\n"
         for i, job in enumerate(jobs_sorted, 1):
@@ -366,15 +304,10 @@ class JobSearchBot:
             parse_mode="Markdown",
         )
 
-    async def apply_command(
-        self, update: Update, context: ContextTypes.DEFAULT_TYPE
-    ):
+    async def apply_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Handle /apply <id> command - get job details for applying."""
         if not context.args:
-            await update.message.reply_text(
-                "Usage: /apply <job_id>\n\n"
-                "Use /jobs to see job IDs."
-            )
+            await update.message.reply_text("Usage: /apply <job_id>\n\nUse /jobs to see job IDs.")
             return
 
         job_id = context.args[0]
@@ -388,9 +321,7 @@ class JobSearchBot:
             session.close()
 
         if not job:
-            await update.message.reply_text(
-                f"❌ Job with ID {job_id} not found."
-            )
+            await update.message.reply_text(f"❌ Job with ID {job_id} not found.")
             return
 
         # Generate resume for this job
@@ -450,15 +381,10 @@ class JobSearchBot:
             disable_web_page_preview=True,
         )
 
-    async def applied_command(
-        self, update: Update, context: ContextTypes.DEFAULT_TYPE
-    ):
+    async def applied_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Handle /applied <id> command - mark job as applied."""
         if not context.args:
-            await update.message.reply_text(
-                "Usage: /applied <job_id>\n\n"
-                "Use /jobs to see job IDs."
-            )
+            await update.message.reply_text("Usage: /applied <job_id>\n\nUse /jobs to see job IDs.")
             return
 
         job_id = context.args[0]
@@ -476,15 +402,10 @@ class JobSearchBot:
             parse_mode="Markdown",
         )
 
-    async def resume_command(
-        self, update: Update, context: ContextTypes.DEFAULT_TYPE
-    ):
+    async def resume_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Handle /resume <id> command - generate resume."""
         if not context.args:
-            await update.message.reply_text(
-                "Usage: /resume <job_id>\n\n"
-                "Use /jobs to see job IDs."
-            )
+            await update.message.reply_text("Usage: /resume <job_id>\n\nUse /jobs to see job IDs.")
             return
 
         job_id = context.args[0]
@@ -498,14 +419,10 @@ class JobSearchBot:
             session.close()
 
         if not job:
-            await update.message.reply_text(
-                f"❌ Job with ID {job_id} not found."
-            )
+            await update.message.reply_text(f"❌ Job with ID {job_id} not found.")
             return
 
-        msg = await update.message.reply_text(
-            "📄 Generating resume..."
-        )
+        msg = await update.message.reply_text("📄 Generating resume...")
 
         try:
             resume_gen = ResumeGenerator()
@@ -513,31 +430,21 @@ class JobSearchBot:
             pdf_path = resume_paths.get("pdf", "")
 
             await msg.edit_text(
-                f"✅ *Resume Generated!*\n\n"
-                f"📄 PDF: {pdf_path}\n\n"
-                f"Use /apply {job_id} to see full application details.",
+                f"✅ *Resume Generated!*\n\n📄 PDF: {pdf_path}\n\nUse /apply {job_id} to see full application details.",
                 parse_mode="Markdown",
             )
         except Exception as e:
-            await msg.edit_text(
-                f"❌ Resume generation failed: {str(e)}"
-            )
+            await msg.edit_text(f"❌ Resume generation failed: {str(e)}")
 
-    async def dashboard_command(
-        self, update: Update, context: ContextTypes.DEFAULT_TYPE
-    ):
+    async def dashboard_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Handle /dashboard command."""
         dashboard_url = "http://localhost:5000"  # Update for Render
         await update.message.reply_text(
-            f"🌐 *Dashboard*\n\n"
-            f"[Open Dashboard]({dashboard_url})\n\n"
-            f"View and manage your job applications.",
+            f"🌐 *Dashboard*\n\n[Open Dashboard]({dashboard_url})\n\nView and manage your job applications.",
             parse_mode="Markdown",
         )
 
-    async def contacts_command(
-        self, update: Update, context: ContextTypes.DEFAULT_TYPE
-    ):
+    async def contacts_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Handle /contacts command - list networking contacts."""
         init_models()
         session = create_session()
@@ -546,10 +453,7 @@ class JobSearchBot:
             contacts = crm.list_contacts()
 
             if not contacts:
-                await update.message.reply_text(
-                    "👥 No contacts yet.\n\n"
-                    "Use /addcontact <name> to add one."
-                )
+                await update.message.reply_text("👥 No contacts yet.\n\nUse /addcontact <name> to add one.")
                 return
 
             contacts_text = "👥 *Networking Contacts*\n\n"
@@ -559,24 +463,17 @@ class JobSearchBot:
                 contacts_text += f"{i}. *{c.name}*{role}{company}\n"
 
             stats = crm.get_networking_stats()
-            contacts_text += (
-                f"\n📊 Total: {stats['total_contacts']} contacts"
-            )
+            contacts_text += f"\n📊 Total: {stats['total_contacts']} contacts"
 
-            await update.message.reply_text(
-                contacts_text, parse_mode="Markdown"
-            )
+            await update.message.reply_text(contacts_text, parse_mode="Markdown")
         finally:
             session.close()
 
-    async def addcontact_command(
-        self, update: Update, context: ContextTypes.DEFAULT_TYPE
-    ):
+    async def addcontact_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Handle /addcontact <name> [role] [company] command."""
         if not context.args:
             await update.message.reply_text(
-                "Usage: /addcontact <name> [role] [company]\n\n"
-                "Example: /addcontact John recruiter Google"
+                "Usage: /addcontact <name> [role] [company]\n\nExample: /addcontact John recruiter Google"
             )
             return
 
@@ -588,10 +485,7 @@ class JobSearchBot:
         session = create_session()
         try:
             crm = NetworkingCRM(session)
-            contact = crm.add_contact(
-                name=name, role=role, company_name=company,
-                notes="Added via Telegram"
-            )
+            contact = crm.add_contact(name=name, role=role, company_name=company, notes="Added via Telegram")
 
             await update.message.reply_text(
                 f"✅ *Contact Added!*\n\n"
@@ -604,14 +498,11 @@ class JobSearchBot:
         finally:
             session.close()
 
-    async def outreach_command(
-        self, update: Update, context: ContextTypes.DEFAULT_TYPE
-    ):
+    async def outreach_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Handle /outreach command - generate outreach message."""
         if not context.args:
             await update.message.reply_text(
-                "Usage: /outreach <contact_name> [company] [job_title]\n\n"
-                "Example: /outreach John Google AI Engineer"
+                "Usage: /outreach <contact_name> [company] [job_title]\n\nExample: /outreach John Google AI Engineer"
             )
             return
 
@@ -626,9 +517,7 @@ class JobSearchBot:
             company=company,
             job_title=job_title,
             user_name=self.config["user"]["name"],
-            user_title=self.user_data.get("professional", {}).get(
-                "current_title", "Software Engineer"
-            ),
+            user_title=self.user_data.get("professional", {}).get("current_title", "Software Engineer"),
         )
         message = generator.generate(context_data)
 
@@ -643,9 +532,7 @@ class JobSearchBot:
             parse_mode="Markdown",
         )
 
-    async def followups_command(
-        self, update: Update, context: ContextTypes.DEFAULT_TYPE
-    ):
+    async def followups_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Handle /followups command - show pending follow-ups."""
         engine = FollowUpEngine()
         pending = engine.get_pending_followups()
@@ -653,8 +540,7 @@ class JobSearchBot:
 
         if not pending and not overdue:
             await update.message.reply_text(
-                "📅 No pending follow-ups.\n\n"
-                "Follow-ups are scheduled when you send outreach."
+                "📅 No pending follow-ups.\n\nFollow-ups are scheduled when you send outreach."
             )
             return
 
@@ -668,24 +554,18 @@ class JobSearchBot:
 
         text += "*Upcoming:*\n"
         for s in pending[:5]:
-            text += (
-                f"• {s.contact_name} ({s.company}) - "
-                f"{s.scheduled_date.strftime('%b %d')}\n"
-            )
+            text += f"• {s.contact_name} ({s.company}) - {s.scheduled_date.strftime('%b %d')}\n"
 
         stats = engine.get_stats()
         text += f"\n📊 Stats: {stats['pending']} pending, {stats['sent']} sent"
 
         await update.message.reply_text(text, parse_mode="Markdown")
 
-    async def interviewprep_command(
-        self, update: Update, context: ContextTypes.DEFAULT_TYPE
-    ):
+    async def interviewprep_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Handle /interviewprep command - generate interview prep kit."""
         if not context.args:
             await update.message.reply_text(
-                "Usage: /interviewprep <company> <role>\n\n"
-                "Example: /interviewprep Google AI Engineer"
+                "Usage: /interviewprep <company> <role>\n\nExample: /interviewprep Google AI Engineer"
             )
             return
 
@@ -694,19 +574,14 @@ class JobSearchBot:
 
         engine = InterviewPrepEngine()
         kit = engine.generate_prep_kit(
-            company, role,
+            company,
+            role,
             is_ai_role="ai" in role.lower() or "ml" in role.lower(),
         )
 
         tech_topics = ", ".join(kit.technical_topics[:5])
-        behavioral_count = len([
-            q for q in kit.questions
-            if q.category.value == "behavioral"
-        ])
-        technical_count = len([
-            q for q in kit.questions
-            if q.category.value == "technical"
-        ])
+        behavioral_count = len([q for q in kit.questions if q.category.value == "behavioral"])
+        technical_count = len([q for q in kit.questions if q.category.value == "technical"])
 
         await update.message.reply_text(
             f"🎯 *Interview Prep Kit*\n\n"
@@ -722,9 +597,7 @@ class JobSearchBot:
             parse_mode="Markdown",
         )
 
-    async def button_callback(
-        self, update: Update, context: ContextTypes.DEFAULT_TYPE
-    ):
+    async def button_callback(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Handle inline button callbacks."""
         query = update.callback_query
         await query.answer()
@@ -735,9 +608,7 @@ class JobSearchBot:
             # Run search
             await query.edit_message_text("🔍 Searching...")
             # Trigger search (simplified)
-            await query.edit_message_text(
-                "✅ Search complete!\n\nUse /jobs to view results."
-            )
+            await query.edit_message_text("✅ Search complete!\n\nUse /jobs to view results.")
 
         elif data == "status":
             # Show status
@@ -751,10 +622,7 @@ class JobSearchBot:
             finally:
                 session.close()
             await query.edit_message_text(
-                f"📊 *Status*\n\n"
-                f"Matched: {matched}\n"
-                f"Applied: {applied}\n"
-                f"Pending: {matched - applied}",
+                f"📊 *Status*\n\nMatched: {matched}\nApplied: {applied}\nPending: {matched - applied}",
                 parse_mode="Markdown",
             )
 
@@ -783,8 +651,7 @@ class JobSearchBot:
                 score = job.get("match_score", 0)
                 applied = "✅" if job.get("applied") else "⏳"
                 jobs_text += (
-                    f"{i}. {applied} {job.get('title', 'N/A')[:40]}\n"
-                    f"   Score: {score}% | ID: {job.get('id')}\n\n"
+                    f"{i}. {applied} {job.get('title', 'N/A')[:40]}\n   Score: {score}% | ID: {job.get('id')}\n\n"
                 )
 
             keyboard = [
@@ -839,9 +706,7 @@ class JobSearchBot:
                 session.commit()
             finally:
                 session.close()
-            await query.edit_message_text(
-                f"✅ Job {job_id} marked as applied!"
-            )
+            await query.edit_message_text(f"✅ Job {job_id} marked as applied!")
 
     async def send_notification(self, message: str):
         """Send a notification to the chat."""

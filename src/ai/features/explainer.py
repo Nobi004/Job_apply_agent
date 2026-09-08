@@ -2,10 +2,11 @@
 
 Generates natural language explanations of why a job matches (or doesn't match) a candidate.
 """
+
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict, Optional
+from typing import Any, Dict
 
 from ..client import LLMClient
 from ..prompts import render_prompt
@@ -71,9 +72,7 @@ class AIJobExplainer:
 
         except Exception as e:
             logger.warning("LLM job explanation failed: %s", e)
-            return self._fallback_explanation(
-                job_title, company, match_score, candidate_skills
-            )
+            return self._fallback_explanation(job_title, company, match_score, candidate_skills)
 
     def generate_application_priority_reason(
         self,
@@ -155,9 +154,7 @@ class AIJobExplainer:
         else:
             return "Weak match — consider carefully"
 
-    def _fallback_explanation(
-        self, title: str, company: str, score: int, skills: list
-    ) -> Dict[str, Any]:
+    def _fallback_explanation(self, title: str, company: str, score: int, skills: list) -> Dict[str, Any]:
         if score >= 70:
             explanation = f"This {title} role at {company} aligns well with your AI engineering background."
             strengths = ["Relevant technical skills", "Experience with production systems"]

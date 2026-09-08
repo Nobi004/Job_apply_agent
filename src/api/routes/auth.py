@@ -1,14 +1,14 @@
 """Authentication routes — register, login, current user."""
-import time
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
-from ...models.user import User, Subscription
+from ...auth import create_access_token, hash_password, verify_password
 from ...models.candidate import CandidateProfile
-from ...auth import hash_password, verify_password, create_access_token
-from ..deps import get_db, get_current_user
-from ..schemas.auth import UserCreate, UserLogin, UserResponse, TokenResponse
+from ...models.user import Subscription, User
+from ..deps import get_current_user, get_db
 from ..middleware.rate_limiter import RateLimiter
+from ..schemas.auth import TokenResponse, UserCreate, UserLogin, UserResponse
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -39,9 +39,7 @@ def register(data: UserCreate, request: Request, db: Session = Depends(get_db)):
             headers={"Retry-After": str(retry_after)},
         )
 
-    existing = db.query(User).filter(
-        (User.email == data.email) | (User.username == data.username)
-    ).first()
+    existing = db.query(User).filter((User.email == data.email) | (User.username == data.username)).first()
     if existing:
         raise HTTPException(status_code=409, detail="Email or username already registered")
 
@@ -72,7 +70,7 @@ def register(data: UserCreate, request: Request, db: Session = Depends(get_db)):
     return TokenResponse(
         access_token=token,
         user=UserResponse.model_validate(user.__dict__),
-        candidate_id=profile.id,
+        candidate_id=profile.id,  # type: ignore[arg-type]
     )
 
 
@@ -90,7 +88,7 @@ def login(data: UserLogin, request: Request, db: Session = Depends(get_db)):
         )
 
     user = db.query(User).filter(User.email == data.email).first()
-    if not user or not verify_password(data.password, user.hashed_password):
+    if not user or not verify_password(data.password, user.hashed_password):  # type: ignore[arg-type]
         _login_limiter.record_attempt(key)
         raise HTTPException(status_code=401, detail="Invalid email or password")
     if not user.is_active:
@@ -102,7 +100,7 @@ def login(data: UserLogin, request: Request, db: Session = Depends(get_db)):
     return TokenResponse(
         access_token=token,
         user=UserResponse.model_validate(user.__dict__),
-        candidate_id=profile.id if profile else None,
+        candidate_id=profile.id if profile else None,  # type: ignore[arg-type]
     )
 
 

@@ -1,8 +1,8 @@
 """Personalized scheduler — checks for due users and triggers searches."""
+
 from __future__ import annotations
 
 import logging
-from datetime import datetime
 from typing import Callable
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -42,7 +42,9 @@ class PersonalizedScheduler:
                     session.commit()
                     logger.info(
                         "User %d search complete: status=%s matched=%d",
-                        user_id, search_run.status, search_run.jobs_matched,
+                        user_id,
+                        search_run.status,
+                        search_run.jobs_matched,
                     )
                 except Exception as e:
                     logger.exception("Search failed for user %d: %s", user_id, e)

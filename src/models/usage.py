@@ -1,14 +1,16 @@
 """New models for Sprint 7F: UserUsage, OutreachTemplate, MarketSnapshot."""
-from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
 
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, Float, ForeignKey, Text, JSON
+from datetime import datetime, timezone
+from typing import Any
+
+from sqlalchemy import JSON, Boolean, Column, DateTime, Float, ForeignKey, Integer, String, Text
 
 from .base import Base
 
 
 class UserUsage(Base):
     """Track user feature usage for analytics."""
+
     __tablename__ = "user_usage"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
@@ -32,6 +34,7 @@ class UserUsage(Base):
 
 class OutreachTemplate(Base):
     """Saved outreach message templates."""
+
     __tablename__ = "outreach_templates"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
@@ -64,6 +67,7 @@ class OutreachTemplate(Base):
 
 class MarketSnapshot(Base):
     """Periodic market intelligence snapshots."""
+
     __tablename__ = "market_snapshots"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
@@ -87,6 +91,7 @@ class MarketSnapshot(Base):
 
 class SavedSearch(Base):
     """User's saved job searches with alerts."""
+
     __tablename__ = "saved_searches"
 
     id = Column(Integer, primary_key=True, autoincrement=True)

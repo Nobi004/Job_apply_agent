@@ -1,11 +1,12 @@
 """Email digest service — daily/weekly summaries of job activity."""
+
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Any, Dict, List, Optional
 
-from .email_service import EmailService, EmailMessage
+from .email_service import EmailMessage, EmailService
 
 logger = logging.getLogger(__name__)
 
@@ -46,7 +47,7 @@ class EmailDigest:
             f"Daily Job Search Digest — {today}",
             "=" * 40,
             "",
-            f"📊 Summary:",
+            "📊 Summary:",
             f"  • New jobs found: {job_count}",
             f"  • Applications sent: {applications_sent}",
             f"  • Interviews scheduled: {interviews}",
@@ -77,9 +78,7 @@ class EmailDigest:
         body_text = "\n".join(text_parts)
 
         # Build HTML body
-        body_html = self._build_html_digest(
-            today, new_jobs, applications_sent, interviews, followups_due, match_stats
-        )
+        body_html = self._build_html_digest(today, new_jobs, applications_sent, interviews, followups_due, match_stats)
 
         subject = f"CareerOS Daily Digest — {job_count} new jobs found"
 
@@ -117,7 +116,7 @@ class EmailDigest:
             f"Weekly Job Search Summary — Week ending {week_ending}",
             "=" * 50,
             "",
-            f"📊 Weekly Stats:",
+            "📊 Weekly Stats:",
             f"  • Jobs discovered: {weekly_stats.get('jobs_found', 0)}",
             f"  • Applications sent: {weekly_stats.get('applications_sent', 0)}",
             f"  • Interviews scheduled: {weekly_stats.get('interviews', 0)}",
@@ -137,8 +136,12 @@ class EmailDigest:
         }
 
     def _build_html_digest(
-        self, date: str, new_jobs: List[Dict],
-        apps: int, interviews: int, followups: int,
+        self,
+        date: str,
+        new_jobs: List[Dict],
+        apps: int,
+        interviews: int,
+        followups: int,
         match_stats: Optional[Dict],
     ) -> str:
         jobs_html = ""
@@ -189,10 +192,10 @@ class EmailDigest:
             <div style="padding:20px;background:#f5f5f5">
                 <div style="background:white;padding:15px;border-radius:8px">
                     <table style="width:100%">
-                        <tr><td>Jobs discovered</td><td style="text-align:right;font-weight:bold">{stats.get('jobs_found', 0)}</td></tr>
-                        <tr><td>Applications sent</td><td style="text-align:right;font-weight:bold">{stats.get('applications_sent', 0)}</td></tr>
-                        <tr><td>Interviews</td><td style="text-align:right;font-weight:bold">{stats.get('interviews', 0)}</td></tr>
-                        <tr><td>Response rate</td><td style="text-align:right;font-weight:bold">{stats.get('response_rate', 0):.1f}%</td></tr>
+                        <tr><td>Jobs discovered</td><td style="text-align:right;font-weight:bold">{stats.get("jobs_found", 0)}</td></tr>
+                        <tr><td>Applications sent</td><td style="text-align:right;font-weight:bold">{stats.get("applications_sent", 0)}</td></tr>
+                        <tr><td>Interviews</td><td style="text-align:right;font-weight:bold">{stats.get("interviews", 0)}</td></tr>
+                        <tr><td>Response rate</td><td style="text-align:right;font-weight:bold">{stats.get("response_rate", 0):.1f}%</td></tr>
                     </table>
                 </div>
             </div>

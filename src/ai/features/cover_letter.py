@@ -3,12 +3,13 @@
 Replaces template-based generation with LLM-powered personalized letters.
 Falls back to existing CoverLetterEvidenceEngine if LLM unavailable.
 """
+
 from __future__ import annotations
 
 import logging
 from typing import Any, Dict, List, Optional
 
-from ..client import LLMClient, LLMResponse
+from ..client import LLMClient
 from ..prompts import render_prompt
 
 logger = logging.getLogger(__name__)
@@ -43,9 +44,7 @@ class AICoverLetterGenerator:
             {"letter": str, "source": "ai"|"fallback", "cached": bool}
         """
         # Build candidate profile text
-        profile_text = self._build_profile_text(
-            candidate_profile, candidate_experiences, candidate_skills
-        )
+        profile_text = self._build_profile_text(candidate_profile, candidate_experiences, candidate_skills)
 
         # Build job text
         job_text = (

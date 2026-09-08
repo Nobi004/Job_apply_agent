@@ -1,6 +1,7 @@
 """LinkedIn Bangladesh scraper — async aiohttp with aggressive rate limiting."""
+
 import logging
-from typing import List, Dict
+from typing import Dict, List
 
 from bs4 import BeautifulSoup
 
@@ -40,17 +41,21 @@ class LinkedInBDScraper(BaseScraper):
 
                 title = title_el.get_text(strip=True)
                 company = company_el.get_text(strip=True) if company_el else ""
-                href = link_el.get("href", "").split("?")[0]
+                href = str(link_el.get("href", "")).split("?")[0]
 
                 location_el = card.select_one(".job-search-card__location")
                 location = location_el.get_text(strip=True) if location_el else "Bangladesh"
 
-                results.append(self.normalize_job({
-                    "title": title,
-                    "company": company,
-                    "location": location,
-                    "url": href,
-                    "remote": False,
-                }))
+                results.append(
+                    self.normalize_job(
+                        {
+                            "title": title,
+                            "company": company,
+                            "location": location,
+                            "url": href,
+                            "remote": False,
+                        }
+                    )
+                )
 
         return results

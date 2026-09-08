@@ -1,4 +1,5 @@
 """Tracking API Routes — lifecycle tracking and analytics."""
+
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 

@@ -1,9 +1,8 @@
 """Feedback model — user ratings on match quality."""
-from datetime import datetime, timezone
-from typing import Optional
 
-from sqlalchemy import Column, ForeignKey, Integer, String, Float, DateTime, Text
-from sqlalchemy.orm import relationship
+from datetime import datetime, timezone
+
+from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text
 
 from .base import Base
 
@@ -14,6 +13,7 @@ class MatchFeedback(Base):
     Stores ratings and reasons for why a match was good or bad,
     enabling calibration of the matching system.
     """
+
     __tablename__ = "match_feedback"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
@@ -30,4 +30,6 @@ class MatchFeedback(Base):
     preferred_action = Column(String(50), nullable=True)  # apply, skip, research
 
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
-    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+    updated_at = Column(
+        DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc)
+    )

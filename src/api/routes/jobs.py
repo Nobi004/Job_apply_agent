@@ -1,12 +1,11 @@
 """Job routes."""
-from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from ...repositories.job_repo import JobRepository
-from ..deps import get_db, get_current_user_id
-from ..schemas.job import JobResponse, JobListResponse
+from ..deps import get_current_user_id, get_db
+from ..schemas.job import JobListResponse, JobResponse
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
 

@@ -3,9 +3,10 @@
 Analyzes previous writing samples to capture tone, vocabulary, formality,
 and other stylistic elements for generating personalized cover letters.
 """
+
 import re
 from dataclasses import dataclass, field
-from typing import List
+from typing import Any, List
 
 
 @dataclass
@@ -44,25 +45,57 @@ class WritingStyleAnalyzer:
     """Analyzes writing samples to build a style profile."""
 
     FORMAL_INDICATORS = [
-        "therefore", "furthermore", "moreover", "consequently",
-        "regarding", "concerning", "subsequently", "accordingly",
-        "whereas", "hence", "thus",
+        "therefore",
+        "furthermore",
+        "moreover",
+        "consequently",
+        "regarding",
+        "concerning",
+        "subsequently",
+        "accordingly",
+        "whereas",
+        "hence",
+        "thus",
     ]
 
     CASUAL_INDICATORS = [
-        "really", "just", "pretty", "kind of", "sort of",
-        "actually", "basically", "honestly", "awesome", "great",
+        "really",
+        "just",
+        "pretty",
+        "kind of",
+        "sort of",
+        "actually",
+        "basically",
+        "honestly",
+        "awesome",
+        "great",
     ]
 
     CONFIDENCE_WORDS = [
-        "achieved", "led", "designed", "built", "delivered",
-        "improved", "increased", "reduced", "launched", "created",
-        "managed", "directed", "established", "pioneered",
+        "achieved",
+        "led",
+        "designed",
+        "built",
+        "delivered",
+        "improved",
+        "increased",
+        "reduced",
+        "launched",
+        "created",
+        "managed",
+        "directed",
+        "established",
+        "pioneered",
     ]
 
     HUMOR_INDICATORS = [
-        "fun fact", "plot twist", "spoiler", "btw", "fyi",
-        "long story short", "needless to say",
+        "fun fact",
+        "plot twist",
+        "spoiler",
+        "btw",
+        "fyi",
+        "long story short",
+        "needless to say",
     ]
 
     TECHNICAL_PATTERNS = [
@@ -126,12 +159,8 @@ class WritingStyleAnalyzer:
     def _score_formality(self, text: str) -> float:
         """Score formality from 0 (casual) to 1 (formal)."""
         text_lower = text.lower()
-        formal_count = sum(
-            1 for w in self.FORMAL_INDICATORS if w in text_lower
-        )
-        casual_count = sum(
-            1 for w in self.CASUAL_INDICATORS if w in text_lower
-        )
+        formal_count = sum(1 for w in self.FORMAL_INDICATORS if w in text_lower)
+        casual_count = sum(1 for w in self.CASUAL_INDICATORS if w in text_lower)
         total = formal_count + casual_count
         if total == 0:
             return 0.5
@@ -142,11 +171,7 @@ class WritingStyleAnalyzer:
         if not words:
             return 0
         text = " ".join(words)
-        technical_count = sum(
-            1
-            for pattern in self.TECHNICAL_PATTERNS
-            if re.findall(pattern, text)
-        )
+        technical_count = sum(1 for pattern in self.TECHNICAL_PATTERNS if re.findall(pattern, text))
         return min(1.0, technical_count / max(len(words) / 100, 1))
 
     def _score_first_person(self, words: List[str]) -> float:
@@ -165,9 +190,7 @@ class WritingStyleAnalyzer:
     def _score_confidence(self, text: str) -> float:
         """Score confidence level from word choice."""
         text_lower = text.lower()
-        confidence_count = sum(
-            1 for w in self.CONFIDENCE_WORDS if w in text_lower
-        )
+        confidence_count = sum(1 for w in self.CONFIDENCE_WORDS if w in text_lower)
         sentences = self._split_sentences(text)
         if not sentences:
             return 0.5
@@ -214,16 +237,12 @@ class WritingStyleAnalyzer:
         if len(words) < 2:
             return []
 
-        bigrams = [
-            f"{words[i]} {words[i+1]}" for i in range(len(words) - 1)
-        ]
+        bigrams = [f"{words[i]} {words[i + 1]}" for i in range(len(words) - 1)]
 
         # Count and return most common
-        phrase_counts = {}
+        phrase_counts: dict[str, Any] = {}
         for bigram in bigrams:
             phrase_counts[bigram] = phrase_counts.get(bigram, 0) + 1
 
-        sorted_phrases = sorted(
-            phrase_counts.items(), key=lambda x: x[1], reverse=True
-        )
+        sorted_phrases = sorted(phrase_counts.items(), key=lambda x: x[1], reverse=True)
         return [phrase for phrase, count in sorted_phrases[:10] if count > 1]

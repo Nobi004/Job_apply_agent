@@ -1,7 +1,8 @@
 """Deduplication with exact hash and fuzzy similarity matching."""
+
 from datetime import datetime, timezone
 from difflib import SequenceMatcher
-from typing import List, Dict
+from typing import Dict, List
 
 from ..utils.helpers import make_job_key, normalize_url
 
@@ -34,22 +35,18 @@ def fuzzy_deduplicate(
     # First do exact dedup
     jobs = deduplicate(jobs)
 
-    unique = []
+    unique: list[Dict] = []
     for job in jobs:
         is_dup = False
         job_text = _job_fingerprint(job)
 
         for existing in unique:
             existing_text = _job_fingerprint(existing)
-            similarity = SequenceMatcher(
-                None, job_text, existing_text
-            ).ratio()
+            similarity = SequenceMatcher(None, job_text, existing_text).ratio()
 
             if similarity >= threshold:
                 # Keep the one with more info
-                if len(job.get("description", "")) > len(
-                    existing.get("description", "")
-                ):
+                if len(job.get("description", "")) > len(existing.get("description", "")):
                     unique.remove(existing)
                     unique.append(job)
                 is_dup = True
@@ -75,20 +72,21 @@ def filter_applied(jobs: List[Dict], session=None) -> List[Dict]:
     applied_jobs = (
         session.query(Job.url)
         .join(Application, Application.job_id == Job.id)
-        .filter(Application.status.in_([
-            ApplicationStatus.APPLIED,
-            ApplicationStatus.SUBMITTED,
-            ApplicationStatus.INTERVIEW,
-            ApplicationStatus.OFFER,
-            ApplicationStatus.ACCEPTED,
-        ]))
+        .filter(
+            Application.status.in_(
+                [
+                    ApplicationStatus.APPLIED,
+                    ApplicationStatus.SUBMITTED,
+                    ApplicationStatus.INTERVIEW,
+                    ApplicationStatus.OFFER,
+                    ApplicationStatus.ACCEPTED,
+                ]
+            )
+        )
         .all()
     )
     applied_urls = {normalize_url(j.url) for j in applied_jobs if j.url}
-    return [
-        j for j in jobs
-        if normalize_url(j.get("url", "")) not in applied_urls
-    ]
+    return [j for j in jobs if normalize_url(j.get("url", "")) not in applied_urls]
 
 
 def _job_fingerprint(job: Dict) -> str:
@@ -96,8 +94,18 @@ def _job_fingerprint(job: Dict) -> str:
     title = job.get("title", "").lower().strip()
     company = job.get("company", "").lower().strip()
     # Remove common noise words
-    noise = {"engineer", "developer", "senior", "junior", "lead", "intern",
-             "remote", "full-time", "part-time", "contract"}
+    noise = {
+        "engineer",
+        "developer",
+        "senior",
+        "junior",
+        "lead",
+        "intern",
+        "remote",
+        "full-time",
+        "part-time",
+        "contract",
+    }
     words = f"{title} {company}".split()
     meaningful = [w for w in words if w not in noise]
     return " ".join(meaningful) if meaningful else f"{title} {company}"
@@ -109,8 +117,8 @@ def filter_previously_seen(user_id: int, jobs: List[Dict], session) -> List[Dict
     For kept jobs, updates UserJobState (increments times_seen,
     refreshes last_seen_at). Skips jobs that are ignored.
     """
-    from ..models.user_job_state import UserJobState
     from ..models.job import Job
+    from ..models.user_job_state import UserJobState
 
     if not jobs:
         return []
@@ -127,10 +135,14 @@ def filter_previously_seen(user_id: int, jobs: List[Dict], session) -> List[Dict
     job_ids = list(url_to_job_id.values())
     existing_states = {}
     if job_ids:
-        states = session.query(UserJobState).filter(
-            UserJobState.user_id == user_id,
-            UserJobState.job_id.in_(job_ids),
-        ).all()
+        states = (
+            session.query(UserJobState)
+            .filter(
+                UserJobState.user_id == user_id,
+                UserJobState.job_id.in_(job_ids),
+            )
+            .all()
+        )
         existing_states = {s.job_id: s for s in states}
 
     kept = []

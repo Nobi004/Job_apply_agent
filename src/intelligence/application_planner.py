@@ -3,6 +3,7 @@
 Decides how to approach applying to a specific job based on
 candidate profile, match results, and evidence coverage.
 """
+
 import logging
 from typing import Any, Dict, List, Optional
 
@@ -65,8 +66,13 @@ class ApplicationPlanner:
         screening_approach = self._decide_screening_approach(evidence_coverage)
         priority = self._decide_priority(match_score, job)
         reasoning = self._build_reasoning(
-            resume_variant, cover_letter_style, emphasis_areas,
-            screening_approach, priority, match_score, evidence_coverage,
+            resume_variant,
+            cover_letter_style,
+            emphasis_areas,
+            screening_approach,
+            priority,
+            match_score,
+            evidence_coverage,
         )
 
         return ApplicationStrategy(
@@ -79,11 +85,13 @@ class ApplicationPlanner:
         )
 
     def _decide_resume_variant(
-        self, job: Dict[str, Any], match_report: Optional[Dict[str, Any]],
+        self,
+        job: Dict[str, Any],
+        match_report: Optional[Dict[str, Any]],
     ) -> str:
         """Choose resume variant based on seniority alignment."""
         job_title = job.get("title", "").lower()
-        candidate_title = self._profile.get("current_title", "").lower()
+        _candidate_title = self._profile.get("current_title", "").lower()
         years = self._parse_years_experience()
 
         senior_keywords = ["senior", "staff", "principal", "lead", "director", "vp", "head of"]
@@ -101,7 +109,9 @@ class ApplicationPlanner:
         return "standard"
 
     def _decide_cover_letter_style(
-        self, evidence_coverage: float, job: Dict[str, Any],
+        self,
+        evidence_coverage: float,
+        job: Dict[str, Any],
     ) -> str:
         """Choose cover letter generation approach.
 
@@ -177,8 +187,14 @@ class ApplicationPlanner:
             return 0.0
 
     def _build_reasoning(
-        self, resume_variant, cover_letter_style, emphasis_areas,
-        screening_approach, priority, match_score, evidence_coverage,
+        self,
+        resume_variant,
+        cover_letter_style,
+        emphasis_areas,
+        screening_approach,
+        priority,
+        match_score,
+        evidence_coverage,
     ) -> str:
         parts = []
         parts.append(f"Resume variant: {resume_variant}")

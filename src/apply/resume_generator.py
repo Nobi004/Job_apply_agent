@@ -1,9 +1,7 @@
-import subprocess
 import json
+import subprocess
 from pathlib import Path
 from typing import Dict
-
-from ..config import load_config
 
 
 class ResumeGenerator:
@@ -130,7 +128,7 @@ class ResumeGenerator:
             text=True,
             cwd=str(self.BASE_DIR),
         )
-        return json.loads(result.stdout)
+        return json.loads(result.stdout)  # type: ignore[no-any-return]
 
     def _write_temp_config(self, config: dict) -> Path:
         temp_path = self.BASE_DIR / "resume.config.temp.js"
@@ -143,8 +141,7 @@ class ResumeGenerator:
             return
         try:
             subprocess.run(
-                ["soffice", "--headless", "--convert-to", "pdf",
-                 "--outdir", str(pdf_path.parent), str(docx_path)],
+                ["soffice", "--headless", "--convert-to", "pdf", "--outdir", str(pdf_path.parent), str(docx_path)],
                 check=True,
                 timeout=30,
             )
@@ -153,6 +150,7 @@ class ResumeGenerator:
             pass
         try:
             from docx2pdf import convert
+
             convert(str(docx_path), str(pdf_path))
         except ImportError:
             print("  [Resume] PDF conversion skipped (install LibreOffice or docx2pdf)")

@@ -1,14 +1,15 @@
 """Telegram routes — connection management and settings."""
+
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from ...alerts.telegram import TelegramAlerter
 from ...config import load_config
 from ...models.user_telegram import UserTelegramConfig
-from ..deps import get_db, get_current_user_id
-from ...alerts.telegram import TelegramAlerter
+from ..deps import get_current_user_id, get_db
 
 router = APIRouter(prefix="/telegram", tags=["telegram"])
 
@@ -156,9 +157,7 @@ async def test_telegram_connection(
     db: Session = Depends(get_db),
 ):
     """Send a test message to verify Telegram connection."""
-    config = db.query(UserTelegramConfig).filter_by(
-        user_id=user_id, connected=True
-    ).first()
+    config = db.query(UserTelegramConfig).filter_by(user_id=user_id, connected=True).first()
 
     if not config or not config.chat_id:
         raise HTTPException(
@@ -184,14 +183,12 @@ async def send_manual_digest(
     db: Session = Depends(get_db),
 ):
     """Manually trigger a digest send for the latest search run."""
+    from ...alerts.personalized_digest import PersonalizedDigest
+    from ...models.job import Job
     from ...models.search_run import SearchRun
     from ...models.user_job_state import UserJobState
-    from ...models.job import Job
-    from ...alerts.personalized_digest import PersonalizedDigest
 
-    config = db.query(UserTelegramConfig).filter_by(
-        user_id=user_id, connected=True
-    ).first()
+    config = db.query(UserTelegramConfig).filter_by(user_id=user_id, connected=True).first()
 
     if not config or not config.chat_id:
         raise HTTPException(
@@ -200,9 +197,12 @@ async def send_manual_digest(
         )
 
     # Get latest search run
-    search_run = db.query(SearchRun).filter_by(
-        user_id=user_id, status="completed"
-    ).order_by(SearchRun.completed_at.desc()).first()
+    search_run = (
+        db.query(SearchRun)
+        .filter_by(user_id=user_id, status="completed")
+        .order_by(SearchRun.completed_at.desc())
+        .first()
+    )
 
     if not search_run:
         raise HTTPException(status_code=404, detail="No completed search runs found")
@@ -213,15 +213,17 @@ async def send_manual_digest(
     for state in states:
         job = db.query(Job).filter_by(id=state.job_id).first()
         if job:
-            jobs.append({
-                "id": job.id,
-                "title": job.title,
-                "company": job.company_name or "Unknown",
-                "location": job.location or "",
-                "url": job.url or "",
-                "match_score": getattr(state, "match_score", 0) or 0,
-                "remote": getattr(job, "remote", False),
-            })
+            jobs.append(
+                {
+                    "id": job.id,
+                    "title": job.title,
+                    "company": job.company_name or "Unknown",
+                    "location": job.location or "",
+                    "url": job.url or "",
+                    "match_score": getattr(state, "match_score", 0) or 0,
+                    "remote": getattr(job, "remote", False),
+                }
+            )
 
     if not jobs:
         raise HTTPException(status_code=404, detail="No jobs found for digest")

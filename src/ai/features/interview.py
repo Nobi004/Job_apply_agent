@@ -2,6 +2,7 @@
 
 Generates company-specific interview questions, answers, and prep materials.
 """
+
 from __future__ import annotations
 
 import logging
@@ -95,18 +96,22 @@ class AIInterviewPrep:
                     temperature=0.6,
                     max_tokens=500,
                 )
-                results.append({
-                    "question": question,
-                    "answer": response.content,
-                    "source": "ai",
-                })
+                results.append(
+                    {
+                        "question": question,
+                        "answer": response.content,
+                        "source": "ai",
+                    }
+                )
             except Exception as e:
-                results.append({
-                    "question": question,
-                    "answer": f"I would describe a situation where I {question.lower().replace('?', '')}...",
-                    "source": "fallback",
-                    "error": str(e),
-                })
+                results.append(
+                    {
+                        "question": question,
+                        "answer": f"I would describe a situation where I {question.lower().replace('?', '')}...",
+                        "source": "fallback",
+                        "error": str(e),
+                    }
+                )
 
         return results
 
@@ -132,28 +137,43 @@ class AIInterviewPrep:
                 if line.startswith(("- ", "• ", "* ")) or (len(line) > 10 and line[0].isdigit()):
                     text = line.lstrip("-•*0123456789. ")
                     if current_section == "behavioral":
-                        behavioral.append({
-                            "question": text,
-                            "answer_framework": "STAR method",
-                            "key_points": [],
-                        })
+                        behavioral.append(
+                            {
+                                "question": text,
+                                "answer_framework": "STAR method",
+                                "key_points": [],
+                            }
+                        )
                     elif current_section == "technical":
-                        technical.append({
-                            "question": text,
-                            "answer_framework": "Technical explanation",
-                        })
+                        technical.append(
+                            {
+                                "question": text,
+                                "answer_framework": "Technical explanation",
+                            }
+                        )
                     elif current_section == "questions":
                         questions_for_them.append(text)
 
         # Ensure minimum content
         if not behavioral:
             behavioral = [
-                {"question": "Tell me about yourself", "answer_framework": "STAR method", "key_points": ["Current role", "Key achievements", "Why this role"]},
-                {"question": "Why this company?", "answer_framework": "Company research + personal alignment", "key_points": ["Company mission", "Technical stack", "Growth opportunity"]},
+                {
+                    "question": "Tell me about yourself",
+                    "answer_framework": "STAR method",
+                    "key_points": ["Current role", "Key achievements", "Why this role"],
+                },
+                {
+                    "question": "Why this company?",
+                    "answer_framework": "Company research + personal alignment",
+                    "key_points": ["Company mission", "Technical stack", "Growth opportunity"],
+                },
             ]
         if not technical:
             technical = [
-                {"question": f"How would you approach building {job_title} systems?", "answer_framework": "System design + practical experience"},
+                {
+                    "question": f"How would you approach building {job_title} systems?",
+                    "answer_framework": "System design + practical experience",
+                },
             ]
         if not questions_for_them:
             questions_for_them = [
@@ -173,11 +193,22 @@ class AIInterviewPrep:
         return {
             "source": "fallback",
             "behavioral_questions": [
-                {"question": "Tell me about yourself", "answer_framework": "Present → Past → Future", "key_points": ["Current role", "Relevant experience", "Why this role"]},
-                {"question": "Why do you want to work here?", "answer_framework": "Company research + personal alignment", "key_points": ["Mission", "Technical challenges", "Growth"]},
+                {
+                    "question": "Tell me about yourself",
+                    "answer_framework": "Present → Past → Future",
+                    "key_points": ["Current role", "Relevant experience", "Why this role"],
+                },
+                {
+                    "question": "Why do you want to work here?",
+                    "answer_framework": "Company research + personal alignment",
+                    "key_points": ["Mission", "Technical challenges", "Growth"],
+                },
             ],
             "technical_questions": [
-                {"question": f"Describe your experience with {job_title}-related technologies", "answer_framework": "Project → Architecture → Impact"},
+                {
+                    "question": f"Describe your experience with {job_title}-related technologies",
+                    "answer_framework": "Project → Architecture → Impact",
+                },
             ],
             "questions_for_interviewer": [
                 "What does success look like in this role?",

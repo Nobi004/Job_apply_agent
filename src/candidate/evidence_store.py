@@ -3,19 +3,20 @@
 This module provides CRUD operations for candidate evidence and
 a migration path from the legacy user_data.json format.
 """
+
 import json
 from typing import Dict, List, Optional
 
 from sqlalchemy.orm import Session
 
 from ..models import (
-    CandidateProfile,
-    CandidateSkill,
-    CandidateExperience,
-    ExperienceAchievement,
-    CandidateProject,
     CandidateEducation,
+    CandidateExperience,
+    CandidateProfile,
+    CandidateProject,
+    CandidateSkill,
     CareerPreference,
+    ExperienceAchievement,
 )
 
 
@@ -27,15 +28,9 @@ class EvidenceStore:
 
     # === Profile ===
 
-    def get_or_create_profile(
-        self, name: str, email: str, **kwargs
-    ) -> CandidateProfile:
+    def get_or_create_profile(self, name: str, email: str, **kwargs) -> CandidateProfile:
         """Get existing profile or create new one."""
-        profile = (
-            self.session.query(CandidateProfile)
-            .filter_by(email=email)
-            .first()
-        )
+        profile = self.session.query(CandidateProfile).filter_by(email=email).first()
         if profile:
             profile.name = name
             for key, value in kwargs.items():
@@ -49,11 +44,7 @@ class EvidenceStore:
 
     def get_profile(self, email: str) -> Optional[CandidateProfile]:
         """Get profile by email."""
-        return (
-            self.session.query(CandidateProfile)
-            .filter_by(email=email)
-            .first()
-        )
+        return self.session.query(CandidateProfile).filter_by(email=email).first()
 
     # === Skills ===
 
@@ -83,11 +74,7 @@ class EvidenceStore:
 
     def get_skills(self, candidate_id: int) -> List[CandidateSkill]:
         """Get all skills for a candidate."""
-        return (
-            self.session.query(CandidateSkill)
-            .filter_by(candidate_id=candidate_id)
-            .all()
-        )
+        return self.session.query(CandidateSkill).filter_by(candidate_id=candidate_id).all()
 
     def get_skill_names(self, candidate_id: int) -> List[str]:
         """Get list of skill names."""
@@ -179,11 +166,7 @@ class EvidenceStore:
 
     def get_projects(self, candidate_id: int) -> List[CandidateProject]:
         """Get all projects for a candidate."""
-        return (
-            self.session.query(CandidateProject)
-            .filter_by(candidate_id=candidate_id)
-            .all()
-        )
+        return self.session.query(CandidateProject).filter_by(candidate_id=candidate_id).all()
 
     # === Education ===
 
@@ -211,11 +194,7 @@ class EvidenceStore:
 
     def get_education(self, candidate_id: int) -> List[CandidateEducation]:
         """Get all education entries."""
-        return (
-            self.session.query(CandidateEducation)
-            .filter_by(candidate_id=candidate_id)
-            .all()
-        )
+        return self.session.query(CandidateEducation).filter_by(candidate_id=candidate_id).all()
 
     # === Preferences ===
 
@@ -229,11 +208,7 @@ class EvidenceStore:
         excluded_companies: str = None,
     ) -> CareerPreference:
         """Set or update career preferences."""
-        prefs = (
-            self.session.query(CareerPreference)
-            .filter_by(candidate_id=candidate_id)
-            .first()
-        )
+        prefs = self.session.query(CareerPreference).filter_by(candidate_id=candidate_id).first()
         if prefs:
             if preferred_roles is not None:
                 prefs.preferred_roles = preferred_roles
@@ -259,11 +234,7 @@ class EvidenceStore:
 
     def get_preferences(self, candidate_id: int) -> Optional[CareerPreference]:
         """Get career preferences."""
-        return (
-            self.session.query(CareerPreference)
-            .filter_by(candidate_id=candidate_id)
-            .first()
-        )
+        return self.session.query(CareerPreference).filter_by(candidate_id=candidate_id).first()
 
     # === Evidence Query Helpers ===
 
@@ -292,10 +263,7 @@ class EvidenceStore:
                     "company": e.company,
                     "role": e.role,
                     "is_current": e.is_current,
-                    "achievements": [
-                        {"description": a.description, "metric": a.metric}
-                        for a in e.achievements
-                    ],
+                    "achievements": [{"description": a.description, "metric": a.metric} for a in e.achievements],
                 }
                 for e in self.get_experiences(candidate_id)
             ],
@@ -345,11 +313,7 @@ class EvidenceStore:
         # Add skills
         for skill_name in professional.get("skills", []):
             # Skip if skill already exists
-            existing = (
-                self.session.query(CandidateSkill)
-                .filter_by(candidate_id=profile.id, name=skill_name)
-                .first()
-            )
+            existing = self.session.query(CandidateSkill).filter_by(candidate_id=profile.id, name=skill_name).first()
             if not existing:
                 self.add_skill(
                     candidate_id=profile.id,

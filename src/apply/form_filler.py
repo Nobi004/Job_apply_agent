@@ -3,17 +3,19 @@
 Uses Playwright to automate browser-based form filling for ATS platforms.
 Falls back to dict-based filling when Playwright is not installed.
 """
+
 import asyncio
 import logging
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
-from src.apply.ats.base import FormField, FormSchema
+from src.apply.ats.base import FormSchema
 
 logger = logging.getLogger(__name__)
 
 _PLAYWRIGHT_AVAILABLE = False
 try:
-    from playwright.async_api import async_playwright, Page, Browser
+    from playwright.async_api import Browser, Page, async_playwright
+
     _PLAYWRIGHT_AVAILABLE = True
 except ImportError:
     pass
@@ -24,8 +26,8 @@ class FormFiller:
 
     def __init__(self, headless: bool = True):
         self.headless = headless
-        self._browser: Optional["Browser"] = None
-        self._playwright = None
+        self._browser: Optional[Browser] = None
+        self._playwright: Any = None
 
     async def start(self) -> None:
         if not _PLAYWRIGHT_AVAILABLE:
@@ -64,7 +66,7 @@ class FormFiller:
         answers: Dict[str, Any],
         schema: Optional[FormSchema] = None,
     ) -> Dict[str, Any]:
-        page: Page = await self._browser.new_page()
+        page: Page = await self._browser.new_page()  # type: ignore[union-attr]
         filled_fields = []
         try:
             await page.goto(form_url, wait_until="domcontentloaded", timeout=30000)

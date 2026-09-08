@@ -3,13 +3,13 @@
 Aggregates scraped job data to compute market-level insights:
 skill demand trends, salary distributions, remote ratios, hiring velocity.
 """
+
 from __future__ import annotations
 
 import logging
-import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 logger = logging.getLogger(__name__)
 
@@ -61,16 +61,26 @@ class MarketReport:
                 for s in self.skill_demand
             ],
             "salary_distribution": [
-                {"role": s.role, "location": s.location, "min": s.min_salary,
-                 "max": s.max_salary, "median": s.median, "sample_size": s.sample_size}
+                {
+                    "role": s.role,
+                    "location": s.location,
+                    "min": s.min_salary,
+                    "max": s.max_salary,
+                    "median": s.median,
+                    "sample_size": s.sample_size,
+                }
                 for s in self.salary_distribution
             ],
             "remote_percentage": self.remote_percentage,
             "visa_sponsorship_pct": self.visa_sponsorship_pct,
             "top_companies": [
-                {"company": c.company, "job_count": c.job_count,
-                 "avg_salary_min": c.avg_salary_min, "avg_salary_max": c.avg_salary_max,
-                 "remote_pct": c.remote_pct}
+                {
+                    "company": c.company,
+                    "job_count": c.job_count,
+                    "avg_salary_min": c.avg_salary_min,
+                    "avg_salary_max": c.avg_salary_max,
+                    "remote_pct": c.remote_pct,
+                }
                 for c in self.top_companies
             ],
             "source_breakdown": self.source_breakdown,
@@ -110,15 +120,18 @@ class MarketIntelligence:
     def _analyze_llm(self, jobs: List[Dict]) -> MarketReport:
         jobs_summary = []
         for j in jobs[:50]:
-            jobs_summary.append({
-                "title": j.get("title", ""),
-                "company": j.get("company_name", ""),
-                "salary": f"{j.get('salary_min', '')}-{j.get('salary_max', '')}",
-                "remote": j.get("remote", False),
-                "skills": j.get("skills", []),
-            })
+            jobs_summary.append(
+                {
+                    "title": j.get("title", ""),
+                    "company": j.get("company_name", ""),
+                    "salary": f"{j.get('salary_min', '')}-{j.get('salary_max', '')}",
+                    "remote": j.get("remote", False),
+                    "skills": j.get("skills", []),
+                }
+            )
 
         import json
+
         prompt = (
             "Analyze this job market data and provide insights.\n\n"
             f"Jobs ({len(jobs)} total):\n{json.dumps(jobs_summary[:30], indent=2)}\n\n"
@@ -147,7 +160,7 @@ class MarketIntelligence:
         report = MarketReport(total_jobs=len(jobs), source="fallback")
 
         # Skill demand
-        skill_counter = Counter()
+        skill_counter: Counter[str] = Counter()
         for j in jobs:
             skills = j.get("skills", [])
             if isinstance(skills, str):
@@ -157,11 +170,13 @@ class MarketIntelligence:
 
         total = len(jobs) or 1
         for skill, count in skill_counter.most_common(20):
-            report.skill_demand.append(SkillDemand(
-                skill=skill,
-                count=count,
-                percentage=round(count / total * 100, 1),
-            ))
+            report.skill_demand.append(
+                SkillDemand(
+                    skill=skill,
+                    count=count,
+                    percentage=round(count / total * 100, 1),
+                )
+            )
 
         # Remote percentage
         remote_count = sum(1 for j in jobs if j.get("remote"))
@@ -183,18 +198,20 @@ class MarketIntelligence:
                 mins = [j["salary_min"] for j in role_jobs if j.get("salary_min")]
                 maxs = [j["salary_max"] for j in role_jobs if j.get("salary_max")]
                 if mins or maxs:
-                    report.salary_distribution.append(SalaryDistribution(
-                        role=role,
-                        location=role_jobs[0].get("location", ""),
-                        min_salary=int(min(mins)) if mins else 0,
-                        max_salary=int(max(maxs)) if maxs else 0,
-                        median=int((sum(mins) + sum(maxs)) / (len(mins) + len(maxs))) if mins or maxs else 0,
-                        sample_size=len(role_jobs),
-                    ))
+                    report.salary_distribution.append(
+                        SalaryDistribution(
+                            role=role,
+                            location=role_jobs[0].get("location", ""),
+                            min_salary=int(min(mins)) if mins else 0,
+                            max_salary=int(max(maxs)) if maxs else 0,
+                            median=int((sum(mins) + sum(maxs)) / (len(mins) + len(maxs))) if mins or maxs else 0,
+                            sample_size=len(role_jobs),
+                        )
+                    )
 
         # Company hiring velocity
-        company_counter = Counter()
-        company_salaries = defaultdict(lambda: {"min": [], "max": [], "remote": 0})
+        company_counter: Counter[str] = Counter()
+        company_salaries: Dict[str, Dict[str, Any]] = defaultdict(lambda: {"min": [], "max": [], "remote": 0})
         for j in jobs:
             company = j.get("company_name", "unknown")
             company_counter[company] += 1
@@ -207,13 +224,15 @@ class MarketIntelligence:
 
         for company, count in company_counter.most_common(10):
             sal = company_salaries[company]
-            report.top_companies.append(CompanyHiring(
-                company=company,
-                job_count=count,
-                avg_salary_min=int(sum(sal["min"]) / len(sal["min"])) if sal["min"] else 0,
-                avg_salary_max=int(sum(sal["max"]) / len(sal["max"])) if sal["max"] else 0,
-                remote_pct=round(sal["remote"] / count * 100, 1) if count > 0 else 0,
-            ))
+            report.top_companies.append(
+                CompanyHiring(
+                    company=company,
+                    job_count=count,
+                    avg_salary_min=int(sum(sal["min"]) / len(sal["min"])) if sal["min"] else 0,
+                    avg_salary_max=int(sum(sal["max"]) / len(sal["max"])) if sal["max"] else 0,
+                    remote_pct=round(sal["remote"] / count * 100, 1) if count > 0 else 0,
+                )
+            )
 
         # Source breakdown
         source_counter = Counter(j.get("source", "unknown") for j in jobs)

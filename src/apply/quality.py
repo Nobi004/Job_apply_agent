@@ -3,8 +3,9 @@
 Evaluates the quality of a prepared application (resume + cover letter)
 against the job requirements before submission.
 """
+
 from dataclasses import dataclass, field
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 
 @dataclass
@@ -46,7 +47,7 @@ class ApplicationQualityScorer:
         resume_text: str,
         cover_letter_text: str,
         candidate_skills: List[str],
-        candidate_experience_years: float = None,
+        candidate_experience_years: Optional[float] = None,
     ) -> QualityReport:
         """
         Score an application package.
@@ -61,16 +62,10 @@ class ApplicationQualityScorer:
         report = QualityReport()
 
         report.resume_score = self._score_resume(resume_text, job)
-        report.cover_letter_score = self._score_cover_letter(
-            cover_letter_text, job
-        )
-        report.evidence_alignment = self._score_evidence_alignment(
-            resume_text, candidate_skills
-        )
+        report.cover_letter_score = self._score_cover_letter(cover_letter_text, job)
+        report.evidence_alignment = self._score_evidence_alignment(resume_text, candidate_skills)
         report.ats_compatibility = self._score_ats_compatibility(resume_text)
-        report.requirement_coverage = self._score_requirement_coverage(
-            resume_text, job
-        )
+        report.requirement_coverage = self._score_requirement_coverage(resume_text, job)
 
         # Weighted overall score
         report.overall_score = int(
@@ -82,7 +77,7 @@ class ApplicationQualityScorer:
         )
 
         # Identify issues and strengths
-        self._assess_risks(report, job, resume_text, candidate_experience_years)
+        self._assess_risks(report, job, resume_text, candidate_experience_years or 0.0)
         self._assess_strengths(report, job, resume_text)
 
         # Set recommendation
@@ -110,17 +105,11 @@ class ApplicationQualityScorer:
             score += 5
 
         # Has skills section
-        if any(
-            kw in resume_text.lower()
-            for kw in ["skills", "technologies", "proficiencies"]
-        ):
+        if any(kw in resume_text.lower() for kw in ["skills", "technologies", "proficiencies"]):
             score += 10
 
         # Has experience section
-        if any(
-            kw in resume_text.lower()
-            for kw in ["experience", "employment", "work history"]
-        ):
+        if any(kw in resume_text.lower() for kw in ["experience", "employment", "work history"]):
             score += 10
 
         return min(100, max(0, score))
@@ -146,31 +135,22 @@ class ApplicationQualityScorer:
 
         # Mentions position title
         title = job.get("title", "")
-        if title and any(
-            word in cover_letter.lower() for word in title.lower().split()
-        ):
+        if title and any(word in cover_letter.lower() for word in title.lower().split()):
             score += 10
 
         # Has call to action
-        if any(
-            kw in cover_letter.lower()
-            for kw in ["look forward", "discuss", "opportunity", "contact"]
-        ):
+        if any(kw in cover_letter.lower() for kw in ["look forward", "discuss", "opportunity", "contact"]):
             score += 5
 
         return min(100, max(0, score))
 
-    def _score_evidence_alignment(
-        self, resume_text: str, candidate_skills: List[str]
-    ) -> int:
+    def _score_evidence_alignment(self, resume_text: str, candidate_skills: List[str]) -> int:
         """Score how well resume aligns with candidate's actual skills."""
         if not resume_text or not candidate_skills:
             return 50
 
         resume_lower = resume_text.lower()
-        matched = sum(
-            1 for skill in candidate_skills if skill.lower() in resume_lower
-        )
+        matched = sum(1 for skill in candidate_skills if skill.lower() in resume_lower)
         ratio = matched / len(candidate_skills)
 
         # Want 60-80% coverage (not too much, not too little)
@@ -197,13 +177,12 @@ class ApplicationQualityScorer:
 
         # Has proper section headers
         section_keywords = [
-            "experience", "education", "skills", "summary",
+            "experience",
+            "education",
+            "skills",
+            "summary",
         ]
-        found = sum(
-            1
-            for kw in section_keywords
-            if kw in resume_text.lower()
-        )
+        found = sum(1 for kw in section_keywords if kw in resume_text.lower())
         if found >= 2:
             score += 15
         elif found >= 1:
@@ -211,9 +190,7 @@ class ApplicationQualityScorer:
 
         return min(100, max(0, score))
 
-    def _score_requirement_coverage(
-        self, resume_text: str, job: Dict
-    ) -> int:
+    def _score_requirement_coverage(self, resume_text: str, job: Dict) -> int:
         """Score how many job requirements are addressed in resume."""
         description = (job.get("description", "") or "").lower()
         resume_lower = resume_text.lower()
@@ -223,27 +200,39 @@ class ApplicationQualityScorer:
 
         # Extract likely requirements from description
         requirement_keywords = [
-            kw.strip()
-            for kw in description.replace(",", " ").split()
-            if len(kw) > 3 and kw.isalpha()
+            kw.strip() for kw in description.replace(",", " ").split() if len(kw) > 3 and kw.isalpha()
         ]
 
         # Remove common filler words
         fillers = {
-            "the", "and", "for", "with", "this", "that", "will", "are",
-            "our", "your", "have", "been", "from", "they", "their",
-            "would", "could", "should", "about", "into", "more",
+            "the",
+            "and",
+            "for",
+            "with",
+            "this",
+            "that",
+            "will",
+            "are",
+            "our",
+            "your",
+            "have",
+            "been",
+            "from",
+            "they",
+            "their",
+            "would",
+            "could",
+            "should",
+            "about",
+            "into",
+            "more",
         }
-        requirement_keywords = [
-            kw for kw in requirement_keywords if kw not in fillers
-        ]
+        requirement_keywords = [kw for kw in requirement_keywords if kw not in fillers]
 
         if not requirement_keywords:
             return 60
 
-        matched = sum(
-            1 for kw in requirement_keywords[:20] if kw in resume_lower
-        )
+        matched = sum(1 for kw in requirement_keywords[:20] if kw in resume_lower)
         ratio = matched / min(len(requirement_keywords), 20)
 
         return min(100, int(50 + ratio * 50))
@@ -259,23 +248,17 @@ class ApplicationQualityScorer:
         # Experience mismatch
         min_exp = job.get("min_experience_years")
         if min_exp and experience_years and experience_years < min_exp:
-            report.issues.append(
-                f"Requires {min_exp}+ years, candidate has {experience_years}"
-            )
+            report.issues.append(f"Requires {min_exp}+ years, candidate has {experience_years}")
 
         # Low evidence alignment
         if report.evidence_alignment < 50:
-            report.issues.append(
-                "Low alignment between resume and candidate skills"
-            )
+            report.issues.append("Low alignment between resume and candidate skills")
 
         # ATS issues
         if report.ats_compatibility < 60:
             report.issues.append("Resume may have ATS compatibility issues")
 
-    def _assess_strengths(
-        self, report: QualityReport, job: Dict, resume_text: str
-    ) -> None:
+    def _assess_strengths(self, report: QualityReport, job: Dict, resume_text: str) -> None:
         """Identify strengths in the application."""
         if report.requirement_coverage >= 80:
             report.strengths.append("Strong requirement coverage")

@@ -1,4 +1,5 @@
 """Base scraper with aiohttp, retry, rate limiting, and UA rotation."""
+
 import asyncio
 import logging
 from abc import ABC, abstractmethod
@@ -66,38 +67,27 @@ class BaseScraper(ABC):
 
         for attempt in range(self.max_retries):
             try:
-                async with session.get(
-                    url, headers=request_headers, params=params
-                ) as response:
+                async with session.get(url, headers=request_headers, params=params) as response:
                     if response.status == 200:
                         return await response.text()
                     if response.status == 429:
-                        retry_after = float(
-                            response.headers.get("Retry-After", "10")
-                        )
-                        logger.warning(
-                            f"Rate limited on {url}, waiting {retry_after}s"
-                        )
+                        retry_after = float(response.headers.get("Retry-After", "10"))
+                        logger.warning(f"Rate limited on {url}, waiting {retry_after}s")
                         await asyncio.sleep(retry_after)
                         continue
                     if response.status >= 500:
-                        delay = self.retry_base_delay * (2 ** attempt)
+                        delay = self.retry_base_delay * (2**attempt)
                         logger.warning(
                             f"Server error {response.status} on {url}, "
-                            f"retry {attempt+1}/{self.max_retries} in {delay}s"
+                            f"retry {attempt + 1}/{self.max_retries} in {delay}s"
                         )
                         await asyncio.sleep(delay)
                         continue
-                    logger.warning(
-                        f"HTTP {response.status} on {url}"
-                    )
+                    logger.warning(f"HTTP {response.status} on {url}")
                     return None
-            except (aiohttp.ClientError, asyncio.TimeoutError) as e:
-                delay = self.retry_base_delay * (2 ** attempt)
-                logger.warning(
-                    f"Request error on {url}: {e}, "
-                    f"retry {attempt+1}/{self.max_retries} in {delay}s"
-                )
+            except (TimeoutError, aiohttp.ClientError) as e:
+                delay = self.retry_base_delay * (2**attempt)
+                logger.warning(f"Request error on {url}: {e}, retry {attempt + 1}/{self.max_retries} in {delay}s")
                 await asyncio.sleep(delay)
 
         logger.error(f"Failed to fetch {url} after {self.max_retries} retries")
@@ -115,7 +105,8 @@ class BaseScraper(ABC):
             return None
         try:
             import json
-            return json.loads(text)
+
+            return json.loads(text)  # type: ignore[no-any-return]
         except (json.JSONDecodeError, ValueError) as e:
             logger.error(f"JSON parse error from {url}: {e}")
             return None

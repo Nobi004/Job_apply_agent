@@ -1,4 +1,5 @@
 """Redis-backed rate limiting with in-memory fallback."""
+
 from __future__ import annotations
 
 import logging
@@ -100,7 +101,7 @@ class RateLimiter:
             try:
                 cutoff = time.time() - self.window_seconds
                 self._redis.zremrangebyscore(key, 0, cutoff)
-                return self._redis.zcard(key)
+                return self._redis.zcard(key)  # type: ignore[no-any-return]
             except Exception:
                 pass
         # Memory fallback

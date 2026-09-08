@@ -3,6 +3,7 @@
 Periodically checks for due users and dispatches search tasks.
 This process runs independently from the API server.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -10,7 +11,6 @@ import logging
 import os
 import signal
 import sys
-from datetime import datetime
 
 logger = logging.getLogger("careeros.worker.scheduler")
 
@@ -23,7 +23,6 @@ class StandaloneScheduler:
 
     def __init__(self):
         from apscheduler.schedulers.asyncio import AsyncIOScheduler
-        from apscheduler.triggers.interval import IntervalTrigger
 
         self.scheduler = AsyncIOScheduler()
         self._running = False
@@ -45,13 +44,16 @@ class StandaloneScheduler:
             for user_id in due_users:
                 try:
                     from ..logging_config import set_log_context
+
                     set_log_context(user_id=user_id)
                     logger.info("Running search for user %d", user_id)
                     search_run = await service.run_for_user(user_id)
                     session.commit()
                     logger.info(
                         "User %d search complete: status=%s matched=%d",
-                        user_id, search_run.status, search_run.jobs_matched,
+                        user_id,
+                        search_run.status,
+                        search_run.jobs_matched,
                     )
                 except Exception as e:
                     logger.exception("Search failed for user %d: %s", user_id, e)

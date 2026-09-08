@@ -1,7 +1,7 @@
 """Wellfound (AngelList) scraper — async aiohttp with retry."""
+
 import logging
-import re
-from typing import List, Dict
+from typing import Dict, List
 
 from bs4 import BeautifulSoup
 
@@ -37,15 +37,19 @@ class WellfoundScraper(BaseScraper):
                 company = company_el.get_text(strip=True) if company_el else ""
                 href = link_el.get("href", "")
 
-                if href and not href.startswith("http"):
+                if href and not str(href).startswith("http"):
                     href = f"https://wellfound.com{href}"
 
-                results.append(self.normalize_job({
-                    "title": title,
-                    "company": company,
-                    "location": "Remote",
-                    "url": href,
-                    "remote": True,
-                }))
+                results.append(
+                    self.normalize_job(
+                        {
+                            "title": title,
+                            "company": company,
+                            "location": "Remote",
+                            "url": href,
+                            "remote": True,
+                        }
+                    )
+                )
 
         return results

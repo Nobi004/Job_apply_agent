@@ -1,4 +1,5 @@
 """Domain event model for persistent event store."""
+
 from datetime import datetime, timezone
 
 from sqlalchemy import Column, DateTime, Integer, Text

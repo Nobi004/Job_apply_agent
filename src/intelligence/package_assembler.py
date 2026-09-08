@@ -3,14 +3,15 @@
 Orchestrates the full application package assembly pipeline:
 plan → resume → cover letter → screening → validate → package.
 """
+
 import logging
 from typing import Any, Dict, List, Optional
 
 from .application_package import ApplicationPackage, ApplicationStrategy
 from .application_planner import ApplicationPlanner
+from .application_validator import ApplicationValidator
 from .resume_strategy import ResumeStrategy
 from .screening_pipeline import ScreeningPipeline
-from .application_validator import ApplicationValidator
 
 logger = logging.getLogger(__name__)
 
@@ -78,9 +79,7 @@ class PackageAssembler:
                 logger.warning("Resume rendering failed: %s", e)
 
         # 3. Cover letter
-        cover_letter_text, cover_letter_path = self._generate_cover_letter(
-            job, strategy, resume_data
-        )
+        cover_letter_text, cover_letter_path = self._generate_cover_letter(job, strategy, resume_data)
 
         # 4. Screening
         screening_fields = form_fields or self._default_screening_fields()

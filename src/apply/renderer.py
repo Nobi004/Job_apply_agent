@@ -3,10 +3,10 @@
 Wraps the Node.js subprocess call with error handling, availability
 checking, and a clean API for rendering resumes to DOCX/PDF.
 """
+
 import json
 import logging
 import subprocess
-import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -22,6 +22,7 @@ OUTPUT_DIR = BASE_DIR / "data" / "resumes"
 @dataclass
 class RenderResult:
     """Result of a resume render operation."""
+
     success: bool = False
     docx_path: Optional[str] = None
     pdf_path: Optional[str] = None
@@ -93,10 +94,13 @@ class ResumeRenderer:
                 temp_config.unlink(missing_ok=True)
 
     def _run_generator(
-        self, temp_config: Path, filename_prefix: str, convert_pdf: bool,
+        self,
+        temp_config: Path,
+        filename_prefix: str,
+        convert_pdf: bool,
     ) -> RenderResult:
         """Run the Node.js generator and collect output."""
-        errors = []
+        _errors: list[str] = []
         warnings = []
 
         try:
@@ -124,9 +128,9 @@ class ResumeRenderer:
         elif not docx_path.exists():
             return RenderResult(success=False, errors=["Generated DOCX not found"])
 
-        pdf_path = self._output_dir / f"{filename_prefix}_resume.pdf"
+        pdf_path: Optional[Path] = self._output_dir / f"{filename_prefix}_resume.pdf"
         if convert_pdf:
-            pdf_ok = self._convert_to_pdf(docx_path, pdf_path)
+            pdf_ok = self._convert_to_pdf(docx_path, pdf_path)  # type: ignore[arg-type]
             if not pdf_ok:
                 warnings.append("PDF conversion skipped (LibreOffice/docx2pdf not available)")
                 pdf_path = None
@@ -162,8 +166,7 @@ class ResumeRenderer:
         # Try LibreOffice
         try:
             subprocess.run(
-                ["soffice", "--headless", "--convert-to", "pdf",
-                 "--outdir", str(pdf_path.parent), str(docx_path)],
+                ["soffice", "--headless", "--convert-to", "pdf", "--outdir", str(pdf_path.parent), str(docx_path)],
                 check=True,
                 timeout=30,
             )
@@ -174,6 +177,7 @@ class ResumeRenderer:
         # Try docx2pdf
         try:
             from docx2pdf import convert
+
             convert(str(docx_path), str(pdf_path))
             return pdf_path.exists()
         except (ImportError, Exception):
@@ -193,6 +197,6 @@ class ResumeRenderer:
                 cwd=str(self._base_dir),
                 timeout=10,
             )
-            return json.loads(result.stdout)
+            return json.loads(result.stdout)  # type: ignore[no-any-return]
         except (subprocess.TimeoutExpired, json.JSONDecodeError, FileNotFoundError):
             return {}

@@ -2,8 +2,8 @@
 
 Generates human-readable reports for Telegram delivery.
 """
+
 import logging
-from datetime import datetime
 from typing import Dict
 
 logger = logging.getLogger(__name__)
@@ -51,10 +51,7 @@ class CareerReport:
         if strategy["source_breakdown"]:
             lines.append("📡 By Source")
             for src in strategy["source_breakdown"][:5]:
-                lines.append(
-                    f"  {src['source']}: {src['total']} apps, "
-                    f"{src['interview_rate']:.0f}% interview"
-                )
+                lines.append(f"  {src['source']}: {src['total']} apps, {src['interview_rate']:.0f}% interview")
             lines.append("")
 
         # Action items
@@ -75,4 +72,4 @@ class CareerReport:
 
     def quick_summary(self) -> str:
         """Get a one-line summary."""
-        return self.agent.get_quick_summary()
+        return self.agent.get_quick_summary()  # type: ignore[no-any-return]

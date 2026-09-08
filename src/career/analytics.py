@@ -3,10 +3,11 @@
 Analyzes application outcomes across the full lifecycle to provide
 actionable intelligence on what's working and what isn't.
 """
+
 import logging
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
-from typing import Dict, List, Optional
+from typing import Dict, List
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -29,19 +30,23 @@ class CareerAnalytics:
         Returns conversion rates, response times, and trend data.
         """
         cutoff = datetime.now(timezone.utc) - timedelta(days=days)
-        apps = (
-            self.session.query(Application)
-            .filter(Application.created_at >= cutoff)
-            .all()
-        )
+        apps = self.session.query(Application).filter(Application.created_at >= cutoff).all()
 
         if not apps:
             return self._empty_overview()
 
         total = len(apps)
-        applied = [a for a in apps if a.status.value not in ("discovered", "qualified", "shortlisted", "prepared", "ready_to_apply")]
+        applied = [
+            a
+            for a in apps
+            if a.status.value not in ("discovered", "qualified", "shortlisted", "prepared", "ready_to_apply")
+        ]
         responded = [a for a in apps if a.response_at is not None]
-        interviewed = [a for a in apps if a.status in (ApplicationStatus.INTERVIEW, ApplicationStatus.TECHNICAL, ApplicationStatus.FINAL)]
+        interviewed = [
+            a
+            for a in apps
+            if a.status in (ApplicationStatus.INTERVIEW, ApplicationStatus.TECHNICAL, ApplicationStatus.FINAL)
+        ]
         offers = [a for a in apps if a.status in (ApplicationStatus.OFFER, ApplicationStatus.ACCEPTED)]
         rejected = [a for a in apps if a.status == ApplicationStatus.REJECTED]
 
@@ -78,7 +83,7 @@ class CareerAnalytics:
         """Get analytics broken down by job source."""
         cutoff = datetime.now(timezone.utc) - timedelta(days=days)
 
-        results = (
+        _results = (
             self.session.query(
                 Application.status,
                 func.count(Application.id),
@@ -90,12 +95,8 @@ class CareerAnalytics:
         )
 
         # Group by source via job
-        source_stats = defaultdict(lambda: {"total": 0, "interviews": 0, "offers": 0})
-        apps = (
-            self.session.query(Application)
-            .filter(Application.created_at >= cutoff)
-            .all()
-        )
+        source_stats: defaultdict[str, dict[str, int]] = defaultdict(lambda: {"total": 0, "interviews": 0, "offers": 0})
+        apps = self.session.query(Application).filter(Application.created_at >= cutoff).all()
         for app in apps:
             if app.job:
                 source = app.job.source or "unknown"
@@ -113,22 +114,16 @@ class CareerAnalytics:
                 "offers": stats["offers"],
                 "interview_rate": round(stats["interviews"] / max(stats["total"], 1) * 100, 1),
             }
-            for source, stats in sorted(
-                source_stats.items(), key=lambda x: x[1]["total"], reverse=True
-            )
+            for source, stats in sorted(source_stats.items(), key=lambda x: x[1]["total"], reverse=True)
         ]
 
     def get_by_company_size(self, days: int = 90) -> List[Dict]:
         """Get analytics by company (placeholder — needs company_size field)."""
         # Simplified: just group by company name
         cutoff = datetime.now(timezone.utc) - timedelta(days=days)
-        apps = (
-            self.session.query(Application)
-            .filter(Application.created_at >= cutoff)
-            .all()
-        )
+        apps = self.session.query(Application).filter(Application.created_at >= cutoff).all()
 
-        company_stats = defaultdict(lambda: {"total": 0, "interviews": 0})
+        company_stats: defaultdict[str, dict[str, int]] = defaultdict(lambda: {"total": 0, "interviews": 0})
         for app in apps:
             if app.job:
                 company = app.job.company_name or "unknown"
@@ -143,9 +138,7 @@ class CareerAnalytics:
                 "interviews": stats["interviews"],
                 "interview_rate": round(stats["interviews"] / max(stats["total"], 1) * 100, 1),
             }
-            for company, stats in sorted(
-                company_stats.items(), key=lambda x: x[1]["total"], reverse=True
-            )
+            for company, stats in sorted(company_stats.items(), key=lambda x: x[1]["total"], reverse=True)
         ]
 
     def get_time_trends(self, days: int = 90) -> List[Dict]:
@@ -159,7 +152,7 @@ class CareerAnalytics:
         )
 
         # Group by week
-        weekly = defaultdict(lambda: {"applied": 0, "interviews": 0, "offers": 0})
+        weekly: defaultdict[str, dict[str, int]] = defaultdict(lambda: {"applied": 0, "interviews": 0, "offers": 0})
         for app in apps:
             week = app.created_at.strftime("%Y-W%W")
             weekly[week]["applied"] += 1
@@ -168,10 +161,7 @@ class CareerAnalytics:
             if app.status in (ApplicationStatus.OFFER, ApplicationStatus.ACCEPTED):
                 weekly[week]["offers"] += 1
 
-        return [
-            {"week": week, **stats}
-            for week, stats in sorted(weekly.items())
-        ]
+        return [{"week": week, **stats} for week, stats in sorted(weekly.items())]
 
     def get_application_quality_correlation(self, days: int = 90) -> Dict:
         """Check if higher quality scores correlate with interviews."""
@@ -201,14 +191,8 @@ class CareerAnalytics:
         interviewed_scores = [s for s, i in scored if i]
         not_interviewed_scores = [s for s, i in scored if not i]
 
-        avg_interviewed = (
-            sum(interviewed_scores) / len(interviewed_scores)
-            if interviewed_scores else 0
-        )
-        avg_not_interviewed = (
-            sum(not_interviewed_scores) / len(not_interviewed_scores)
-            if not_interviewed_scores else 0
-        )
+        avg_interviewed = sum(interviewed_scores) / len(interviewed_scores) if interviewed_scores else 0
+        avg_not_interviewed = sum(not_interviewed_scores) / len(not_interviewed_scores) if not_interviewed_scores else 0
 
         return {
             "total_scored": len(scored),

@@ -3,6 +3,7 @@
 Parses public LinkedIn profile data when the user provides a URL.
 Uses basic HTTP requests to extract publicly available information.
 """
+
 import logging
 import re
 from dataclasses import dataclass
@@ -18,6 +19,7 @@ logger = logging.getLogger(__name__)
 @dataclass
 class LinkedInProfile:
     """Parsed LinkedIn profile data."""
+
     name: str = ""
     headline: str = ""
     company: str = ""
@@ -52,10 +54,22 @@ class LinkedInParser:
     ]
 
     ROLE_KEYWORDS = [
-        "recruiter", "talent", "hiring", "engineering manager",
-        "director", "vp", "head of", "lead", "senior", "staff",
-        "principal", "software engineer", "data scientist",
-        "machine learning", "ai engineer", "product manager",
+        "recruiter",
+        "talent",
+        "hiring",
+        "engineering manager",
+        "director",
+        "vp",
+        "head of",
+        "lead",
+        "senior",
+        "staff",
+        "principal",
+        "software engineer",
+        "data scientist",
+        "machine learning",
+        "ai engineer",
+        "product manager",
     ]
 
     def parse_url(self, url: str) -> Optional[LinkedInProfile]:

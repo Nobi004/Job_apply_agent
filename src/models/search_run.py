@@ -1,4 +1,5 @@
 """Search Run model — records each personalized search execution."""
+
 from datetime import datetime, timezone
 
 from sqlalchemy import Column, DateTime, ForeignKey, Integer, Text

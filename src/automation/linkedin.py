@@ -3,6 +3,7 @@
 Provides structured LinkedIn message templates, connection request logic,
 and interaction tracking. Browser automation (Playwright) is optional.
 """
+
 from __future__ import annotations
 
 import logging
@@ -81,10 +82,9 @@ class LinkedInAutomation:
 
         return self._plan_rule_based(target_profiles, candidate_profile)
 
-    def _plan_llm(
-        self, targets: List[Dict], profile: Optional[Dict]
-    ) -> LinkedInStrategy:
+    def _plan_llm(self, targets: List[Dict], profile: Optional[Dict]) -> LinkedInStrategy:
         import json
+
         prompt = (
             "Plan LinkedIn outreach for these target profiles.\n\n"
             f"Targets: {json.dumps(targets[:10])}\n"
@@ -107,9 +107,7 @@ class LinkedInAutomation:
             source="ai",
         )
 
-    def _plan_rule_based(
-        self, targets: List[Dict], profile: Optional[Dict]
-    ) -> LinkedInStrategy:
+    def _plan_rule_based(self, targets: List[Dict], profile: Optional[Dict]) -> LinkedInStrategy:
         strategy = LinkedInStrategy(
             daily_limits=self.DAILY_LIMITS.copy(),
             schedule="Tuesday-Thursday, 8-10 AM target timezone",
@@ -127,9 +125,13 @@ class LinkedInAutomation:
                 cr_msg += f" — I see we're both connected to {shared[0]}"
             cr_msg += ". I'd love to connect and learn about your work."
 
-            strategy.connection_requests.append({
-                "name": name, "url": url, "message": cr_msg,
-            })
+            strategy.connection_requests.append(
+                {
+                    "name": name,
+                    "url": url,
+                    "message": cr_msg,
+                }
+            )
 
             # Follow-up message
             msg = f"Thanks for connecting, {name}! "
@@ -145,9 +147,13 @@ class LinkedInAutomation:
             # Endorsements
             skills = t.get("skills_to_endorse", [])
             if skills:
-                strategy.endorsements.append({
-                    "name": name, "url": url, "skills": skills,
-                })
+                strategy.endorsements.append(
+                    {
+                        "name": name,
+                        "url": url,
+                        "skills": skills,
+                    }
+                )
 
         return strategy
 
@@ -177,9 +183,7 @@ class LinkedInAutomation:
         count = self._daily_counts.get(interaction_type, 0)
         return count < limit
 
-    def get_interaction_history(
-        self, interaction_type: Optional[str] = None
-    ) -> List[LinkedInInteraction]:
+    def get_interaction_history(self, interaction_type: Optional[str] = None) -> List[LinkedInInteraction]:
         """Get interaction history, optionally filtered by type."""
         if interaction_type:
             return [i for i in self._interactions if i.interaction_type == interaction_type]

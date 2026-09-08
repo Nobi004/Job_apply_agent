@@ -1,7 +1,8 @@
 """ATS Resume Scanner API routes."""
+
 from typing import List, Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from ...ai.features.ats_scanner import ATSScanner

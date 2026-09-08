@@ -3,15 +3,14 @@
 Combines career graph, interview probability, and outcome learning
 to recommend which jobs to apply to first.
 """
+
 import logging
-from typing import Dict, List, Optional
+from typing import Dict, List
 
 from sqlalchemy.orm import Session
 
-from ..models.application import Application, ApplicationStatus
-from ..models.job import Job
+from .graph import build_default_graph
 from .interview_probability import InterviewProbabilityPredictor
-from .graph import CareerGraph, build_default_graph
 
 logger = logging.getLogger(__name__)
 
@@ -56,19 +55,17 @@ class JobRecommendationEngine:
             graph_score = self._graph_relevance(job)
 
             # Combined score
-            combined = (
-                prediction["probability"] * 0.6
-                + graph_score * 0.2
-                + (fit_score / 100) * 0.2
-            )
+            combined = prediction["probability"] * 0.6 + graph_score * 0.2 + (fit_score / 100) * 0.2
 
-            scored.append({
-                **job,
-                "interview_probability": prediction["probability_pct"],
-                "graph_relevance": round(graph_score * 100, 1),
-                "recommendation_score": round(combined * 100, 1),
-                "recommendation": prediction["recommendation"],
-            })
+            scored.append(
+                {
+                    **job,
+                    "interview_probability": prediction["probability_pct"],
+                    "graph_relevance": round(graph_score * 100, 1),
+                    "recommendation_score": round(combined * 100, 1),
+                    "recommendation": prediction["recommendation"],
+                }
+            )
 
         # Sort by combined score
         scored.sort(key=lambda x: x["recommendation_score"], reverse=True)
@@ -103,7 +100,7 @@ class JobRecommendationEngine:
         ranked = self.rank_jobs(jobs, top_n=max_per_day)
 
         # Add timing recommendation
-        timing = self.predictor.get_best_timing()
+        _timing = self.predictor.get_best_timing()
         for i, job in enumerate(ranked):
             job["suggested_priority"] = i + 1
 

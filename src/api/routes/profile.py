@@ -1,29 +1,29 @@
 """Profile routes — CRUD for candidate profile, skills, experience, preferences."""
+
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from ...models.user import User
 from ...models.candidate import (
+    CandidateExperience,
     CandidateProfile,
     CandidateSkill,
-    CandidateExperience,
     CareerPreference,
 )
 from ...models.search_preferences import SearchPreferences
-from ..deps import get_db, get_current_user_id, get_current_candidate_id
+from ..deps import get_current_user_id, get_db
 from ..schemas.profile import (
-    CandidateProfileUpdate,
     CandidateProfileResponse,
-    SkillCreate,
-    SkillResponse,
+    CandidateProfileUpdate,
+    CareerPreferencesResponse,
+    CareerPreferencesUpdate,
     ExperienceCreate,
     ExperienceResponse,
-    CareerPreferencesUpdate,
-    CareerPreferencesResponse,
-    SearchSettingsUpdate,
     SearchSettingsResponse,
+    SearchSettingsUpdate,
+    SkillCreate,
+    SkillResponse,
 )
 
 router = APIRouter(prefix="/profile", tags=["profile"])
@@ -142,10 +142,14 @@ def remove_skill(
     """Remove a skill from the current user profile."""
     profile = _get_profile(db, user_id)
 
-    skill = db.query(CandidateSkill).filter(
-        CandidateSkill.id == skill_id,
-        CandidateSkill.candidate_id == profile.id,
-    ).first()
+    skill = (
+        db.query(CandidateSkill)
+        .filter(
+            CandidateSkill.id == skill_id,
+            CandidateSkill.candidate_id == profile.id,
+        )
+        .first()
+    )
     if not skill:
         raise HTTPException(status_code=404, detail="Skill not found")
 
@@ -200,10 +204,14 @@ def remove_experience(
     """Remove experience from the current user profile."""
     profile = _get_profile(db, user_id)
 
-    experience = db.query(CandidateExperience).filter(
-        CandidateExperience.id == exp_id,
-        CandidateExperience.candidate_id == profile.id,
-    ).first()
+    experience = (
+        db.query(CandidateExperience)
+        .filter(
+            CandidateExperience.id == exp_id,
+            CandidateExperience.candidate_id == profile.id,
+        )
+        .first()
+    )
     if not experience:
         raise HTTPException(status_code=404, detail="Experience not found")
 
@@ -221,7 +229,7 @@ def get_preferences(
 ):
     """Get career preferences. Creates defaults if none exist."""
     profile = _get_profile(db, user_id)
-    prefs = _get_career_preferences(db, profile.id)
+    prefs = _get_career_preferences(db, profile.id)  # type: ignore[arg-type]
     return CareerPreferencesResponse.model_validate(prefs.__dict__)
 
 
@@ -233,7 +241,7 @@ def update_preferences(
 ):
     """Update career preferences (partial update)."""
     profile = _get_profile(db, user_id)
-    prefs = _get_career_preferences(db, profile.id)
+    prefs = _get_career_preferences(db, profile.id)  # type: ignore[arg-type]
 
     update_data = data.model_dump(exclude_unset=True)
     for field, value in update_data.items():

@@ -3,6 +3,7 @@
 Applies a weighted formula combining match score, freshness, novelty,
 and preference alignment to produce a final_rank for each job.
 """
+
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
@@ -76,10 +77,7 @@ def rank_jobs(
         preference = _preference_bonus(job, preferred_roles, preferred_locations)
 
         job["final_score"] = round(
-            match_score * 0.70
-            + freshness * 0.10
-            + novelty * 0.10
-            + preference * 0.10,
+            match_score * 0.70 + freshness * 0.10 + novelty * 0.10 + preference * 0.10,
             1,
         )
 

@@ -1,4 +1,5 @@
 """FastAPI application and dependency injection."""
+
 from __future__ import annotations
 
 from typing import Generator
@@ -6,8 +7,8 @@ from typing import Generator
 from fastapi import Depends, Header, HTTPException
 from sqlalchemy.orm import Session
 
-from ..db import create_session
 from ..auth import decode_access_token
+from ..db import create_session
 from ..logging_config import set_log_context
 
 
@@ -43,6 +44,7 @@ def get_current_user_id(authorization: str = Header(None)) -> int:
 
     try:
         import sentry_sdk
+
         sentry_sdk.set_user({"id": uid})
     except Exception:
         pass
@@ -74,6 +76,7 @@ def get_current_user(
 
     try:
         import sentry_sdk
+
         sentry_sdk.set_user({"id": uid})
     except Exception:
         pass
@@ -103,4 +106,4 @@ def get_current_candidate_id(
     profile = db.query(CandidateProfile).filter_by(user_id=user_id).first()
     if not profile:
         raise HTTPException(status_code=404, detail="Candidate profile not found. Please complete registration.")
-    return profile.id
+    return profile.id  # type: ignore[return-value]

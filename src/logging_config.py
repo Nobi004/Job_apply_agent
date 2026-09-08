@@ -7,6 +7,7 @@ Enhanced with:
 - Correlation IDs for distributed tracing
 - Thread-local context for async safety
 """
+
 import json
 import logging
 import logging.handlers
@@ -16,7 +17,6 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 
-
 # Thread-local storage for request context
 _context = threading.local()
 
@@ -25,7 +25,7 @@ class JSONFormatter(logging.Formatter):
     """JSON log formatter for structured logging."""
 
     def format(self, record: logging.LogRecord) -> str:
-        log_entry = {
+        log_entry: Dict[str, Any] = {
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "level": record.levelname,
             "logger": record.name,
@@ -33,7 +33,7 @@ class JSONFormatter(logging.Formatter):
         }
 
         # Add request context from thread-local
-        ctx = getattr(_context, "data", {})
+        ctx: Dict[str, Any] = getattr(_context, "data", {})
         if ctx:
             log_entry["request_id"] = ctx.get("request_id")
             log_entry["user_id"] = ctx.get("user_id")
@@ -54,7 +54,7 @@ class JSONFormatter(logging.Formatter):
 
         # Add exception info
         if record.exc_info and record.exc_info[0]:
-            log_entry["exception"] = {
+            log_entry["exception"] = {  # type: ignore[assignment]
                 "type": record.exc_info[0].__name__,
                 "message": str(record.exc_info[1]),
                 "traceback": logging.Formatter().formatException(record.exc_info),
@@ -151,13 +151,15 @@ def set_request_context(
     if request_id is None:
         request_id = uuid.uuid4().hex[:16]
 
-    _context.data.update({
-        "request_id": request_id,
-        "user_id": user_id,
-        "method": method,
-        "path": path,
-        "client_ip": client_ip,
-    })
+    _context.data.update(
+        {
+            "request_id": request_id,
+            "user_id": user_id,
+            "method": method,
+            "path": path,
+            "client_ip": client_ip,
+        }
+    )
     return request_id
 
 

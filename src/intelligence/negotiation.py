@@ -3,6 +3,7 @@
 Generates negotiation strategies, counter-offer scripts, and timing
 advice based on market data and candidate profile.
 """
+
 from __future__ import annotations
 
 import logging
@@ -37,9 +38,13 @@ class NegotiationPlan:
             "overall_strategy": self.overall_strategy,
             "opening_script": self.opening_script,
             "points": [
-                {"topic": p.topic, "candidate_position": p.candidate_position,
-                 "market_evidence": p.market_evidence, "script": p.script,
-                 "priority": p.priority}
+                {
+                    "topic": p.topic,
+                    "candidate_position": p.candidate_position,
+                    "market_evidence": p.market_evidence,
+                    "script": p.script,
+                    "priority": p.priority,
+                }
                 for p in self.points
             ],
             "risks": self.risks,
@@ -87,6 +92,7 @@ class SalaryNegotiator:
         profile: Optional[Dict],
     ) -> NegotiationPlan:
         import json
+
         prompt = (
             "Generate a salary negotiation plan for this job offer.\n\n"
             f"Offer: {json.dumps(offer)}\n"
@@ -125,7 +131,7 @@ class SalaryNegotiator:
     ) -> NegotiationPlan:
         offered_salary = offer.get("salary") or offer.get("salary_min") or 0
         role = offer.get("role", offer.get("title", ""))
-        location = offer.get("location", "")
+        _location = offer.get("location", "")
 
         # Extract market salary if available
         market_median = 0
@@ -148,68 +154,78 @@ class SalaryNegotiator:
         # Base salary
         if offered_salary > 0:
             if market_median > offered_salary:
-                points.append(NegotiationPoint(
-                    topic="Base Salary",
-                    candidate_position=f"Based on market data, the median for {role} is ${market_median:,}",
-                    market_evidence=f"Market median: ${market_median:,} for {role} roles",
-                    script=(
-                        f"Thank you for the offer. Based on my research, the market rate for "
-                        f"{role} roles is around ${market_median:,}. Given my experience and "
-                        f"skills, I'd like to discuss a base salary closer to ${counter_offer:,}."
-                    ),
-                    priority="high",
-                ))
+                points.append(
+                    NegotiationPoint(
+                        topic="Base Salary",
+                        candidate_position=f"Based on market data, the median for {role} is ${market_median:,}",
+                        market_evidence=f"Market median: ${market_median:,} for {role} roles",
+                        script=(
+                            f"Thank you for the offer. Based on my research, the market rate for "
+                            f"{role} roles is around ${market_median:,}. Given my experience and "
+                            f"skills, I'd like to discuss a base salary closer to ${counter_offer:,}."
+                        ),
+                        priority="high",
+                    )
+                )
             else:
-                points.append(NegotiationPoint(
-                    topic="Base Salary",
-                    candidate_position="Looking for competitive compensation",
-                    market_evidence="Offer is within market range",
-                    script=(
-                        f"I'm excited about this opportunity. I'd like to discuss the base "
-                        f"salary — would there be room to move to ${counter_offer:,}?"
-                    ),
-                    priority="high",
-                ))
+                points.append(
+                    NegotiationPoint(
+                        topic="Base Salary",
+                        candidate_position="Looking for competitive compensation",
+                        market_evidence="Offer is within market range",
+                        script=(
+                            f"I'm excited about this opportunity. I'd like to discuss the base "
+                            f"salary — would there be room to move to ${counter_offer:,}?"
+                        ),
+                        priority="high",
+                    )
+                )
 
         # Experience leverage
         years = (profile or {}).get("experience_years", 0)
         if years >= 5:
-            points.append(NegotiationPoint(
-                topic="Experience Premium",
-                candidate_position=f"With {years}+ years of experience, I bring significant value",
-                market_evidence="Senior candidates typically command 10-20% premium",
-                script=(
-                    f"With {years} years of hands-on experience, including production systems "
-                    f"at scale, I believe a senior-level compensation would be appropriate."
-                ),
-                priority="medium",
-            ))
+            points.append(
+                NegotiationPoint(
+                    topic="Experience Premium",
+                    candidate_position=f"With {years}+ years of experience, I bring significant value",
+                    market_evidence="Senior candidates typically command 10-20% premium",
+                    script=(
+                        f"With {years} years of hands-on experience, including production systems "
+                        f"at scale, I believe a senior-level compensation would be appropriate."
+                    ),
+                    priority="medium",
+                )
+            )
 
         # Remote work
         if not offer.get("remote", False):
-            points.append(NegotiationPoint(
-                topic="Remote Work Flexibility",
-                candidate_position="Preferring hybrid/remote arrangement",
-                market_evidence="Remote roles are increasingly standard in tech",
-                script=(
-                    "I'd also like to discuss remote work flexibility. "
-                    "I'm most productive in a hybrid or remote arrangement."
-                ),
-                priority="medium",
-            ))
+            points.append(
+                NegotiationPoint(
+                    topic="Remote Work Flexibility",
+                    candidate_position="Preferring hybrid/remote arrangement",
+                    market_evidence="Remote roles are increasingly standard in tech",
+                    script=(
+                        "I'd also like to discuss remote work flexibility. "
+                        "I'm most productive in a hybrid or remote arrangement."
+                    ),
+                    priority="medium",
+                )
+            )
 
         # Signing bonus / equity
         if not offer.get("equity") and not offer.get("signing_bonus"):
-            points.append(NegotiationPoint(
-                topic="Signing Bonus or Equity",
-                candidate_position="Open to alternative compensation forms",
-                market_evidence="Equity and signing bonuses are common in tech offers",
-                script=(
-                    "If there's limited flexibility on base salary, "
-                    "would there be room for a signing bonus or equity component?"
-                ),
-                priority="low",
-            ))
+            points.append(
+                NegotiationPoint(
+                    topic="Signing Bonus or Equity",
+                    candidate_position="Open to alternative compensation forms",
+                    market_evidence="Equity and signing bonuses are common in tech offers",
+                    script=(
+                        "If there's limited flexibility on base salary, "
+                        "would there be room for a signing bonus or equity component?"
+                    ),
+                    priority="low",
+                )
+            )
 
         # Build strategy
         if counter_offer:

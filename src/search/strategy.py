@@ -3,11 +3,11 @@
 Transforms a user's profile, skills, preferences, and search settings
 into a concrete SearchStrategy that the aggregator can execute.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import List
-
 
 # ── Synonym expansion map ─────────────────────────────────────────────
 
@@ -88,9 +88,11 @@ BD_SOURCES = {"linkedin", "facebook_groups", "bdtechjobs"}
 
 # ── Data class ─────────────────────────────────────────────────────────
 
+
 @dataclass
 class SearchStrategy:
     """Concrete search plan for one user."""
+
     keywords: List[str] = field(default_factory=list)
     locations: List[str] = field(default_factory=list)
     remote_only: bool = False
@@ -100,6 +102,7 @@ class SearchStrategy:
 
 
 # ── Helpers ────────────────────────────────────────────────────────────
+
 
 def _parse_csv(value: str | None) -> List[str]:
     """Split comma-separated string, strip whitespace, drop empties."""
@@ -130,22 +133,21 @@ def _expand_keywords(raw_roles: List[str]) -> List[str]:
 
 # ── Main builder ───────────────────────────────────────────────────────
 
+
 def build_strategy(
-    profile,      # CandidateProfile
-    skills,       # List[CandidateSkill]
+    profile,  # CandidateProfile
+    skills,  # List[CandidateSkill]
     preferences,  # CareerPreference (or None)
-    search_prefs, # SearchPreferences
+    search_prefs,  # SearchPreferences
 ) -> SearchStrategy:
     """Build a SearchStrategy from database models."""
 
     # 1. Keywords from preferred roles + synonym expansion
-    raw_roles = _parse_csv(
-        getattr(preferences, "preferred_roles", None) if preferences else None
-    )
+    raw_roles = _parse_csv(getattr(preferences, "preferred_roles", None) if preferences else None)
     keywords = _expand_keywords(raw_roles)
 
     # 2. Add skill names as technology keywords
-    for skill in (skills or []):
+    for skill in skills or []:
         name = (skill.name or "").strip()
         if name and name.lower() not in {k.lower() for k in keywords}:
             keywords.append(name)
@@ -156,9 +158,7 @@ def build_strategy(
             keywords.append(kw)
 
     # 4. Locations
-    locations = _parse_csv(
-        getattr(preferences, "preferred_locations", None) if preferences else None
-    )
+    locations = _parse_csv(getattr(preferences, "preferred_locations", None) if preferences else None)
 
     # 5. Remote preference
     remote_only = bool(getattr(preferences, "remote_only", False)) if preferences else False

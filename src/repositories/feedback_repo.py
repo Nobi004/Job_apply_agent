@@ -1,6 +1,7 @@
 """Feedback Repository — CRUD for MatchFeedback."""
+
 import logging
-from typing import Any, Dict, List, Optional
+from typing import Dict, List, Optional
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -55,9 +56,7 @@ class FeedbackRepository:
 
     def get_by_match(self, match_id: int) -> List[MatchFeedback]:
         """Get all feedback for a match."""
-        result = self._session.execute(
-            select(MatchFeedback).where(MatchFeedback.match_id == match_id)
-        )
+        result = self._session.execute(select(MatchFeedback).where(MatchFeedback.match_id == match_id))
         return list(result.scalars().all())
 
     def get_by_candidate(self, candidate_id: int, limit: int = 100) -> List[MatchFeedback]:
@@ -85,7 +84,7 @@ class FeedbackRepository:
         if candidate_id is not None:
             query = query.where(MatchFeedback.candidate_id == candidate_id)
         result = self._session.execute(query)
-        actions = {}
+        actions: Dict[str, int] = {}
         for (action,) in result.all():
             if action:
                 actions[action] = actions.get(action, 0) + 1

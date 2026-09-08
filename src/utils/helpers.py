@@ -1,9 +1,10 @@
 """Utility functions for job search agent."""
+
 import hashlib
 import re
 from datetime import datetime
 from typing import Dict, Optional
-from urllib.parse import urlparse, urlunparse, parse_qs, urlencode
+from urllib.parse import urlparse, urlunparse
 
 
 def generate_job_id(title: str, company: str, url: str) -> str:
@@ -27,14 +28,16 @@ def normalize_url(url: str) -> str:
     parsed = urlparse(url.strip())
     # Strip query params and fragment, normalize path
     path = parsed.path.rstrip("/") or "/"
-    return urlunparse((
-        parsed.scheme,
-        parsed.netloc.lower(),
-        path,
-        "",  # params
-        "",  # query
-        "",  # fragment
-    ))
+    return urlunparse(
+        (
+            parsed.scheme,
+            parsed.netloc.lower(),
+            path,
+            "",  # params
+            "",  # query
+            "",  # fragment
+        )
+    )
 
 
 def clean_html(text: str) -> str:

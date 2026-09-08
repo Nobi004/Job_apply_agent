@@ -1,9 +1,10 @@
 """LiteLLM universal provider — supports 100+ LLM providers."""
+
 from __future__ import annotations
 
 import logging
 import time
-from typing import Any, Dict, List, Optional
+from typing import Dict, List, Optional
 
 from ..client import BaseLLMClient, LLMResponse
 
@@ -89,6 +90,7 @@ class LiteLLMClient(BaseLLMClient):
     def is_available(self) -> bool:
         try:
             import litellm
+
             litellm.suppress_debug_info = True
             litellm.completion(
                 model=self.model,

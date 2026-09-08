@@ -3,15 +3,14 @@
 Routes AI feature requests to the appropriate handler.
 Provides graceful fallback when LLM is unavailable.
 """
+
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 from .client import LLMClient
 from .providers import create_client
-from .tokens import TokenManager
-from .cache import PromptCache
 
 logger = logging.getLogger(__name__)
 
@@ -21,13 +20,13 @@ class AIOrchestrator:
 
     def __init__(self, llm_client: Optional[LLMClient] = None):
         if llm_client:
-            self.llm = llm_client
+            self.llm: Optional[LLMClient] = llm_client
         else:
             self.llm = self._create_default_client()
-        self._features = {}
+        self._features: dict[str, Any] = {}
 
     @classmethod
-    def _create_default_client(cls) -> LLMClient:
+    def _create_default_client(cls) -> Optional[LLMClient]:
         try:
             provider = create_client()
             return LLMClient(provider=provider)
@@ -43,22 +42,24 @@ class AIOrchestrator:
         return self._features[name]
 
     def _create_feature(self, name: str):
+        assert self.llm is not None
+        llm = self.llm
         from .features.cover_letter import AICoverLetterGenerator
-        from .features.resume import AIResumeBullets
-        from .features.qa import AIQuestionAnswerer
-        from .features.outreach import AIOutreachGenerator
+        from .features.explainer import AIJobExplainer
         from .features.interview import AIInterviewPrep
         from .features.job_parser import AIJobParser
-        from .features.explainer import AIJobExplainer
+        from .features.outreach import AIOutreachGenerator
+        from .features.qa import AIQuestionAnswerer
+        from .features.resume import AIResumeBullets
 
         features = {
-            "cover_letter": lambda: AICoverLetterGenerator(self.llm),
-            "resume": lambda: AIResumeBullets(self.llm),
-            "qa": lambda: AIQuestionAnswerer(self.llm),
-            "outreach": lambda: AIOutreachGenerator(self.llm),
-            "interview": lambda: AIInterviewPrep(self.llm),
-            "job_parser": lambda: AIJobParser(self.llm),
-            "explainer": lambda: AIJobExplainer(self.llm),
+            "cover_letter": lambda: AICoverLetterGenerator(llm),
+            "resume": lambda: AIResumeBullets(llm),
+            "qa": lambda: AIQuestionAnswerer(llm),
+            "outreach": lambda: AIOutreachGenerator(llm),
+            "interview": lambda: AIInterviewPrep(llm),
+            "job_parser": lambda: AIJobParser(llm),
+            "explainer": lambda: AIJobExplainer(llm),
         }
 
         factory = features.get(name)

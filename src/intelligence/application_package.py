@@ -3,6 +3,7 @@
 Central data structure for Phase 6 — Application Intelligence.
 Bundles all artifacts needed to submit a job application.
 """
+
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
@@ -10,6 +11,7 @@ from typing import Any, Dict, List, Optional
 @dataclass
 class ApplicationStrategy:
     """What the ApplicationPlanner decides for a specific job."""
+
     resume_variant: str = "standard"  # standard, senior, entry_level
     cover_letter_style: str = "evidence"  # evidence, ai, template
     emphasis_areas: List[str] = field(default_factory=list)
@@ -31,6 +33,7 @@ class ApplicationStrategy:
 @dataclass
 class ValidationResult:
     """Pre-submission validation result."""
+
     passed: bool = False
     issues: List[str] = field(default_factory=list)
     warnings: List[str] = field(default_factory=list)
@@ -60,6 +63,7 @@ class ApplicationPackage:
     Bundles resume, cover letter, screening answers, form data,
     quality scores, and validation results into a single object.
     """
+
     job_id: int = 0
     candidate_id: int = 1
 
@@ -113,11 +117,7 @@ class ApplicationPackage:
 
     def is_ready(self) -> bool:
         """Check if package is ready for submission."""
-        return (
-            self.validation_passed
-            and self.status == "validated"
-            and self.resume_path is not None
-        )
+        return self.validation_passed and self.status == "validated" and self.resume_path is not None
 
     def mark_approved(self):
         """User has approved this package."""

@@ -1,9 +1,10 @@
 """OpenAI LLM provider."""
+
 from __future__ import annotations
 
 import logging
 import time
-from typing import Any, Dict, List, Optional
+from typing import Dict, List, Optional
 
 from ..client import BaseLLMClient, LLMResponse
 
@@ -36,6 +37,7 @@ class OpenAIClient(BaseLLMClient):
     def _get_client(self):
         if self._client is None:
             import openai
+
             kwargs = {"api_key": self.api_key} if self.api_key else {}
             if self.base_url:
                 kwargs["base_url"] = self.base_url

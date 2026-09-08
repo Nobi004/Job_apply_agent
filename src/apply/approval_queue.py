@@ -3,6 +3,7 @@
 Manages human-in-the-loop approval for generated documents
 before they are used in applications.
 """
+
 import json
 from datetime import datetime, timezone
 from enum import Enum
@@ -39,7 +40,7 @@ class ApprovalQueue:
         """Load the queue index."""
         index_path = self.queue_dir / "index.json"
         with open(index_path, encoding="utf-8") as f:
-            return json.load(f)
+            return json.load(f)  # type: ignore[no-any-return]
 
     def _save_index(self, index: List[Dict]):
         """Save the queue index."""
@@ -53,8 +54,8 @@ class ApprovalQueue:
         job_title: str,
         company: str,
         content: str,
-        job_url: str = None,
-        quality_score: int = None,
+        job_url: Optional[str] = None,
+        quality_score: Optional[int] = None,
     ) -> str:
         """
         Add a generated document to the approval queue.
@@ -91,10 +92,7 @@ class ApprovalQueue:
     def get_pending(self) -> List[Dict]:
         """Get all documents pending approval."""
         index = self._load_index()
-        return [
-            entry for entry in index
-            if entry["status"] == ApprovalStatus.PENDING.value
-        ]
+        return [entry for entry in index if entry["status"] == ApprovalStatus.PENDING.value]
 
     def get_all(self) -> List[Dict]:
         """Get all documents in the queue."""
@@ -118,17 +116,13 @@ class ApprovalQueue:
             return content_path.read_text(encoding="utf-8")
         return None
 
-    def approve(self, doc_id: str, notes: str = None) -> bool:
+    def approve(self, doc_id: str, notes: Optional[str] = None) -> bool:
         """Approve a document."""
-        return self._update_status(
-            doc_id, ApprovalStatus.APPROVED, notes
-        )
+        return self._update_status(doc_id, ApprovalStatus.APPROVED, notes)
 
-    def reject(self, doc_id: str, notes: str = None) -> bool:
+    def reject(self, doc_id: str, notes: Optional[str] = None) -> bool:
         """Reject a document."""
-        return self._update_status(
-            doc_id, ApprovalStatus.REJECTED, notes
-        )
+        return self._update_status(doc_id, ApprovalStatus.REJECTED, notes)
 
     def approve_all(self) -> int:
         """Approve all pending documents. Returns count approved."""
@@ -143,7 +137,7 @@ class ApprovalQueue:
         self,
         doc_id: str,
         status: ApprovalStatus,
-        notes: str = None,
+        notes: Optional[str] = None,
     ) -> bool:
         """Update a document's status."""
         index = self._load_index()
@@ -162,16 +156,7 @@ class ApprovalQueue:
         index = self._load_index()
         return {
             "total": len(index),
-            "pending": sum(
-                1 for e in index
-                if e["status"] == ApprovalStatus.PENDING.value
-            ),
-            "approved": sum(
-                1 for e in index
-                if e["status"] == ApprovalStatus.APPROVED.value
-            ),
-            "rejected": sum(
-                1 for e in index
-                if e["status"] == ApprovalStatus.REJECTED.value
-            ),
+            "pending": sum(1 for e in index if e["status"] == ApprovalStatus.PENDING.value),
+            "approved": sum(1 for e in index if e["status"] == ApprovalStatus.APPROVED.value),
+            "rejected": sum(1 for e in index if e["status"] == ApprovalStatus.REJECTED.value),
         }

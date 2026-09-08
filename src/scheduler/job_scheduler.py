@@ -1,8 +1,9 @@
 """APScheduler-based job scheduler for CareerOS."""
+
 from __future__ import annotations
 
 import logging
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
@@ -117,11 +118,13 @@ class JobScheduler:
                     next_run = str(job.next_run_time)
             except Exception:
                 pass
-            jobs.append({
-                "id": job.id,
-                "next_run": next_run,
-                "trigger": str(job.trigger),
-            })
+            jobs.append(
+                {
+                    "id": job.id,
+                    "next_run": next_run,
+                    "trigger": str(job.trigger),
+                }
+            )
         return jobs
 
     def get_status(self) -> Dict[str, Any]:

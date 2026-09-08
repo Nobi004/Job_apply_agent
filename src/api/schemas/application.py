@@ -1,12 +1,14 @@
 """Application API schemas."""
+
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Optional
 
 from pydantic import BaseModel, ConfigDict
 
 
 class ApplicationResponse(BaseModel):
     """Application response schema."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -28,12 +30,14 @@ class ApplicationResponse(BaseModel):
 
 class ApplicationCreate(BaseModel):
     """Create application request."""
+
     job_id: int
     notes: Optional[str] = ""
 
 
 class StatusUpdate(BaseModel):
     """Update application status request."""
+
     status: str
     trigger: str = "user_action"
     details: Optional[str] = ""
@@ -41,6 +45,7 @@ class StatusUpdate(BaseModel):
 
 class EventResponse(BaseModel):
     """Application event response."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -53,6 +58,7 @@ class EventResponse(BaseModel):
 
 class DocumentResponse(BaseModel):
     """Application document response."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: int

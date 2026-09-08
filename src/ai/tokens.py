@@ -1,13 +1,13 @@
 """Token usage tracking and budget management."""
+
 from __future__ import annotations
 
 import json
 import logging
-import os
 from dataclasses import dataclass, field
-from datetime import datetime, date
+from datetime import date
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, List
 
 logger = logging.getLogger(__name__)
 
@@ -15,6 +15,7 @@ logger = logging.getLogger(__name__)
 @dataclass
 class UsageRecord:
     """Single usage record."""
+
     provider: str
     model: str
     prompt_tokens: int
@@ -26,6 +27,7 @@ class UsageRecord:
 @dataclass
 class DailyUsage:
     """Aggregated daily usage."""
+
     date: str
     total_tokens: int = 0
     prompt_tokens: int = 0
@@ -52,7 +54,7 @@ class TokenManager:
     def _load_usage(self) -> Dict[str, DailyUsage]:
         if self.usage_file.exists():
             try:
-                with open(self.usage_file, "r") as f:
+                with open(self.usage_file) as f:
                     data = json.load(f)
                 result = {}
                 for date_str, daily in data.items():
@@ -113,7 +115,10 @@ class TokenManager:
         self._save_usage()
         logger.debug(
             "LLM usage: %s/%s — %d tokens, $%.4f",
-            provider, model, prompt_tokens + completion_tokens, cost_usd,
+            provider,
+            model,
+            prompt_tokens + completion_tokens,
+            cost_usd,
         )
 
     def can_spend(self, estimated_cost_usd: float = 0.0) -> bool:

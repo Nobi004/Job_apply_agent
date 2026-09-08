@@ -1,11 +1,13 @@
 """Policy API schemas."""
-from typing import List, Optional
+
+from typing import Optional
 
 from pydantic import BaseModel, ConfigDict
 
 
 class PolicyResponse(BaseModel):
     """Agent policy response."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -24,6 +26,7 @@ class PolicyResponse(BaseModel):
 
 class PolicyUpdate(BaseModel):
     """Update policy request."""
+
     name: Optional[str] = None
     max_applications_per_day: Optional[int] = None
     min_match_score: Optional[float] = None
@@ -38,6 +41,7 @@ class PolicyUpdate(BaseModel):
 
 class PolicyCreate(BaseModel):
     """Create a new policy."""
+
     name: str = "Default Policy"
     max_applications_per_day: int = 10
     min_match_score: float = 70

@@ -1,7 +1,7 @@
-from .scorer import JobScorer
 from .deduplicator import deduplicate, filter_applied
-from .fit_scorer import JobFitScorer, FitBreakdown
 from .explainer import JobExplainer
+from .fit_scorer import FitBreakdown, JobFitScorer
+from .scorer import JobScorer
 
 __all__ = [
     "JobScorer",

@@ -1,4 +1,5 @@
 """Security headers middleware for FastAPI."""
+
 from __future__ import annotations
 
 from typing import Callable
@@ -34,4 +35,4 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response = await call_next(request)
         for key, value in self.headers.items():
             response.headers[key] = value
-        return response
+        return response  # type: ignore[no-any-return]

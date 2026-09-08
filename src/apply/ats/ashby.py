@@ -1,4 +1,5 @@
 """Ashby ATS Adapter."""
+
 import re
 from typing import List
 
@@ -27,7 +28,7 @@ class AshbyAdapter(BaseATSAdapter):
         fields = []
         label_map = {}
         for m in re.finditer(r'<label[^>]*?for="([^"]*)"[^>]*?>(.*?)</label>', html, re.I | re.S):
-            label_map[m.group(1)] = re.sub(r'<[^>]+>', '', m.group(2)).strip()
+            label_map[m.group(1)] = re.sub(r"<[^>]+>", "", m.group(2)).strip()
 
         for m in re.finditer(r'<input[^>]*?(?:name|id|data-automation-id)="([^"]*)"[^>]*?>', html, re.I):
             name = m.group(1)
@@ -40,8 +41,13 @@ class AshbyAdapter(BaseATSAdapter):
                 continue
 
             field_type = "text"
-            for t, p in [("email", "email"), ("phone", "tel"), ("url", "url"),
-                         ("number", "number"), ("checkbox", "checkbox")]:
+            for t, p in [
+                ("email", "email"),
+                ("phone", "tel"),
+                ("url", "url"),
+                ("number", "number"),
+                ("checkbox", "checkbox"),
+            ]:
                 if f'type="{p}"' in tag:
                     field_type = t
                     break
@@ -49,8 +55,7 @@ class AshbyAdapter(BaseATSAdapter):
             required = "required" in tag
             label = label_map.get(name, self._fmt(name))
             cat = self.categorize_field(name, label)
-            fields.append(FormField(name=name, label=label, field_type=field_type,
-                                    required=required, category=cat))
+            fields.append(FormField(name=name, label=label, field_type=field_type, required=required, category=cat))
         return fields
 
     def _extract_selects(self, html: str) -> List[FormField]:
@@ -62,8 +67,9 @@ class AshbyAdapter(BaseATSAdapter):
             label = self._fmt(name)
             cat = self.categorize_field(name, label)
             req = "required" in self._ctx(html, name)
-            fields.append(FormField(name=name, label=label, field_type="select",
-                                    required=req, options=opts, category=cat))
+            fields.append(
+                FormField(name=name, label=label, field_type="select", required=req, options=opts, category=cat)
+            )
         return fields
 
     def _extract_textareas(self, html: str) -> List[FormField]:
@@ -73,8 +79,7 @@ class AshbyAdapter(BaseATSAdapter):
             label = self._fmt(name)
             cat = self.categorize_field(name, label)
             req = "required" in self._ctx(html, name)
-            fields.append(FormField(name=name, label=label, field_type="textarea",
-                                    required=req, category=cat))
+            fields.append(FormField(name=name, label=label, field_type="textarea", required=req, category=cat))
         return fields
 
     def _extract_file_uploads(self, html: str) -> List[FormField]:
@@ -85,15 +90,22 @@ class AshbyAdapter(BaseATSAdapter):
             if not nm:
                 continue
             name = nm.group(1)
-            fields.append(FormField(name=name, label=self._fmt(name), field_type="file",
-                                    required="required" in tag, category="documents"))
+            fields.append(
+                FormField(
+                    name=name,
+                    label=self._fmt(name),
+                    field_type="file",
+                    required="required" in tag,
+                    category="documents",
+                )
+            )
         return fields
 
     def _ctx(self, html: str, name: str) -> str:
         idx = html.find(name)
         if idx == -1:
             return ""
-        return html[max(0, idx - 200):min(len(html), idx + 200)]
+        return html[max(0, idx - 200) : min(len(html), idx + 200)]
 
     def _fmt(self, name: str) -> str:
         return name.replace("_", " ").replace("-", " ").title()

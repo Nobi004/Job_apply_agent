@@ -3,11 +3,12 @@
 Generates prioritized optimization suggestions based on ATS scan results
 and job description requirements.
 """
+
 from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Dict, List, Optional
 
 from .ats_scanner import ATSScanResult
 
@@ -109,11 +110,12 @@ class ResumeOptimizer:
             f"- Content Issues: {', '.join(scan_result.content_issues)}\n\n"
             f"Job Description:\n{job_description[:2000] if job_description else 'N/A'}\n\n"
             f"{profile_text}\n"
-            "Return JSON: {\"items\": [{\"field\": str, \"current\": str, \"suggested\": str, "
-            "\"impact_score\": int 0-20, \"priority\": \"critical|high|medium|low\", "
-            "\"rationale\": str}], \"estimated_score_improvement\": int}"
+            'Return JSON: {"items": [{"field": str, "current": str, "suggested": str, '
+            '"impact_score": int 0-20, "priority": "critical|high|medium|low", '
+            '"rationale": str}], "estimated_score_improvement": int}'
         )
         import json
+
         response = self._llm.generate(prompt, temperature=0.2, max_tokens=2000)
         data = json.loads(response)
 
@@ -139,37 +141,43 @@ class ResumeOptimizer:
         # 1. Missing sections (highest impact)
         for section in scan_result.sections_missing:
             priority = "critical" if section in ("experience", "skills") else "high"
-            items.append(OptimizationItem(
-                field="section",
-                current=f"Missing {section} section",
-                suggested=f"Add a {section} section with relevant content",
-                impact_score=15 if section in ("experience", "skills") else 10,
-                priority=priority,
-                rationale=f"ATS systems specifically look for {section} sections",
-            ))
+            items.append(
+                OptimizationItem(
+                    field="section",
+                    current=f"Missing {section} section",
+                    suggested=f"Add a {section} section with relevant content",
+                    impact_score=15 if section in ("experience", "skills") else 10,
+                    priority=priority,
+                    rationale=f"ATS systems specifically look for {section} sections",
+                )
+            )
 
         # 2. Keyword gaps (high impact)
         for keyword in scan_result.keyword_gaps[:8]:
-            items.append(OptimizationItem(
-                field="keyword",
-                current=f"Missing keyword: {keyword}",
-                suggested=f"Incorporate '{keyword}' naturally into experience or skills",
-                impact_score=5,
-                priority="high",
-                rationale=f"Job description requires {keyword} but it's not in your resume",
-            ))
+            items.append(
+                OptimizationItem(
+                    field="keyword",
+                    current=f"Missing keyword: {keyword}",
+                    suggested=f"Incorporate '{keyword}' naturally into experience or skills",
+                    impact_score=5,
+                    priority="high",
+                    rationale=f"Job description requires {keyword} but it's not in your resume",
+                )
+            )
 
         # 3. Formatting issues
         for issue in scan_result.formatting_issues:
             priority = "high" if "tab" in issue.lower() else "medium"
-            items.append(OptimizationItem(
-                field="formatting",
-                current=issue,
-                suggested=issue.replace("Contains", "Remove").replace("— use spaces instead", ""),
-                impact_score=5,
-                priority=priority,
-                rationale="Formatting issues can cause ATS parsing failures",
-            ))
+            items.append(
+                OptimizationItem(
+                    field="formatting",
+                    current=issue,
+                    suggested=issue.replace("Contains", "Remove").replace("— use spaces instead", ""),
+                    impact_score=5,
+                    priority=priority,
+                    rationale="Formatting issues can cause ATS parsing failures",
+                )
+            )
 
         # 4. Content issues
         for issue in scan_result.content_issues:
@@ -182,34 +190,40 @@ class ResumeOptimizer:
             elif "skills section" in issue.lower():
                 suggestion = "Add a dedicated Skills section listing technical proficiencies"
 
-            items.append(OptimizationItem(
-                field="content",
-                current=issue,
-                suggested=suggestion,
-                impact_score=8 if "email" in issue.lower() else 5,
-                priority=priority,
-                rationale=issue,
-            ))
+            items.append(
+                OptimizationItem(
+                    field="content",
+                    current=issue,
+                    suggested=suggestion,
+                    impact_score=8 if "email" in issue.lower() else 5,
+                    priority=priority,
+                    rationale=issue,
+                )
+            )
 
         # 5. Score-specific recommendations
         if scan_result.overall_score < 50:
-            items.append(OptimizationItem(
-                field="overall",
-                current=f"Score is {scan_result.overall_score}/100",
-                suggested="Major revision needed — consider rewriting resume from scratch with this job in mind",
-                impact_score=20,
-                priority="critical",
-                rationale="Very low ATS score indicates fundamental alignment issues",
-            ))
+            items.append(
+                OptimizationItem(
+                    field="overall",
+                    current=f"Score is {scan_result.overall_score}/100",
+                    suggested="Major revision needed — consider rewriting resume from scratch with this job in mind",
+                    impact_score=20,
+                    priority="critical",
+                    rationale="Very low ATS score indicates fundamental alignment issues",
+                )
+            )
         elif scan_result.overall_score < 70:
-            items.append(OptimizationItem(
-                field="overall",
-                current=f"Score is {scan_result.overall_score}/100",
-                suggested="Moderate improvements needed — focus on keyword alignment and section completeness",
-                impact_score=10,
-                priority="high",
-                rationale="Below-average score with room for improvement",
-            ))
+            items.append(
+                OptimizationItem(
+                    field="overall",
+                    current=f"Score is {scan_result.overall_score}/100",
+                    suggested="Moderate improvements needed — focus on keyword alignment and section completeness",
+                    impact_score=10,
+                    priority="high",
+                    rationale="Below-average score with room for improvement",
+                )
+            )
 
         # Sort by priority and impact
         priority_order = {"critical": 0, "high": 1, "medium": 2, "low": 3}

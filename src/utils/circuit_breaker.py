@@ -1,4 +1,5 @@
 """Circuit breaker for external API calls."""
+
 from __future__ import annotations
 
 import logging
@@ -10,8 +11,8 @@ logger = logging.getLogger(__name__)
 
 
 class CircuitState(Enum):
-    CLOSED = "closed"      # Normal operation
-    OPEN = "open"          # Failing, reject calls
+    CLOSED = "closed"  # Normal operation
+    OPEN = "open"  # Failing, reject calls
     HALF_OPEN = "half_open"  # Testing if recovered
 
 
@@ -57,22 +58,19 @@ class CircuitBreaker:
 
         if current_state == CircuitState.OPEN:
             raise CircuitBreakerOpenError(
-                f"Circuit breaker '{self.name}' is OPEN. "
-                f"Retry after {self.recovery_timeout}s."
+                f"Circuit breaker '{self.name}' is OPEN. Retry after {self.recovery_timeout}s."
             )
 
         if current_state == CircuitState.HALF_OPEN:
             if self._half_open_calls >= self.half_open_max_calls:
-                raise CircuitBreakerOpenError(
-                    f"Circuit breaker '{self.name}' is HALF_OPEN, max calls reached."
-                )
+                raise CircuitBreakerOpenError(f"Circuit breaker '{self.name}' is HALF_OPEN, max calls reached.")
             self._half_open_calls += 1
 
         try:
             result = func(*args, **kwargs)
             self._on_success()
             return result
-        except Exception as e:
+        except Exception:
             self._on_failure()
             raise
 
@@ -94,7 +92,8 @@ class CircuitBreaker:
             self._state = CircuitState.OPEN
             logger.warning(
                 "Circuit breaker '%s' OPEN after %d failures",
-                self.name, self._failure_count,
+                self.name,
+                self._failure_count,
             )
 
     def reset(self):
@@ -117,6 +116,7 @@ class CircuitBreaker:
 
 class CircuitBreakerOpenError(Exception):
     """Raised when circuit breaker is open."""
+
     pass
 
 

@@ -2,21 +2,21 @@
 
 Closes the feedback loop: outcomes → calibration → improved predictions.
 """
+
+import copy
+import json
 import logging
 import os
-import json
-import copy
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
 from pathlib import Path
+from typing import Any, Dict
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..models.outcome import Outcome
 from ..models.application import Application
 from ..models.feedback import MatchFeedback
-from ..events.triggers import event_bus, Events
+from ..models.outcome import Outcome
 
 logger = logging.getLogger(__name__)
 
@@ -128,16 +128,20 @@ class CalibrationEngine:
                 self._weights["source_weights"][source] = round(new_weight, 3)
 
         # Analyze timing patterns
-        timing = {"discovery_to_prepared": [], "prepared_to_submitted": [],
-                  "submitted_to_interview": [], "interview_to_offer": []}
+        timing: dict[str, list[float]] = {
+            "discovery_to_prepared": [],
+            "prepared_to_submitted": [],
+            "submitted_to_interview": [],
+            "interview_to_offer": [],
+        }
         for o in outcomes:
             if o.response_time_days is not None:
                 # Normalize: faster = better (cap at 60 days)
-                normalized = max(0, 1 - o.response_time_days / 60)
+                normalized: float = max(0, 1 - o.response_time_days / 60)  # type: ignore[assignment]
                 timing["submitted_to_interview"].append(normalized)
             if o.interview_count is not None and o.interview_count > 0:
                 # More interviews = more engaged (but cap at 5)
-                normalized = min(1.0, o.interview_count / 5)
+                normalized = min(1.0, o.interview_count / 5)  # type: ignore[assignment]
                 timing["interview_to_offer"].append(normalized)
 
         for key, values in timing.items():
@@ -163,9 +167,7 @@ class CalibrationEngine:
 
         Uses feedback ratings to adjust which match signals matter most.
         """
-        feedbacks = self._session.execute(
-            select(MatchFeedback).where(MatchFeedback.rating.isnot(None))
-        ).scalars().all()
+        feedbacks = self._session.execute(select(MatchFeedback).where(MatchFeedback.rating.isnot(None))).scalars().all()
 
         if len(feedbacks) < min_samples:
             return {
@@ -183,7 +185,7 @@ class CalibrationEngine:
                     signal = signal.strip()
                     if signal not in signal_impact:
                         signal_impact[signal] = {"total_rating": 0, "count": 0}
-                    signal_impact[signal]["total_rating"] += rating
+                    signal_impact[signal]["total_rating"] += rating  # type: ignore[assignment]
                     signal_impact[signal]["count"] += 1
 
         # Signals that appear in low-rated feedback need more weight

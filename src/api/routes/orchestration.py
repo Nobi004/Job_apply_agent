@@ -2,12 +2,14 @@
 
 Pipeline management, event bus, and cron scheduler endpoints.
 """
+
+from typing import Any, Dict, List, Optional
+
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
-from typing import Any, Callable, Dict, List, Optional
 
-from src.orchestration import PipelineOrchestrator, CronScheduler
 from src.events.triggers import event_bus
+from src.orchestration import CronScheduler, PipelineOrchestrator
 
 router = APIRouter(prefix="/orchestration", tags=["Orchestration"])
 
@@ -16,6 +18,7 @@ _cron_scheduler = CronScheduler()
 
 
 # ── Request/Response Models ──
+
 
 class PipelineCreateRequest(BaseModel):
     stages: List[str]
@@ -40,6 +43,7 @@ class CronJobRequest(BaseModel):
 
 
 # ── Pipeline Endpoints ──
+
 
 @router.post("/pipeline/create")
 async def create_pipeline(request: PipelineCreateRequest):
@@ -87,6 +91,7 @@ async def resume_pipeline(pipeline_id: str):
 
 # ── Event Endpoints ──
 
+
 @router.post("/events/publish")
 async def publish_event(event_type: str, data: Dict[str, Any] = {}):
     """Publish an event."""
@@ -102,6 +107,7 @@ async def get_event_history(event_type: Optional[str] = None, limit: int = 50):
 
 
 # ── Cron Endpoints ──
+
 
 @router.post("/cron/add")
 async def add_cron_job(request: CronJobRequest):

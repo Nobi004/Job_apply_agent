@@ -1,4 +1,5 @@
 """Anthropic Claude LLM provider."""
+
 from __future__ import annotations
 
 import logging
@@ -32,6 +33,7 @@ class AnthropicClient(BaseLLMClient):
     def _get_client(self):
         if self._client is None:
             import anthropic
+
             self._client = anthropic.Anthropic(api_key=self.api_key)
         return self._client
 

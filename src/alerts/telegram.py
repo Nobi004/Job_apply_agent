@@ -1,5 +1,5 @@
-from typing import List, Dict, Optional
 import logging
+from typing import Dict, List
 
 from ..config import load_config
 
@@ -16,6 +16,7 @@ class TelegramAlerter:
 
     def _get_bot(self):
         from telegram import Bot
+
         return Bot(token=self.bot_token)
 
     async def _send(self, chat_id: str, message: str):
@@ -76,7 +77,7 @@ class TelegramAlerter:
             chat_id: Telegram chat ID of the recipient.
             message: Formatted digest message (Markdown).
         """
-        return await self._send(chat_id, message)
+        return await self._send(chat_id, message)  # type: ignore[no-any-return]
 
     async def send_connection_confirmation(self, chat_id: str, user_name: str = "") -> bool:
         """Send connection confirmation message."""
@@ -89,7 +90,7 @@ class TelegramAlerter:
             "Use the web dashboard to manage your preferences, or "
             "ask me anything about your job search."
         )
-        return await self._send(chat_id, message)
+        return await self._send(chat_id, message)  # type: ignore[no-any-return]
 
     async def send_test_message(self, chat_id: str) -> bool:
         """Send a test ping to verify connection."""
@@ -98,7 +99,7 @@ class TelegramAlerter:
             "CareerOS Telegram is connected and working!\n"
             "You'll receive job digests at your scheduled times."
         )
-        return await self._send(chat_id, message)
+        return await self._send(chat_id, message)  # type: ignore[no-any-return]
 
     async def send_search_complete(self, chat_id: str, matched: int, discovered: int) -> bool:
         """Send brief search completion notification."""
@@ -107,4 +108,4 @@ class TelegramAlerter:
             f"Found {matched} strong matches from {discovered} discovered jobs.\n"
             f"Check the dashboard or your next digest for details."
         )
-        return await self._send(chat_id, message)
+        return await self._send(chat_id, message)  # type: ignore[no-any-return]

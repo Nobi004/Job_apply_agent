@@ -3,6 +3,7 @@
 Manages multi-stage job application pipelines with pause, resume,
 retry, and status tracking. Supports dependency-based stage execution.
 """
+
 from __future__ import annotations
 
 import logging
@@ -99,10 +100,7 @@ class PipelineOrchestrator:
         run = PipelineRun(
             pipeline_id=pid,
             status=PipelineStatus.CREATED,
-            stages=[
-                StageResult(stage=s, status=StageStatus.PENDING)
-                for s in stages
-            ],
+            stages=[StageResult(stage=s, status=StageStatus.PENDING) for s in stages],
             context=context or {},
             created_at=now,
             updated_at=now,
@@ -178,10 +176,7 @@ class PipelineOrchestrator:
                     break
 
         if run.status == PipelineStatus.RUNNING:
-            all_done = all(
-                s.status in (StageStatus.COMPLETED, StageStatus.SKIPPED)
-                for s in run.stages
-            )
+            all_done = all(s.status in (StageStatus.COMPLETED, StageStatus.SKIPPED) for s in run.stages)
             run.status = PipelineStatus.COMPLETED if all_done else PipelineStatus.PAUSED
 
         run.updated_at = time.time()

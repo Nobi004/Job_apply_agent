@@ -1,32 +1,51 @@
 """Application repository — manages application lifecycle with state machine."""
+
 from __future__ import annotations
 
-import json
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from typing import Dict, List, Optional
 
-from sqlalchemy import select, func
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..models.application import (
     Application,
-    ApplicationEvent,
     ApplicationDocument,
+    ApplicationEvent,
     ApplicationStatus,
 )
-from ..models.job import Job
-
 
 # Valid state transitions
 VALID_TRANSITIONS = {
     ApplicationStatus.DISCOVERED: {ApplicationStatus.QUALIFIED, ApplicationStatus.REJECTED},
-    ApplicationStatus.QUALIFIED: {ApplicationStatus.SHORTLISTED, ApplicationStatus.PREPARED, ApplicationStatus.REJECTED},
+    ApplicationStatus.QUALIFIED: {
+        ApplicationStatus.SHORTLISTED,
+        ApplicationStatus.PREPARED,
+        ApplicationStatus.REJECTED,
+    },
     ApplicationStatus.SHORTLISTED: {ApplicationStatus.PREPARED, ApplicationStatus.REJECTED},
-    ApplicationStatus.PREPARED: {ApplicationStatus.READY_TO_APPLY, ApplicationStatus.WAITING_FOR_REVIEW, ApplicationStatus.REJECTED},
-    ApplicationStatus.READY_TO_APPLY: {ApplicationStatus.APPLIED, ApplicationStatus.REJECTED, ApplicationStatus.WITHDRAWN},
-    ApplicationStatus.WAITING_FOR_REVIEW: {ApplicationStatus.APPROVED, ApplicationStatus.REJECTED, ApplicationStatus.WITHDRAWN},
+    ApplicationStatus.PREPARED: {
+        ApplicationStatus.READY_TO_APPLY,
+        ApplicationStatus.WAITING_FOR_REVIEW,
+        ApplicationStatus.REJECTED,
+    },
+    ApplicationStatus.READY_TO_APPLY: {
+        ApplicationStatus.APPLIED,
+        ApplicationStatus.REJECTED,
+        ApplicationStatus.WITHDRAWN,
+    },
+    ApplicationStatus.WAITING_FOR_REVIEW: {
+        ApplicationStatus.APPROVED,
+        ApplicationStatus.REJECTED,
+        ApplicationStatus.WITHDRAWN,
+    },
     ApplicationStatus.APPROVED: {ApplicationStatus.SUBMITTED, ApplicationStatus.WITHDRAWN},
-    ApplicationStatus.APPLIED: {ApplicationStatus.SUBMITTED, ApplicationStatus.SCREENING, ApplicationStatus.REJECTED, ApplicationStatus.WITHDRAWN},
+    ApplicationStatus.APPLIED: {
+        ApplicationStatus.SUBMITTED,
+        ApplicationStatus.SCREENING,
+        ApplicationStatus.REJECTED,
+        ApplicationStatus.WITHDRAWN,
+    },
     ApplicationStatus.SUBMITTED: {ApplicationStatus.VERIFIED, ApplicationStatus.SCREENING, ApplicationStatus.REJECTED},
     ApplicationStatus.VERIFIED: {ApplicationStatus.SCREENING, ApplicationStatus.INTERVIEW, ApplicationStatus.REJECTED},
     ApplicationStatus.SCREENING: {ApplicationStatus.INTERVIEW, ApplicationStatus.REJECTED},
@@ -102,9 +121,9 @@ class ApplicationRepository:
 
     def count_by_user(self, user_id: int) -> int:
         """Count applications for a user."""
-        return self.session.execute(
-            select(func.count(Application.id)).where(Application.user_id == user_id)
-        ).scalar() or 0
+        return (
+            self.session.execute(select(func.count(Application.id)).where(Application.user_id == user_id)).scalar() or 0
+        )
 
     def transition(
         self,

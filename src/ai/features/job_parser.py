@@ -2,12 +2,13 @@
 
 Extracts structured data from raw job descriptions using LLM.
 """
+
 from __future__ import annotations
 
 import json
 import logging
 import re
-from typing import Any, Dict, Optional
+from typing import Any, Dict
 
 from ..client import LLMClient
 
@@ -74,7 +75,7 @@ class AIJobParser:
         prompt = (
             f"Extract all technical skills, tools, and technologies mentioned in this job description.\n\n"
             f"Job Description:\n{job_description[:2000]}\n\n"
-            f"Return a JSON array of skill names, e.g.: [\"Python\", \"PyTorch\", \"AWS\"]\n"
+            f'Return a JSON array of skill names, e.g.: ["Python", "PyTorch", "AWS"]\n'
             f"Return ONLY the JSON array, no explanation."
         )
 
@@ -88,7 +89,7 @@ class AIJobParser:
 
             skills = self._parse_json_array(response.content)
             return {"skills": skills, "source": "ai"}
-        except Exception as e:
+        except Exception:
             return {"skills": self._fallback_skills(job_description), "source": "fallback"}
 
     def _parse_json_response(self, content: str) -> Dict[str, Any]:
@@ -96,12 +97,12 @@ class AIJobParser:
         content = content.strip()
 
         # Find JSON object in the response
-        json_match = re.search(r'\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}', content, re.DOTALL)
+        json_match = re.search(r"\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}", content, re.DOTALL)
         if json_match:
             try:
                 data = json.loads(json_match.group())
                 data["source"] = "ai"
-                return data
+                return data  # type: ignore[no-any-return]
             except json.JSONDecodeError:
                 pass
 
@@ -109,27 +110,27 @@ class AIJobParser:
         try:
             data = json.loads(content)
             data["source"] = "ai"
-            return data
+            return data  # type: ignore[no-any-return]
         except json.JSONDecodeError:
             pass
 
         # Last resort: try to fix common JSON issues
         fixed = content.replace("'", '"')
-        fixed = re.sub(r',\s*}', '}', fixed)
-        fixed = re.sub(r',\s*]', ']', fixed)
+        fixed = re.sub(r",\s*}", "}", fixed)
+        fixed = re.sub(r",\s*]", "]", fixed)
         try:
             data = json.loads(fixed)
             data["source"] = "ai"
-            return data
+            return data  # type: ignore[no-any-return]
         except json.JSONDecodeError:
             return self._fallback_parse(content, source="fallback")
 
     def _parse_json_array(self, content: str) -> list:
         content = content.strip()
-        match = re.search(r'\[.*\]', content, re.DOTALL)
+        match = re.search(r"\[.*\]", content, re.DOTALL)
         if match:
             try:
-                return json.loads(match.group())
+                return json.loads(match.group())  # type: ignore[no-any-return]
             except json.JSONDecodeError:
                 pass
         return []
@@ -139,11 +140,35 @@ class AIJobParser:
 
         # Basic skill extraction
         skill_keywords = [
-            "python", "java", "javascript", "typescript", "react", "node",
-            "aws", "gcp", "azure", "docker", "kubernetes", "sql", "nosql",
-            "pytorch", "tensorflow", "llm", "nlp", "machine learning",
-            "deep learning", "fastapi", "flask", "django", "postgresql",
-            "mongodb", "redis", "git", "ci/cd", "linux", "terraform",
+            "python",
+            "java",
+            "javascript",
+            "typescript",
+            "react",
+            "node",
+            "aws",
+            "gcp",
+            "azure",
+            "docker",
+            "kubernetes",
+            "sql",
+            "nosql",
+            "pytorch",
+            "tensorflow",
+            "llm",
+            "nlp",
+            "machine learning",
+            "deep learning",
+            "fastapi",
+            "flask",
+            "django",
+            "postgresql",
+            "mongodb",
+            "redis",
+            "git",
+            "ci/cd",
+            "linux",
+            "terraform",
         ]
         skills = [s for s in skill_keywords if s in text_lower]
 
@@ -168,9 +193,27 @@ class AIJobParser:
     def _fallback_skills(self, text: str) -> list:
         text_lower = text.lower()
         skill_keywords = [
-            "python", "java", "javascript", "typescript", "react", "node",
-            "aws", "gcp", "azure", "docker", "kubernetes", "sql",
-            "pytorch", "tensorflow", "llm", "nlp", "machine learning",
-            "fastapi", "flask", "django", "postgresql", "mongodb",
+            "python",
+            "java",
+            "javascript",
+            "typescript",
+            "react",
+            "node",
+            "aws",
+            "gcp",
+            "azure",
+            "docker",
+            "kubernetes",
+            "sql",
+            "pytorch",
+            "tensorflow",
+            "llm",
+            "nlp",
+            "machine learning",
+            "fastapi",
+            "flask",
+            "django",
+            "postgresql",
+            "mongodb",
         ]
         return [s for s in skill_keywords if s in text_lower]

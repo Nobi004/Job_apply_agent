@@ -328,8 +328,7 @@ class TestFacebookGroupsScraper:
         from src.search.bangladesh.facebook_groups import FacebookGroupsScraper
         scraper = FacebookGroupsScraper(cookie_file="/nonexistent.json")
 
-        with patch("src.search.bangladesh.facebook_groups.Path") as mock_path:
-            mock_path.return_value.exists.return_value = False
+        with patch.dict("sys.modules", {"playwright": None, "playwright.async_api": None}):
             import asyncio
             results = asyncio.run(scraper.search(["python"]))
 

@@ -1,4 +1,5 @@
 """Networking API schemas."""
+
 from datetime import datetime
 from typing import List, Optional
 
@@ -7,6 +8,7 @@ from pydantic import BaseModel, ConfigDict
 
 class ContactCreate(BaseModel):
     """Create contact request."""
+
     name: str
     role: Optional[str] = ""
     company_name: Optional[str] = ""
@@ -17,6 +19,7 @@ class ContactCreate(BaseModel):
 
 class ContactResponse(BaseModel):
     """Contact response schema."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -33,6 +36,7 @@ class ContactResponse(BaseModel):
 
 class OutreachRequest(BaseModel):
     """Generate outreach message request."""
+
     contact_name: str
     company: Optional[str] = ""
     job_title: Optional[str] = ""
@@ -41,6 +45,7 @@ class OutreachRequest(BaseModel):
 
 class OutreachResponse(BaseModel):
     """Outreach message response."""
+
     subject: Optional[str] = None
     body: str
     outreach_type: str
@@ -51,6 +56,7 @@ class OutreachResponse(BaseModel):
 
 class FollowUpResponse(BaseModel):
     """Follow-up schedule response."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -64,6 +70,7 @@ class FollowUpResponse(BaseModel):
 
 class FollowUpCreate(BaseModel):
     """Create follow-up request."""
+
     contact_id: int
     contact_name: str
     company: Optional[str] = ""
@@ -74,6 +81,7 @@ class FollowUpCreate(BaseModel):
 
 class InterviewPrepResponse(BaseModel):
     """Interview prep kit response."""
+
     company: str
     role: str
     behavioral_count: int

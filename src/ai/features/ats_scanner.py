@@ -3,6 +3,7 @@
 Mimics real ATS parsing to score resumes before submission.
 Builds on ApplicationQualityScorer for baseline metrics, adds LLM deep analysis.
 """
+
 from __future__ import annotations
 
 import logging
@@ -60,24 +61,24 @@ class ATSScanResult:
 
 _SECTION_PATTERNS = {
     "summary": [
-        r'^(?:summary|profile|objective|about|overview)\s*$',
-        r'^(?:professional\s+summary|career\s+summary|executive\s+summary)\s*$',
+        r"^(?:summary|profile|objective|about|overview)\s*$",
+        r"^(?:professional\s+summary|career\s+summary|executive\s+summary)\s*$",
     ],
     "experience": [
-        r'^(?:experience|work\s+experience|employment|work\s+history|professional\s+experience)\s*$',
-        r'^(?:career\s+history|employment\s+history)\s*$',
+        r"^(?:experience|work\s+experience|employment|work\s+history|professional\s+experience)\s*$",
+        r"^(?:career\s+history|employment\s+history)\s*$",
     ],
     "education": [
-        r'^(?:education|academic|degrees?|qualification)\s*$',
+        r"^(?:education|academic|degrees?|qualification)\s*$",
     ],
     "skills": [
-        r'^(?:skills?|technologies|proficiencies|technical\s+skills?|core\s+competencies)\s*$',
+        r"^(?:skills?|technologies|proficiencies|technical\s+skills?|core\s+competencies)\s*$",
     ],
     "projects": [
-        r'^(?:projects?|portfolio|personal\s+projects?|key\s+projects?)\s*$',
+        r"^(?:projects?|portfolio|personal\s+projects?|key\s+projects?)\s*$",
     ],
     "certifications": [
-        r'^(?:certifications?|licenses?|credentials?|certificates?)\s*$',
+        r"^(?:certifications?|licenses?|credentials?|certificates?)\s*$",
     ],
 }
 
@@ -93,9 +94,9 @@ _EDUCATION_KEYWORDS = {
 # ── Experience year extraction ──────────────────────────────────────────
 
 _EXP_PATTERNS = [
-    r'(\d+)\+?\s*years?\s+(?:of\s+)?(?:experience|exp)',
-    r'(\d+)\+?\s*yr',
-    r'(\d{4})\s*[-–]\s*(?:present|current|\d{4})',
+    r"(\d+)\+?\s*years?\s+(?:of\s+)?(?:experience|exp)",
+    r"(\d+)\+?\s*yr",
+    r"(\d{4})\s*[-–]\s*(?:present|current|\d{4})",
 ]
 
 
@@ -156,6 +157,7 @@ class ATSScanner:
         )
         response = self._llm.generate(prompt, temperature=0.1, max_tokens=1500)
         import json
+
         data = json.loads(response)
         return ATSScanResult(
             overall_score=data.get("overall_score", 0),
@@ -235,22 +237,22 @@ class ATSScanner:
                         for j in range(i + 1, min(i + 50, len(lines))):
                             next_stripped = lines[j].strip()
                             if next_stripped and any(
-                                re.match(p, next_stripped, re.I)
-                                for pats in _SECTION_PATTERNS.values()
-                                for p in pats
+                                re.match(p, next_stripped, re.I) for pats in _SECTION_PATTERNS.values() for p in pats
                             ):
                                 break
                             if next_stripped:
                                 content_lines.append(next_stripped)
 
                         content = "\n".join(content_lines)
-                        sections.append(ResumeSection(
-                            name=section_name,
-                            content=content,
-                            start_line=i,
-                            end_line=i + len(content_lines) + 1,
-                            word_count=len(content.split()),
-                        ))
+                        sections.append(
+                            ResumeSection(
+                                name=section_name,
+                                content=content,
+                                start_line=i,
+                                end_line=i + len(content_lines) + 1,
+                                word_count=len(content.split()),
+                            )
+                        )
                         break
 
         return sections
@@ -272,13 +274,13 @@ class ATSScanner:
             score -= 5  # Too long
 
         # Has contact info
-        if re.search(r'[\w.-]+@[\w.-]+\.\w+', text):
+        if re.search(r"[\w.-]+@[\w.-]+\.\w+", text):
             score += 5
-        if re.search(r'[\+]?[\d\-\(\)\s]{7,}', text):
+        if re.search(r"[\+]?[\d\-\(\)\s]{7,}", text):
             score += 3
 
         # Has bullet points (good for ATS)
-        if re.search(r'^[\s]*[-•*]\s', text, re.M):
+        if re.search(r"^[\s]*[-•*]\s", text, re.M):
             score += 5
 
         return min(100, max(0, score))
@@ -296,7 +298,7 @@ class ATSScanner:
                     pass
 
         # Also try date ranges
-        date_ranges = re.findall(r'(\d{4})\s*[-–]\s*(?:present|current|(\d{4}))', text, re.I)
+        date_ranges = re.findall(r"(\d{4})\s*[-–]\s*(?:present|current|(\d{4}))", text, re.I)
         current_year = 2026
         for start_str, end_str in date_ranges:
             try:
@@ -321,18 +323,55 @@ class ATSScanner:
         resume_lower = resume_text.lower()
 
         # Extract meaningful words from JD
-        jd_words = re.findall(r'\b[a-zA-Z]{3,}\b', job_description.lower())
+        jd_words = re.findall(r"\b[a-zA-Z]{3,}\b", job_description.lower())
         fillers = {
-            "the", "and", "for", "with", "this", "that", "will", "are",
-            "our", "your", "have", "been", "from", "they", "their",
-            "would", "could", "should", "about", "into", "more", "also",
-            "such", "each", "which", "these", "those", "than", "them",
-            "some", "were", "what", "when", "where", "who", "how", "all",
-            "any", "both", "few", "most", "other", "very", "just", "over",
+            "the",
+            "and",
+            "for",
+            "with",
+            "this",
+            "that",
+            "will",
+            "are",
+            "our",
+            "your",
+            "have",
+            "been",
+            "from",
+            "they",
+            "their",
+            "would",
+            "could",
+            "should",
+            "about",
+            "into",
+            "more",
+            "also",
+            "such",
+            "each",
+            "which",
+            "these",
+            "those",
+            "than",
+            "them",
+            "some",
+            "were",
+            "what",
+            "when",
+            "where",
+            "who",
+            "how",
+            "all",
+            "any",
+            "both",
+            "few",
+            "most",
+            "other",
+            "very",
+            "just",
+            "over",
         }
-        jd_keywords = list(dict.fromkeys(
-            w for w in jd_words if w not in fillers
-        ))
+        jd_keywords = list(dict.fromkeys(w for w in jd_words if w not in fillers))
 
         matched = [kw for kw in jd_keywords[:30] if kw in resume_lower]
         gaps = [kw for kw in jd_keywords[:30] if kw not in resume_lower]
@@ -349,7 +388,7 @@ class ATSScanner:
             issues.append("Resume is very long — consider trimming to 2 pages")
         if len(text) < 500:
             issues.append("Resume is very short — may lack sufficient detail")
-        if re.search(r'[^\x00-\x7F]', text):
+        if re.search(r"[^\x00-\x7F]", text):
             issues.append("Contains non-ASCII characters — may cause ATS issues")
         return issues
 
@@ -358,7 +397,7 @@ class ATSScanner:
         text_lower = text.lower()
 
         # No contact info
-        if not re.search(r'[\w.-]+@[\w.-]+\.\w+', text):
+        if not re.search(r"[\w.-]+@[\w.-]+\.\w+", text):
             issues.append("No email address found")
 
         # No experience section
@@ -370,17 +409,28 @@ class ATSScanner:
             issues.append("No skills section detected")
 
         # Passive voice indicators (too many)
-        passive_count = len(re.findall(
-            r'\b(?:was|were|been|being|is|are|am)\s+\w+ed\b', text_lower
-        ))
+        passive_count = len(re.findall(r"\b(?:was|were|been|being|is|are|am)\s+\w+ed\b", text_lower))
         if passive_count > 5:
             issues.append("Many passive voice constructions — prefer active voice")
 
         # Missing action verbs in experience
         action_verbs = [
-            "built", "developed", "implemented", "designed", "led", "managed",
-            "created", "improved", "increased", "reduced", "automated",
-            "delivered", "launched", "optimized", "scaled", "architected",
+            "built",
+            "developed",
+            "implemented",
+            "designed",
+            "led",
+            "managed",
+            "created",
+            "improved",
+            "increased",
+            "reduced",
+            "automated",
+            "delivered",
+            "launched",
+            "optimized",
+            "scaled",
+            "architected",
         ]
         has_action_verbs = any(v in text_lower for v in action_verbs)
         if not has_action_verbs and "experience" in [s.name for s in sections]:
@@ -406,7 +456,7 @@ class ATSScanner:
         if result.keyword_matches >= 10:
             strengths.append(f"Strong keyword matching ({result.keyword_matches} matches)")
 
-        if re.search(r'\b\d+%?\b', text):
+        if re.search(r"\b\d+%?\b", text):
             strengths.append("Contains quantified achievements")
 
         return strengths

@@ -1,4 +1,5 @@
 """Scheduled job functions — pipeline search and follow-up checks."""
+
 from __future__ import annotations
 
 import logging

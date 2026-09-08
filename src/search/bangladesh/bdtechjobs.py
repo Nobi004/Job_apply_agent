@@ -1,6 +1,7 @@
 """BDTechJobs scraper — async aiohttp with retry."""
+
 import logging
-from typing import List, Dict
+from typing import Dict, List
 
 from bs4 import BeautifulSoup
 
@@ -32,18 +33,22 @@ class BDTechJobsScraper(BaseScraper):
 
             link_el = listing.select_one("a[href]")
             href = link_el.get("href", "") if link_el else ""
-            if href and not href.startswith("http"):
+            if href and not str(href).startswith("http"):
                 href = f"https://bdtechjobs.com{href}"
 
             company_el = listing.select_one(".company, .employer")
             company = company_el.get_text(strip=True) if company_el else ""
 
-            results.append(self.normalize_job({
-                "title": title,
-                "company": company,
-                "location": "Bangladesh",
-                "url": href,
-                "remote": False,
-            }))
+            results.append(
+                self.normalize_job(
+                    {
+                        "title": title,
+                        "company": company,
+                        "location": "Bangladesh",
+                        "url": href,
+                        "remote": False,
+                    }
+                )
+            )
 
         return results

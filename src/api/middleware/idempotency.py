@@ -1,10 +1,11 @@
 """Idempotency key middleware for write operations."""
+
 from __future__ import annotations
 
 import hashlib
 import json
 import logging
-from typing import Callable, Optional
+from typing import Callable
 
 from fastapi import Request, Response
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -50,21 +51,21 @@ class IdempotencyMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next: Callable) -> Response:
         # Only handle idempotent methods
         if request.method not in _IDEMPOTENT_METHODS:
-            return await call_next(request)
+            return await call_next(request)  # type: ignore[no-any-return]
 
         # Skip excluded paths
         if request.url.path in _EXCLUDED_PATHS:
-            return await call_next(request)
+            return await call_next(request)  # type: ignore[no-any-return]
 
         # Check for idempotency key
         idempotency_key = request.headers.get("Idempotency-Key")
         if not idempotency_key:
-            return await call_next(request)
+            return await call_next(request)  # type: ignore[no-any-return]
 
         redis = self._get_redis_client(request)
         if not redis:
             # No Redis — process normally, no caching
-            return await call_next(request)
+            return await call_next(request)  # type: ignore[no-any-return]
 
         # Build cache key
         client_id = self._get_client_id(request)
@@ -94,12 +95,14 @@ class IdempotencyMiddleware(BaseHTTPMiddleware):
                     body += chunk if isinstance(chunk, bytes) else chunk.encode()
 
                 # Cache the response
-                cache_data = json.dumps({
-                    "body": body.decode("utf-8", errors="replace"),
-                    "status_code": response.status_code,
-                    "headers": dict(response.headers),
-                    "media_type": response.headers.get("content-type", "application/json"),
-                })
+                cache_data = json.dumps(
+                    {
+                        "body": body.decode("utf-8", errors="replace"),
+                        "status_code": response.status_code,
+                        "headers": dict(response.headers),
+                        "media_type": response.headers.get("content-type", "application/json"),
+                    }
+                )
                 redis.setex(cache_key, self.ttl, cache_data)
 
                 # Return a new response with the body
@@ -110,9 +113,9 @@ class IdempotencyMiddleware(BaseHTTPMiddleware):
                     media_type=response.headers.get("content-type", "application/json"),
                 )
 
-            return response
+            return response  # type: ignore[no-any-return]
 
         except Exception as e:
             logger.warning("Idempotency middleware error: %s", e)
             # Fail open — process the request normally
-            return await call_next(request)
+            return await call_next(request)  # type: ignore[no-any-return]

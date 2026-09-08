@@ -1,12 +1,13 @@
 """Dashboard analytics routes."""
+
 from fastapi import APIRouter, Depends
-from sqlalchemy.orm import Session
 from sqlalchemy import func
+from sqlalchemy.orm import Session
 
 from ...models.application import Application, ApplicationStatus
 from ...models.job import Job
 from ...models.networking import Contact, FollowUpSchedule
-from ..deps import get_db, get_current_user_id
+from ..deps import get_current_user_id, get_db
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
 
@@ -20,17 +21,25 @@ def get_dashboard_stats(
     total_jobs = db.query(Job).count()
     total_applications = db.query(Application).filter(Application.user_id == user_id).count()
     total_contacts = db.query(Contact).filter(Contact.user_id == user_id).count()
-    pending_followups = db.query(FollowUpSchedule).filter(
-        FollowUpSchedule.user_id == user_id,
-        FollowUpSchedule.status == "pending",
-    ).count()
+    pending_followups = (
+        db.query(FollowUpSchedule)
+        .filter(
+            FollowUpSchedule.user_id == user_id,
+            FollowUpSchedule.status == "pending",
+        )
+        .count()
+    )
 
     status_counts = {}
     for status in ApplicationStatus:
-        count = db.query(Application).filter(
-            Application.user_id == user_id,
-            Application.status == status,
-        ).count()
+        count = (
+            db.query(Application)
+            .filter(
+                Application.user_id == user_id,
+                Application.status == status,
+            )
+            .count()
+        )
         if count > 0:
             status_counts[status.value] = count
 
@@ -75,10 +84,14 @@ def get_pipeline_view(
 
     funnel = []
     for label, status in stages:
-        count = db.query(Application).filter(
-            Application.user_id == user_id,
-            Application.status == status,
-        ).count()
+        count = (
+            db.query(Application)
+            .filter(
+                Application.user_id == user_id,
+                Application.status == status,
+            )
+            .count()
+        )
         funnel.append({"stage": label, "count": count})
 
     return {"funnel": funnel}
@@ -90,19 +103,27 @@ def get_recent_activity(
     db: Session = Depends(get_db),
 ):
     """Get recent activity feed for current user."""
-    recent_apps = db.query(Application).filter(
-        Application.user_id == user_id,
-    ).order_by(Application.created_at.desc()).limit(10).all()
+    recent_apps = (
+        db.query(Application)
+        .filter(
+            Application.user_id == user_id,
+        )
+        .order_by(Application.created_at.desc())
+        .limit(10)
+        .all()
+    )
 
     activity = []
     for app in recent_apps:
         job = app.job
-        activity.append({
-            "type": "application",
-            "status": app.status.value if hasattr(app.status, "value") else app.status,
-            "job_title": job.title if job else "Unknown",
-            "company": job.company_name if job else "Unknown",
-            "created_at": app.created_at.isoformat() if app.created_at else None,
-        })
+        activity.append(
+            {
+                "type": "application",
+                "status": app.status.value if hasattr(app.status, "value") else app.status,
+                "job_title": job.title if job else "Unknown",
+                "company": job.company_name if job else "Unknown",
+                "created_at": app.created_at.isoformat() if app.created_at else None,
+            }
+        )
 
     return {"activity": activity}

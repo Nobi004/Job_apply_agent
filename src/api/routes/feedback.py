@@ -1,14 +1,16 @@
 """Feedback API Routes — match feedback and calibration."""
-from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, Field
+
 from typing import Optional
+
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from ...db import get_db
-from ...repositories.feedback_repo import FeedbackRepository
+from ...events.triggers import Events, event_bus
 from ...learning.calibration import CalibrationEngine
-from ...events.triggers import event_bus, Events
-from ..deps import get_current_user_id, get_current_candidate_id
+from ...repositories.feedback_repo import FeedbackRepository
+from ..deps import get_current_candidate_id, get_current_user_id
 
 router = APIRouter()
 

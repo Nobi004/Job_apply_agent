@@ -5,8 +5,8 @@ Provides high-level career intelligence like:
 - "Companies in fintech respond 40% faster"
 - "Tuesday 10am applications have 2x interview rate"
 """
+
 import logging
-from datetime import datetime, timedelta
 from typing import Dict, List
 
 from sqlalchemy.orm import Session
@@ -61,14 +61,12 @@ class CareerStrategyAgent:
             "feature_weights": weights,
             "improvement_suggestions": suggestions,
             "timing_recommendation": timing,
-            "action_items": self._generate_action_items(
-                overview, insights, suggestions
-            ),
+            "action_items": self._generate_action_items(overview, insights, suggestions),
         }
 
     def _source_insights(self, by_source: List[Dict]) -> List[str]:
         """Generate insights from source breakdown."""
-        insights = []
+        insights: list[str] = []
         if not by_source:
             return insights
 
@@ -100,21 +98,15 @@ class CareerStrategyAgent:
 
     def _quality_insights(self, quality_corr: Dict) -> List[str]:
         """Generate insights from quality correlation."""
-        insights = []
+        insights: list[str] = []
         if quality_corr.get("total_scored", 0) < 5:
             return insights
 
         advantage = quality_corr.get("score_advantage", 0)
         if advantage > 10:
-            insights.append(
-                f"Higher quality scores correlate with interviews "
-                f"(+{advantage:.0f} avg score advantage)"
-            )
+            insights.append(f"Higher quality scores correlate with interviews (+{advantage:.0f} avg score advantage)")
         elif advantage < -5:
-            insights.append(
-                "Quality scores don't yet correlate with outcomes — "
-                "the scoring model may need calibration"
-            )
+            insights.append("Quality scores don't yet correlate with outcomes — the scoring model may need calibration")
 
         return insights
 
@@ -129,13 +121,11 @@ class CareerStrategyAgent:
 
         if recent["applied"] > previous["applied"] * 1.5:
             insights.append(
-                f"Application volume increasing: "
-                f"{recent['applied']} this week vs {previous['applied']} last week"
+                f"Application volume increasing: {recent['applied']} this week vs {previous['applied']} last week"
             )
         elif recent["applied"] < previous["applied"] * 0.5:
             insights.append(
-                f"Application volume decreasing: "
-                f"{recent['applied']} this week vs {previous['applied']} last week"
+                f"Application volume decreasing: {recent['applied']} this week vs {previous['applied']} last week"
             )
 
         return insights

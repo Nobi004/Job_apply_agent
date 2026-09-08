@@ -1,4 +1,5 @@
 """Career intelligence API schemas."""
+
 from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel
@@ -6,6 +7,7 @@ from pydantic import BaseModel
 
 class AnalyticsResponse(BaseModel):
     """Career analytics response."""
+
     total_applications: int = 0
     by_status: Dict[str, int] = {}
     conversion_rates: Dict[str, float] = {}
@@ -15,6 +17,7 @@ class AnalyticsResponse(BaseModel):
 
 class StrategyResponse(BaseModel):
     """Career strategy response."""
+
     insights: List[str] = []
     action_items: List[str] = []
     summary: str = ""
@@ -23,6 +26,7 @@ class StrategyResponse(BaseModel):
 
 class RecommendationResponse(BaseModel):
     """Job recommendation response."""
+
     job_id: int
     title: str
     company: str
@@ -33,6 +37,7 @@ class RecommendationResponse(BaseModel):
 
 class InterviewProbabilityResponse(BaseModel):
     """Interview probability prediction response."""
+
     job_id: int
     probability: float
     confidence: str
@@ -42,6 +47,7 @@ class InterviewProbabilityResponse(BaseModel):
 
 class CareerGraphResponse(BaseModel):
     """Career graph response."""
+
     nodes: List[Dict[str, Any]] = []
     edges: List[Dict[str, Any]] = []
     skill_gaps: List[str] = []

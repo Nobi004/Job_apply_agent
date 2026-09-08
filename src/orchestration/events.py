@@ -3,6 +3,7 @@
 Decoupled event system for pipeline lifecycle, job status changes,
 and system notifications.
 """
+
 from __future__ import annotations
 
 import logging
@@ -69,7 +70,7 @@ class EventBus:
         """
         self._history.append(event)
         if len(self._history) > self._max_history:
-            self._history = self._history[-self._max_history:]
+            self._history = self._history[-self._max_history :]
 
         count = 0
         # Exact match handlers
@@ -94,9 +95,7 @@ class EventBus:
         """Shorthand to publish an event."""
         return self.publish(Event(event_type=event_type, data=data or {}, source=source))
 
-    def get_history(
-        self, event_type: Optional[str] = None, limit: int = 50
-    ) -> List[Event]:
+    def get_history(self, event_type: Optional[str] = None, limit: int = 50) -> List[Event]:
         """Get event history."""
         events = self._history
         if event_type:
