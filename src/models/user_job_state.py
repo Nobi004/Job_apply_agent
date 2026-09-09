@@ -2,7 +2,7 @@
 
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, UniqueConstraint
 
 from .base import Base
 
@@ -11,6 +11,7 @@ class UserJobState(Base):
     """Tracks a user's relationship with a specific job (seen, saved, ignored)."""
 
     __tablename__ = "user_job_states"
+    __table_args__ = (UniqueConstraint("user_id", "job_id", name="uq_user_job"),)
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
