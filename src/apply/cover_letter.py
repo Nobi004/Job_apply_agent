@@ -1,13 +1,55 @@
 from pathlib import Path
-from typing import Dict
+from typing import Dict, Optional
+
+
+def _candidate_signature(session=None, candidate_profile=None):
+    """Resolve candidate contact header/footer from CandidateProfile.
+
+    Prefers explicit candidate_profile, then DB lookup via EvidenceStore,
+    falls back to template placeholders without hardcoded PII.
+    """
+    try:
+        if candidate_profile is not None:
+            name = getattr(candidate_profile, "name", None) or "{{name}}"
+            email = getattr(candidate_profile, "email", None) or "{{email}}"
+            phone = getattr(candidate_profile, "phone", None) or "{{phone}}"
+            location = getattr(candidate_profile, "location", None) or ""
+            header = "  |  ".join(p for p in [location, phone, email] if p)
+            footer = "  |  ".join(p for p in [email, phone] if p)
+            return name, header or "{{location}}  |  {{phone}}  |  {{email}}", footer or "{{email}}  |  {{phone}}"
+        # DB-backed lookup via EvidenceStore
+        from src.candidate.evidence_store import EvidenceStore
+        from src.db import create_session as _create_session
+        from src.models.candidate import CandidateProfile
+
+        close_after = False
+        if session is None:
+            session = _create_session()
+            close_after = True
+        try:
+            prof = session.query(CandidateProfile).first()
+            if prof and getattr(prof, "email", None):
+                location = prof.location or ""
+                phone = prof.phone or ""
+                email = prof.email or ""
+                name = prof.name or "{{name}}"
+                header = "  |  ".join(p for p in [location, phone, email] if p)
+                footer = "  |  ".join(p for p in [email, phone] if p)
+                return name, header or "{{location}}  |  {{phone}}  |  {{email}}", footer or "{{email}}  |  {{phone}}"
+        finally:
+            if close_after:
+                session.close()
+    except Exception:
+        pass
+    return "{{name}}", "{{location}}  |  {{phone}}  |  {{email}}", "{{email}}  |  {{phone}}"
 
 
 class CoverLetterGenerator:
     BASE_DIR = Path(__file__).parent.parent.parent
     OUTPUT_DIR = BASE_DIR / "data" / "cover_letters"
 
-    TEMPLATE = """MD. MAHMUDUN NOBI
-Dhaka, Bangladesh  |  +880 1913-619685  |  mdmnb435@gmail.com
+    TEMPLATE = """{name}
+{contact_header}
 github.com/Nobi004  |  linkedin.com/in/nobi004
 
 {position}
@@ -24,10 +66,10 @@ I'm based in Bangladesh and fully available for remote work across time zones. H
 
 Thanks for reading.
 
-MD. MAHMUDUN NOBI
-mdmnb435@gmail.com  |  +880 1913-619685"""
+{name}
+{contact_footer}"""
 
-    def generate(self, job: Dict) -> str:
+    def generate(self, job: Dict, candidate_profile: Optional[object] = None) -> str:
         self.OUTPUT_DIR.mkdir(exist_ok=True)
 
         company = job.get("company", "Your Company")
@@ -37,7 +79,12 @@ mdmnb435@gmail.com  |  +880 1913-619685"""
         hook = self._get_hook(job, position, company)
         body = self._get_body(job)
 
+        name, contact_header, contact_footer = _candidate_signature(candidate_profile=candidate_profile)
+
         cover_letter = self.TEMPLATE.format(
+            name=name,
+            contact_header=contact_header,
+            contact_footer=contact_footer,
             position=position,
             company=company,
             location=location,

@@ -14,6 +14,7 @@ Usage:
 """
 
 import asyncio
+import os
 import sys
 from typing import Dict
 
@@ -26,7 +27,8 @@ async def run_daily() -> Dict:
     print("Job Search System — Personalized Daily Run")
     print("=" * 60)
 
-    init_models()
+    if "sqlite" in os.getenv("DATABASE_URL", "sqlite"):
+        init_models()
     session = create_session()
     try:
         from .search.service import PersonalizedSearchService
@@ -88,7 +90,8 @@ async def run_single_user(user_id: int):
     print(f"Job Search System — Run for User {user_id}")
     print("=" * 60)
 
-    init_models()
+    if "sqlite" in os.getenv("DATABASE_URL", "sqlite"):
+        init_models()
     session = create_session()
     try:
         from .search.service import PersonalizedSearchService
