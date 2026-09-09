@@ -1,0 +1,58 @@
+services:
+  - type: web
+    name: job-search-agent
+    runtime: python
+    plan: starter
+    buildCommand: pip install -r requirements.txt
+    startCommand: alembic upgrade head && uvicorn src.api.main:app --host 0.0.0.0 --port $PORT --workers 1 --limit-concurrency 100 --timeout-keep-alive 120
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: job-search-db
+          property: connectionString
+      - key: JWT_SECRET_KEY
+        sync: false
+      - key: SECRET_KEY
+        sync: false
+      - key: ENVIRONMENT
+        value: production
+      - key: CORS_ORIGINS
+        value: https://careeros.vercel.app,https://careeros.app
+      - key: BACKEND_URL
+        value: https://careeros-web.onrender.com
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        sync: false
+      - key: APIFY_TOKEN
+        sync: false
+
+  - type: cron
+    name: daily-job-search
+    runtime: python
+    plan: starter
+    schedule: "0 9 * * *"
+    buildCommand: pip install -r requirements.txt && npm install
+    startCommand: python -m src.main --search-only
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: job-search-db
+          property: connectionString
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        sync: false
+      - key: APIFY_TOKEN
+        sync: false
+
+databases:
+  - name: job-search-db
+    plan: starter
+    databaseName: jobsearch
+    user: jobsearch
