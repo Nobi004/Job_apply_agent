@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..models.application import Application, ApplicationStatus, ApplicationTrigger
@@ -19,7 +20,11 @@ class JobRepository:
         self.session = session
 
     def save(self, job_data: Dict[str, Any]) -> Optional[int]:
-        """Save a job from pipeline dict. Returns job ID or None if duplicate."""
+        """Save a job from pipeline dict. Returns job ID or None if duplicate.
+
+        Idempotent on url unique constraint: handles race where concurrent insert
+        raises IntegrityError by rolling back and returning existing.id.
+        """
         url = job_data.get("url", "")
         if not url:
             return None
@@ -32,9 +37,12 @@ class JobRepository:
         if isinstance(tags, list):
             tags = ",".join(tags)
 
+        # Support both 'company' (legacy pipeline) and 'company_name' (model field) keys
+        company_name = job_data.get("company_name") or job_data.get("company", "")
+
         job = Job(
             title=job_data.get("title", ""),
-            company_name=job_data.get("company", ""),
+            company_name=company_name,
             location=job_data.get("location", ""),
             url=url,
             source=job_data.get("source", ""),
@@ -59,9 +67,15 @@ class JobRepository:
             job.sponsorship_fit = fit.get("sponsorship_fit", 0)
             job.career_growth = fit.get("career_growth", 0)
 
-        self.session.add(job)
-        self.session.flush()
-        return job.id  # type: ignore[return-value]
+        try:
+            self.session.add(job)
+            self.session.flush()
+            self.session.commit()
+            return job.id  # type: ignore[return-value]
+        except IntegrityError:
+            self.session.rollback()
+            existing = self.session.query(Job).filter_by(url=job_data["url"]).first()
+            return existing.id if existing else None  # type: ignore[return-value]
 
     def get_by_url(self, url: str) -> Optional[Job]:
         """Get job by URL."""
