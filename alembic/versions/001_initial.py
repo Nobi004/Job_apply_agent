@@ -16,6 +16,15 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
+    bind = op.get_bind()
+    inspector = sa.inspect(bind) if bind is not None else None
+
+    def _has_table(name: str) -> bool:
+        try:
+            return inspector.has_table(name) if inspector is not None else False
+        except Exception:
+            return False
+
     # Users
     op.create_table(
         "users",
@@ -63,22 +72,41 @@ def upgrade() -> None:
         sa.Column("created_at", sa.DateTime, server_default=sa.func.now()),
     )
 
-    # Jobs
-    op.create_table(
-        "jobs",
-        sa.Column("id", sa.Integer, primary_key=True),
-        sa.Column("title", sa.String(500), nullable=False),
-        sa.Column("company_name", sa.String(255), nullable=False),
-        sa.Column("location", sa.String(255), nullable=True),
-        sa.Column("url", sa.String(2000), nullable=True),
-        sa.Column("source", sa.String(100), nullable=True),
-        sa.Column("description", sa.Text, nullable=True),
-        sa.Column("remote", sa.Boolean, nullable=True),
-        sa.Column("tags", sa.String(1000), nullable=True),
-        sa.Column("total_score", sa.Float, server_default="0"),
-        sa.Column("applied", sa.Boolean, server_default="0"),
-        sa.Column("created_at", sa.DateTime, server_default=sa.func.now()),
-    )
+    # Jobs - idempotent guard (duplicate-root 001 replay-safe)
+    if not _has_table("jobs"):
+        try:
+            op.create_table(
+                "jobs",
+                sa.Column("id", sa.Integer, primary_key=True),
+                sa.Column("title", sa.String(500), nullable=False),
+                sa.Column("company_name", sa.String(255), nullable=False),
+                sa.Column("location", sa.String(255), nullable=True),
+                sa.Column("url", sa.String(2000), nullable=True),
+                sa.Column("source", sa.String(100), nullable=True),
+                sa.Column("description", sa.Text, nullable=True),
+                sa.Column("remote", sa.Boolean, nullable=True),
+                sa.Column("tags", sa.String(1000), nullable=True),
+                sa.Column("total_score", sa.Float, server_default="0"),
+                sa.Column("applied", sa.Boolean, server_default="0"),
+                sa.Column("created_at", sa.DateTime, server_default=sa.func.now()),
+                checkfirst=True,
+            )
+        except TypeError:
+            op.create_table(
+                "jobs",
+                sa.Column("id", sa.Integer, primary_key=True),
+                sa.Column("title", sa.String(500), nullable=False),
+                sa.Column("company_name", sa.String(255), nullable=False),
+                sa.Column("location", sa.String(255), nullable=True),
+                sa.Column("url", sa.String(2000), nullable=True),
+                sa.Column("source", sa.String(100), nullable=True),
+                sa.Column("description", sa.Text, nullable=True),
+                sa.Column("remote", sa.Boolean, nullable=True),
+                sa.Column("tags", sa.String(1000), nullable=True),
+                sa.Column("total_score", sa.Float, server_default="0"),
+                sa.Column("applied", sa.Boolean, server_default="0"),
+                sa.Column("created_at", sa.DateTime, server_default=sa.func.now()),
+            )
 
     # Applications
     op.create_table(
@@ -98,18 +126,33 @@ def upgrade() -> None:
         sa.Column("updated_at", sa.DateTime, server_default=sa.func.now()),
     )
 
-    # Contacts
-    op.create_table(
-        "contacts",
-        sa.Column("id", sa.Integer, primary_key=True),
-        sa.Column("name", sa.String(255), nullable=False),
-        sa.Column("role", sa.String(255), nullable=True),
-        sa.Column("company_name", sa.String(255), nullable=True),
-        sa.Column("email", sa.String(255), nullable=True),
-        sa.Column("linkedin_url", sa.String(500), nullable=True),
-        sa.Column("notes", sa.Text, nullable=True),
-        sa.Column("created_at", sa.DateTime, server_default=sa.func.now()),
-    )
+    # Contacts - idempotent guard (duplicate-root replay-safe)
+    if not _has_table("contacts"):
+        try:
+            op.create_table(
+                "contacts",
+                sa.Column("id", sa.Integer, primary_key=True),
+                sa.Column("name", sa.String(255), nullable=False),
+                sa.Column("role", sa.String(255), nullable=True),
+                sa.Column("company_name", sa.String(255), nullable=True),
+                sa.Column("email", sa.String(255), nullable=True),
+                sa.Column("linkedin_url", sa.String(500), nullable=True),
+                sa.Column("notes", sa.Text, nullable=True),
+                sa.Column("created_at", sa.DateTime, server_default=sa.func.now()),
+                checkfirst=True,
+            )
+        except TypeError:
+            op.create_table(
+                "contacts",
+                sa.Column("id", sa.Integer, primary_key=True),
+                sa.Column("name", sa.String(255), nullable=False),
+                sa.Column("role", sa.String(255), nullable=True),
+                sa.Column("company_name", sa.String(255), nullable=True),
+                sa.Column("email", sa.String(255), nullable=True),
+                sa.Column("linkedin_url", sa.String(500), nullable=True),
+                sa.Column("notes", sa.Text, nullable=True),
+                sa.Column("created_at", sa.DateTime, server_default=sa.func.now()),
+            )
 
     # Policies
     op.create_table(

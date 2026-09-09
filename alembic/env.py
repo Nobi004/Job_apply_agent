@@ -16,6 +16,7 @@ from alembic import context
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
 from src.models.base import Base
+from src.models.event import DomainEvent  # ensure domain_events in Base.metadata
 
 # Import ALL models so Alembic can detect them for autogenerate
 from src.models.user import User, Subscription, AuditLog
