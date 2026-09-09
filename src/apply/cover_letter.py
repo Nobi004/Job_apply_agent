@@ -18,7 +18,6 @@ def _candidate_signature(session=None, candidate_profile=None):
             footer = "  |  ".join(p for p in [email, phone] if p)
             return name, header or "{{location}}  |  {{phone}}  |  {{email}}", footer or "{{email}}  |  {{phone}}"
         # DB-backed lookup via EvidenceStore
-        from src.candidate.evidence_store import EvidenceStore
         from src.db import create_session as _create_session
         from src.models.candidate import CandidateProfile
 
