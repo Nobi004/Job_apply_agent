@@ -15,11 +15,11 @@ def test_domain_event_in_metadata():
 
 
 def test_001_initial_idempotent_sqlite(tmp_path):
-    # 1) Static guard check: 001_initial.py must guard jobs/contacts with checkfirst or inspector.has_table
-    text = pathlib.Path("alembic/versions/001_initial.py").read_text(encoding="utf-8")
+    # 1) Static guard check: 001_canonical.py is the canonical root migration
+    text = pathlib.Path("alembic/versions/001_canonical.py").read_text(encoding="utf-8")
     has_checkfirst = "checkfirst" in text
     has_inspector_guard = "has_table" in text and "inspector" in text
-    assert has_checkfirst or has_inspector_guard, "001_initial.py missing checkfirst/inspector guard for jobs/contacts"
+    assert has_checkfirst or has_inspector_guard, "001_canonical.py missing checkfirst/inspector guard"
 
     # 2) Runtime idempotence: run alembic upgrade head twice on sqlite file -> second must not raise "already exists"
     from alembic.config import Config
