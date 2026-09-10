@@ -15,6 +15,15 @@ branch_labels = None
 depends_on = None
 
 
+def _has_table(name: str) -> bool:
+    bind = op.get_bind()
+    inspector = sa.inspect(bind) if bind is not None else None
+    try:
+        return inspector.has_table(name) if inspector is not None else False
+    except Exception:
+        return False
+
+
 def upgrade() -> None:
     # === Candidate Tables ===
     op.create_table(
@@ -233,18 +242,20 @@ def upgrade() -> None:
     )
 
     # === Networking Tables ===
-    op.create_table(
-        "contacts",
-        sa.Column("id", sa.Integer(), primary_key=True, autoincrement=True),
-        sa.Column("company_id", sa.Integer(), sa.ForeignKey("companies.id")),
-        sa.Column("name", sa.Text(), nullable=False),
-        sa.Column("role", sa.Text()),
-        sa.Column("email", sa.Text()),
-        sa.Column("linkedin_url", sa.Text()),
-        sa.Column("notes", sa.Text()),
-        sa.Column("last_contacted_at", sa.DateTime()),
-        sa.Column("created_at", sa.DateTime(), server_default=sa.func.now()),
-    )
+    # contacts — idempotent guard (replay-safe if 001_initial already created it)
+    if not _has_table("contacts"):
+        op.create_table(
+            "contacts",
+            sa.Column("id", sa.Integer(), primary_key=True, autoincrement=True),
+            sa.Column("company_id", sa.Integer(), sa.ForeignKey("companies.id")),
+            sa.Column("name", sa.Text(), nullable=False),
+            sa.Column("role", sa.Text()),
+            sa.Column("email", sa.Text()),
+            sa.Column("linkedin_url", sa.Text()),
+            sa.Column("notes", sa.Text()),
+            sa.Column("last_contacted_at", sa.DateTime()),
+            sa.Column("created_at", sa.DateTime(), server_default=sa.func.now()),
+        )
 
     op.create_table(
         "outreach_messages",
@@ -316,7 +327,8 @@ def downgrade() -> None:
     op.drop_table("agent_policies")
     op.drop_table("interviews")
     op.drop_table("outreach_messages")
-    op.drop_table("contacts")
+    if _has_table("contacts"):
+        op.drop_table("contacts")
     op.drop_table("application_documents")
     op.drop_table("application_events")
     op.drop_table("applications_v2")
