@@ -10,7 +10,7 @@ import sqlalchemy as sa
 
 # revision identifiers
 revision = "001"
-down_revision = None
+down_revision = "001_canonical"
 branch_labels = None
 depends_on = None
 

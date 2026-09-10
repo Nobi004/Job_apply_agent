@@ -1,14 +1,14 @@
 """Add company_name and discovery_source to contacts.
 
 Revision ID: 005
-Revises: 001
+Revises: 001_canonical
 Create Date: 2026-08-26
 """
 from alembic import op
 import sqlalchemy as sa
 
 revision = "005"
-down_revision = "001"
+down_revision = "001_canonical"
 branch_labels = None
 depends_on = None
 

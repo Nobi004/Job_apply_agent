@@ -11,7 +11,7 @@ import sqlalchemy as sa
 
 
 revision: str = '53004b20912e'
-down_revision: Union[str, None] = 'eafc90fcc5bc'
+down_revision: Union[str, None] = '005'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
@@ -71,7 +71,7 @@ def upgrade() -> None:
         sa.Column('opened', sa.Boolean(), nullable=False, server_default='0'),
         sa.Column('created_at', sa.DateTime(), nullable=True),
         sa.Column('updated_at', sa.DateTime(), nullable=True),
-        sa.ForeignKeyConstraint(['job_id'], ['jobs_v2.id']),
+        sa.ForeignKeyConstraint(['job_id'], ['jobs.id']),
         sa.PrimaryKeyConstraint('id'),
     )
     op.create_index('ix_user_job_states_user_id', 'user_job_states', ['user_id'], unique=False)
@@ -92,19 +92,19 @@ def upgrade() -> None:
     )
     op.create_index('ix_user_telegram_configs_user_id', 'user_telegram_configs', ['user_id'], unique=True)
 
-    # ── New columns on jobs_v2 ────────────────────────────────────────
+    # ── New columns on jobs ────────────────────────────────────────
 
-    op.add_column('jobs_v2', sa.Column('first_seen_at', sa.DateTime(), nullable=True))
-    op.add_column('jobs_v2', sa.Column('last_seen_at', sa.DateTime(), nullable=True))
-    op.add_column('jobs_v2', sa.Column('times_seen', sa.Integer(), nullable=True, server_default='0'))
+    op.add_column('jobs', sa.Column('first_seen_at', sa.DateTime(), nullable=True))
+    op.add_column('jobs', sa.Column('last_seen_at', sa.DateTime(), nullable=True))
+    op.add_column('jobs', sa.Column('times_seen', sa.Integer(), nullable=True, server_default='0'))
 
 
 def downgrade() -> None:
-    # ── Remove new columns from jobs_v2 ───────────────────────────────
+    # ── Remove new columns from jobs ───────────────────────────────
 
-    op.drop_column('jobs_v2', 'times_seen')
-    op.drop_column('jobs_v2', 'last_seen_at')
-    op.drop_column('jobs_v2', 'first_seen_at')
+    op.drop_column('jobs', 'times_seen')
+    op.drop_column('jobs', 'last_seen_at')
+    op.drop_column('jobs', 'first_seen_at')
 
     # ── Drop new tables ───────────────────────────────────────────────
 
