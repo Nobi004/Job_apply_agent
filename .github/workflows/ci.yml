@@ -107,7 +107,7 @@ jobs:
           docker rm -f test-web
 
       - name: Build frontend image
-        run: docker build -f Dockerfile.frontend -t careeros-frontend:ci .
+        run: docker build -f frontend/Dockerfile -t careeros-frontend:ci frontend/
 
   # ── Integration Test ──────────────────────────────────────────────────
   integration:
