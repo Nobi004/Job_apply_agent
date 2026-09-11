@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from typing import Callable
 
 from fastapi import Request, Response
@@ -33,6 +34,11 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         return getattr(request.app.state, "redis", None)
 
     async def dispatch(self, request: Request, call_next: Callable) -> Response:
+        # Tests share one app + one limiter across the whole suite, so the
+        # global quota would trip on suite speed alone. Bypass when testing.
+        if os.getenv("TESTING", "false").lower() == "true":
+            return await call_next(request)  # type: ignore[no-any-return]
+
         client_ip = self._get_client_ip(request)
         key = f"rate_limit:{client_ip}"
 

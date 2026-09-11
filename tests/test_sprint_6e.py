@@ -22,6 +22,20 @@ from src.ai.salary_intel import SalaryIntelligence, SalaryEstimate
 from src.ai.company_research import CompanyResearcher, CompanyProfile
 
 
+def _browser_available() -> bool:
+    # Skip browser tests where Playwright browsers were never downloaded (CI).
+    try:
+        from playwright.sync_api import sync_playwright
+
+        with sync_playwright() as p:
+            return os.path.exists(p.chromium.executable_path)
+    except Exception:
+        return False
+
+
+requires_browser = pytest.mark.skipif(not _browser_available(), reason="Playwright browser not installed")
+
+
 # ─────────────────────────────────────────────────────
 # Sample HTML for new ATS platforms
 # ─────────────────────────────────────────────────────
@@ -301,6 +315,7 @@ class TestFormFiller:
         result = filler._fill_dict(answers, schema)
         assert result["filled"] == 2
 
+    @requires_browser
     def test_sync_wrapper(self):
         result = fill_form_sync("http://example.com", {"name": "Test"}, headless=True)
         assert result["method"] in ("dict", "browser")

@@ -4,6 +4,8 @@ import pytest
 
 # Set JWT_SECRET_KEY before any auth imports
 os.environ.setdefault("JWT_SECRET_KEY", "test-secret-key-for-testing-only-32chars!")
+# Disable global rate limiting: all tests share one app/limiter instance
+os.environ.setdefault("TESTING", "true")
 
 from fastapi.testclient import TestClient
 from src.db import get_engine, init_models, create_session
