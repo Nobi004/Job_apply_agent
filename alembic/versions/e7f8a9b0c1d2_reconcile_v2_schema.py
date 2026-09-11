@@ -28,10 +28,25 @@ status_enum = sa.Enum(ApplicationStatus, name="applicationstatus")
 
 
 def _repoint_fk(table, column, old_name, new_name, referent, ondelete):
-    """Drop an FK and recreate it against another table (batch = PG+sqlite)."""
+    """Drop an FK and recreate it against another table.
+
+    Migrations run against PostgreSQL in production; SQLite schemas come
+    from create_all, so on SQLite we only add the new FK (batch drops by
+    PG auto-name cannot work there, and batch failures surface at block
+    exit where try/except cannot catch them).
+    """
+    bind = op.get_bind()
+    if bind.dialect.name == "sqlite":
+        with op.batch_alter_table(table) as batch:
+            batch.create_foreign_key(
+                new_name, referent, [column], ["id"], ondelete=ondelete
+            )
+        return
     with op.batch_alter_table(table) as batch:
         batch.drop_constraint(old_name, type_="foreignkey")
-        batch.create_foreign_key(new_name, referent, [column], ["id"], ondelete=ondelete)
+        batch.create_foreign_key(
+            new_name, referent, [column], ["id"], ondelete=ondelete
+        )
 
 
 def upgrade() -> None:
