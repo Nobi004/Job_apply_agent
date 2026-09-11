@@ -36,7 +36,9 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next: Callable) -> Response:
         # Tests share one app + one limiter across the whole suite, so the
         # global quota would trip on suite speed alone. Bypass when testing.
-        if os.getenv("TESTING", "false").lower() == "true":
+        # (Accepts "1": 19 phase6/7/8 test modules set TESTING=1 at import,
+        # which overwrites conftest's default long before any request runs.)
+        if os.getenv("TESTING", "false").lower() in ("true", "1", "yes", "on"):
             return await call_next(request)  # type: ignore[no-any-return]
 
         client_ip = self._get_client_ip(request)
