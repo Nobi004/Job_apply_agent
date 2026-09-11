@@ -91,11 +91,11 @@ jobs:
 
       - name: Smoke test — import check
         run: |
-          docker run --rm careeros-web:ci python -c "from src.api.main import app; print('Routes:', len(app.routes))"
+          docker run --rm -e JWT_SECRET_KEY=ci-test-secret-key-32chars-minimum! careeros-web:ci python -c "from src.api.main import app; print('Routes:', len(app.routes))"
 
       - name: Smoke test — config validation
         run: |
-          docker run --rm careeros-web:ci python -c "from src.config import Settings; print('Config OK')"
+          docker run --rm -e JWT_SECRET_KEY=ci-test-secret-key-32chars-minimum! careeros-web:ci python -c "from src.config import Settings; print('Config OK')"
 
       - name: Smoke test — container health check
         run: |

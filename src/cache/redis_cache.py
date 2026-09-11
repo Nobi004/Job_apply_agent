@@ -149,4 +149,4 @@ class RedisCache:
     def make_key(*parts: str) -> str:
         """Create a cache key from parts."""
         raw = ":".join(str(p) for p in parts)
-        return hashlib.md5(raw.encode()).hexdigest()[:16]
+        return hashlib.md5(raw.encode(), usedforsecurity=False).hexdigest()[:16]
