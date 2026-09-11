@@ -69,6 +69,14 @@ git add docs/superpowers/plans/2026-09-11-auth-overhaul.md
 git commit -m "docs(auth): record tunnel signup root cause"
 ```
 
+> **Task 1 findings (executed):** Direct `POST /auth/register` → 201; same request via
+> Next.js proxy `/api/auth/register` → 500 with `ECONNREFUSED 127.0.0.1:8000` in frontend
+> logs. Root cause: `BACKEND_URL` is baked into the routes manifest at `npm run build`
+> time and the Docker build runs without it, so the `http://localhost:8000` fallback is
+> baked in. Fix in Task 10: pass `BACKEND_URL` as a build arg. Auth UI files:
+> `app/(auth)/login/page.tsx`, `app/(auth)/signup/page.tsx`, `app/(auth)/layout.tsx`,
+> `components/auth/AuthForm.tsx`, `lib/auth.tsx`, `lib/api.ts`.
+
 ### Task 2: Session tables migration
 
 **Files:**
