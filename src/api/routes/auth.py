@@ -410,6 +410,100 @@ def reset_password(data: ResetRequest, request: Request, db: Session = Depends(g
     return {"detail": "Password reset. Please log in again."}
 
 
+@router.get("/google/login")
+def google_login(request: Request):
+    """Start Google OIDC login (redirects to Google)."""
+    import os
+
+    from fastapi.responses import RedirectResponse
+
+    from ...auth.oauth_google import _code_challenge, build_authorize_url, create_state_token
+
+    client_id = os.getenv("GOOGLE_CLIENT_ID", "")
+    redirect_uri = os.getenv("GOOGLE_REDIRECT_URI", "")
+    if not client_id or not redirect_uri:
+        raise HTTPException(status_code=501, detail="Google login is not configured")
+    state, nonce, verifier = create_state_token()
+    url = build_authorize_url(client_id, redirect_uri, state, nonce, _code_challenge(verifier))
+    return RedirectResponse(url=url, status_code=302)
+
+
+@router.get("/google/callback")
+def google_callback(request: Request, response: Response, db: Session = Depends(get_db)):
+    """Google OIDC callback: verify, link-or-create, set session, redirect."""
+    import os
+    import secrets
+
+    from fastapi.responses import RedirectResponse
+
+    from ...auth import decode_access_token
+    from ...auth.oauth_google import OAuthError, exchange_code, verify_id_token
+
+    client_ip = request.client.host if request.client else "unknown"
+    frontend_url = os.getenv("FRONTEND_URL", "http://localhost:3000").rstrip("/")
+    params = request.query_params
+    state, code = params.get("state", ""), params.get("code", "")
+    state_payload = decode_access_token(state) if state else None
+    if (
+        not state_payload
+        or state_payload.get("purpose") != "oauth_state"
+        or not code
+        or "nonce" not in state_payload
+        or "cv" not in state_payload
+    ):
+        raise HTTPException(status_code=400, detail="Invalid OAuth state")
+    redirect_uri = os.getenv("GOOGLE_REDIRECT_URI", "")
+    try:
+        tokens = exchange_code(code, redirect_uri, state_payload["cv"])
+        profile = verify_id_token(tokens["id_token"], state_payload["nonce"])
+    except (OAuthError, KeyError):
+        raise HTTPException(status_code=400, detail="Google authentication failed")
+
+    user = db.query(User).filter(User.email == profile.email).first()
+    if user is None:
+        if not profile.email_verified:
+            raise HTTPException(status_code=403, detail="Google email is not verified")
+        user = User(
+            email=profile.email,
+            username=profile.email.split("@")[0] + secrets.token_hex(3),
+            hashed_password=hash_password(secrets.token_hex(32)),
+            full_name=profile.name,
+            email_verified_at=_now(),
+            google_sub=profile.sub,
+        )
+        db.add(user)
+        db.flush()
+        db.add(Subscription(user_id=user.id, plan="free", max_applications_per_month=20))
+        db.add(CandidateProfile(user_id=user.id, name=profile.name or profile.email, email=profile.email))
+        _audit(db, user.id, "auth.google_signup", client_ip)
+    elif user.google_sub and user.google_sub != profile.sub:
+        raise HTTPException(status_code=403, detail="Google account mismatch")
+    elif not user.google_sub:
+        # Link only when Google attests the email; otherwise an attacker
+        # could claim any address with an unverified Google account.
+        if not profile.email_verified:
+            raise HTTPException(status_code=403, detail="Google email is not verified")
+        user.google_sub = profile.sub  # type: ignore[assignment]
+        if not user.email_verified_at:
+            user.email_verified_at = _now()  # type: ignore[assignment]
+        _audit(db, user.id, "auth.google_link", client_ip)
+    if not user.is_active:
+        raise HTTPException(status_code=403, detail="Account is deactivated")
+    pair = create_token_pair(
+        db,
+        user.id,  # type: ignore[arg-type]
+        client_ip,
+        request.headers.get("user-agent", ""),
+    )
+    _set_session_cookies(response, pair)
+    _audit(db, user.id, "auth.google_login", client_ip)
+    db.commit()
+    redirect = RedirectResponse(url=f"{frontend_url}/", status_code=302)
+    for value in response.headers.getlist("set-cookie"):
+        redirect.headers.append("set-cookie", value)
+    return redirect
+
+
 @router.post("/refresh", response_model=TokenResponse)
 def refresh(
     request: Request,

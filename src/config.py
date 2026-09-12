@@ -41,6 +41,12 @@ class Settings(BaseSettings):
     telegram_bot_token: str = Field("", alias="TELEGRAM_BOT_TOKEN")
     telegram_bot_username: str = Field("", alias="TELEGRAM_BOT_USERNAME")
 
+    # Google OAuth
+    google_client_id: str = Field("", alias="GOOGLE_CLIENT_ID")
+    google_client_secret: str = Field("", alias="GOOGLE_CLIENT_SECRET")
+    google_redirect_uri: str = Field("", alias="GOOGLE_REDIRECT_URI")
+    frontend_url: str = Field("http://localhost:3000", alias="FRONTEND_URL")
+
     # CORS
     cors_origins: str = Field("http://localhost:3000", alias="CORS_ORIGINS")
 

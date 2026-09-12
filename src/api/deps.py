@@ -103,6 +103,8 @@ def get_current_user_id(
     payload = decode_access_token(token)
     if not payload:
         raise HTTPException(status_code=401, detail="Invalid or expired token")
+    if payload.get("purpose", "access") != "access":
+        raise HTTPException(status_code=401, detail="Invalid or expired token")
 
     user_id = payload.get("sub")
     if not user_id:
@@ -136,6 +138,8 @@ def get_current_user(
 
     payload = decode_access_token(token)
     if not payload:
+        raise HTTPException(status_code=401, detail="Invalid or expired token")
+    if payload.get("purpose", "access") != "access":
         raise HTTPException(status_code=401, detail="Invalid or expired token")
 
     user_id = payload.get("sub")
