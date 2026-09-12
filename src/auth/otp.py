@@ -1,4 +1,5 @@
 """Email OTP service — issue/verify one-time codes (hashed at rest)."""
+
 from __future__ import annotations
 
 import hashlib
