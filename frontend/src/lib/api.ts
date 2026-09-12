@@ -36,6 +36,7 @@ async function apiFetch<T>(
     const res = await fetch(`${API_BASE}${path}`, {
       ...options,
       headers,
+      credentials: "include",
       signal: controller.signal,
     });
 
@@ -51,7 +52,15 @@ async function apiFetch<T>(
 
     if (!res.ok) {
       const error = await res.json().catch(() => ({ detail: "Request failed" }));
-      throw new Error(error.detail || `API error: ${res.status}`);
+      const detail = error.detail;
+      const message =
+        typeof detail === "string" ? detail : detail?.message || `API error: ${res.status}`;
+      const err = new Error(message) as Error & { resend?: boolean; status?: number };
+      if (detail && typeof detail === "object") {
+        err.resend = detail.resend === true;
+      }
+      err.status = res.status;
+      throw err;
     }
 
     if (res.status === 204) return undefined as T;
@@ -75,8 +84,50 @@ export interface User {
 export interface TokenResponse {
   access_token: string;
   token_type: string;
+  refresh_token?: string;
   user: User;
   candidate_id?: number;
+}
+
+export async function verifyEmail(code: string): Promise<{ detail: string }> {
+  return apiFetch<{ detail: string }>("/auth/verify", {
+    method: "POST",
+    body: JSON.stringify({ code }),
+  });
+}
+
+export async function resendCode(): Promise<{ detail: string }> {
+  return apiFetch<{ detail: string }>("/auth/resend", {
+    method: "POST",
+  });
+}
+
+export async function forgotPassword(email: string): Promise<{ detail: string }> {
+  return apiFetch<{ detail: string }>("/auth/forgot", {
+    method: "POST",
+    body: JSON.stringify({ email }),
+  });
+}
+
+export async function resetPassword(data: {
+  email: string;
+  code: string;
+  new_password: string;
+}): Promise<{ detail: string }> {
+  return apiFetch<{ detail: string }>("/auth/reset", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function logoutEverywhere(): Promise<{ detail: string }> {
+  return apiFetch<{ detail: string }>("/auth/logout-everywhere", {
+    method: "POST",
+  });
+}
+
+export function googleLoginUrl(): string {
+  return `${API_BASE}/auth/google/login`;
 }
 
 export async function register(data: {

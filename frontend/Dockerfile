@@ -10,7 +10,10 @@ RUN npm ci
 # Copy source
 COPY . .
 
-# Build
+# Build (BACKEND_URL is baked into the routes manifest at build time,
+# so it must be present here — not just at runtime).
+ARG BACKEND_URL=http://web:8000
+ENV BACKEND_URL=$BACKEND_URL
 RUN npm run build
 
 # Runtime stage

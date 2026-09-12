@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import AuthForm from "@/components/auth/AuthForm";
 import { useAuth } from "@/lib/auth";
+import { googleLoginUrl, resendCode } from "@/lib/api";
 
 export default function SignupPage() {
   const { register } = useAuth();
@@ -25,7 +26,8 @@ export default function SignupPage() {
         data.password,
         data.fullName
       );
-      router.push("/career-home");
+      await resendCode();
+      router.push("/verify");
     } catch (err: any) {
       setError(err.message || "Registration failed");
     }
@@ -38,6 +40,19 @@ export default function SignupPage() {
       </h2>
 
       <AuthForm mode="signup" onSubmit={handleSubmit} error={error} />
+
+      <div className="flex items-center gap-3 my-6">
+        <div className="flex-1 h-px bg-white/10" />
+        <span className="text-white/30 text-xs">or</span>
+        <div className="flex-1 h-px bg-white/10" />
+      </div>
+
+      <a
+        href={googleLoginUrl()}
+        className="block text-center w-full py-3 bg-white/10 text-white rounded-lg font-medium hover:bg-white/15 transition-colors"
+      >
+        Continue with Google
+      </a>
 
       <p className="text-center text-white/40 text-sm mt-6">
         Already have an account?{" "}

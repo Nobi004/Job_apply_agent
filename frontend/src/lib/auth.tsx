@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
-import { User, getMe, login as apiLogin, register as apiRegister, setToken, getToken, removeToken } from "./api";
+import { User, getMe, login as apiLogin, register as apiRegister, removeToken } from "./api";
 
 interface AuthContextType {
   user: User | null;
@@ -34,21 +34,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const token = getToken();
-    if (token) {
-      setCandidateIdState(getCandidateId());
-      getMe()
-        .then(setUser)
-        .catch(() => removeToken())
-        .finally(() => setLoading(false));
-    } else {
-      setLoading(false);
-    }
+    setCandidateIdState(getCandidateId());
+    getMe()
+      .then(setUser)
+      .catch(() => {
+        removeToken();
+        setUser(null);
+      })
+      .finally(() => setLoading(false));
   }, []);
 
   const login = useCallback(async (email: string, password: string) => {
     const res = await apiLogin({ email, password });
-    setToken(res.access_token);
     setUser(res.user);
     if (res.candidate_id) {
       setCandidateId(res.candidate_id);
@@ -64,7 +61,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         password,
         full_name: fullName,
       });
-      setToken(res.access_token);
       setUser(res.user);
       if (res.candidate_id) {
         setCandidateId(res.candidate_id);
@@ -75,6 +71,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const logout = useCallback(() => {
+    fetch("/api/auth/logout", { method: "POST", credentials: "include" }).catch(() => {});
     removeToken();
     setCandidateId(null);
     setCandidateIdState(null);

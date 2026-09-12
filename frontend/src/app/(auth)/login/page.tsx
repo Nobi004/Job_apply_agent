@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import AuthForm from "@/components/auth/AuthForm";
 import { useAuth } from "@/lib/auth";
+import { googleLoginUrl } from "@/lib/api";
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -20,6 +21,10 @@ export default function LoginPage() {
       await login(data.email, data.password);
       router.push("/career-home");
     } catch (err: any) {
+      if (err.resend) {
+        router.push("/verify");
+        return;
+      }
       setError(err.message || "Login failed");
     }
   };
@@ -29,6 +34,28 @@ export default function LoginPage() {
       <h2 className="text-xl font-semibold text-white mb-6">Welcome back</h2>
 
       <AuthForm mode="login" onSubmit={handleSubmit} error={error} />
+
+      <p className="text-center text-sm mt-4">
+        <Link
+          href="/forgot"
+          className="text-white/40 hover:text-white/60 transition-colors"
+        >
+          Forgot password?
+        </Link>
+      </p>
+
+      <div className="flex items-center gap-3 my-6">
+        <div className="flex-1 h-px bg-white/10" />
+        <span className="text-white/30 text-xs">or</span>
+        <div className="flex-1 h-px bg-white/10" />
+      </div>
+
+      <a
+        href={googleLoginUrl()}
+        className="block text-center w-full py-3 bg-white/10 text-white rounded-lg font-medium hover:bg-white/15 transition-colors"
+      >
+        Continue with Google
+      </a>
 
       <p className="text-center text-white/40 text-sm mt-6">
         Don&apos;t have an account?{" "}
