@@ -34,6 +34,9 @@ EXPOSE 3000
 
 ENV PORT=3000
 ENV NODE_ENV=production
+# Docker injects HOSTNAME=<container-id>; Next.js would bind only that
+# single IP. Force all interfaces so healthchecks and port maps work.
+ENV HOSTNAME=0.0.0.0
 ENV BACKEND_URL=http://web:8000
 
 CMD ["node", "server.js"]
