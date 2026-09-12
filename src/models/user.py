@@ -19,6 +19,11 @@ class User(Base):
     full_name = Column(String(255), default="")
     is_active = Column(Boolean, default=True)
     is_admin = Column(Boolean, default=False)
+    email_verified_at = Column(DateTime, nullable=True)
+    failed_login_count = Column(Integer, default=0)
+    locked_until = Column(DateTime, nullable=True)
+    password_changed_at = Column(DateTime, nullable=True)
+    google_sub = Column(String(255), nullable=True, unique=True, index=True)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     updated_at = Column(
         DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc)

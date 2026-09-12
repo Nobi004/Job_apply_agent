@@ -4,6 +4,8 @@ import os
 os.environ.setdefault("JWT_SECRET_KEY", "test-secret-key-for-testing-only-32chars!")
 os.environ.setdefault("TESTING", "true")
 
+from datetime import datetime, timezone
+
 import pytest
 import sqlalchemy as sa
 from alembic.config import Config
@@ -108,3 +110,88 @@ def test_reuse_revokes_family_and_audit(db_session):
         .count()
         == 1
     )
+
+
+def _clear_overrides():
+    from src.api.main import app
+
+    app.dependency_overrides.clear()
+
+
+def test_cookie_auth_accepted(client):
+    _clear_overrides()
+    client.cookies.set("careeros_at", client.user_token)
+    assert client.get("/auth/me").status_code == 200
+
+
+def test_bearer_still_works(client):
+    from tests.conftest import auth_header
+
+    _clear_overrides()
+    assert client.get("/auth/me", headers=auth_header(client.user_token)).status_code == 200
+
+
+def test_require_verified_unit():
+    from types import SimpleNamespace
+
+    from fastapi import HTTPException
+
+    from src.api.deps import require_verified
+
+    with pytest.raises(HTTPException) as exc:
+        require_verified(SimpleNamespace(email_verified_at=None))
+    assert exc.value.status_code == 403
+    user = SimpleNamespace(email_verified_at=datetime.now(timezone.utc))
+    assert require_verified(user) is user
+
+
+def test_changed_password_invalidates_old_tokens(client):
+    import time
+
+    from src.auth import create_access_token
+    from src.db import create_session
+    from src.models.user import User
+    from tests.conftest import auth_header
+
+    _clear_overrides()
+    db = create_session()
+    user = db.query(User).filter(User.id == client.user_id).first()
+    user.password_changed_at = datetime.now(timezone.utc)
+    db.commit()
+    db.close()
+
+    time.sleep(0.01)
+    fresh = create_access_token({"sub": str(client.user_id)})
+    assert client.get("/auth/me", headers=auth_header(fresh)).status_code == 200
+
+    import time as _time
+
+    stale = create_access_token({"sub": str(client.user_id), "iat": int(_time.time()) - 3600})
+    assert client.get("/auth/me", headers=auth_header(stale)).status_code == 401
+
+
+def test_origin_rejected_for_cookie_mutation():
+    from fastapi import HTTPException
+    from starlette.requests import Request
+
+    from src.api.deps import _assert_same_origin
+
+    def req_with_origin(origin):
+        headers = [(b"origin", origin.encode())] if origin else []
+        return Request(
+            {
+                "type": "http",
+                "method": "POST",
+                "headers": headers,
+                "query_string": b"",
+                "server": ("test", 80),
+                "scheme": "http",
+                "path": "/",
+            }
+        )
+
+    with pytest.raises(HTTPException) as exc:
+        _assert_same_origin(req_with_origin("https://evil.com"))
+    assert exc.value.status_code == 403
+    _assert_same_origin(req_with_origin(None))
+    _assert_same_origin(req_with_origin("http://localhost:3000"))
