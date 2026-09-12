@@ -478,7 +478,7 @@ def google_callback(request: Request, response: Response, db: Session = Depends(
         logger.warning("google code exchange failed: %s", e)
         raise HTTPException(status_code=400, detail="Google authentication failed at token exchange.")
     try:
-        profile = verify_id_token(tokens["id_token"], state_payload["nonce"])
+        profile = verify_id_token(tokens["id_token"], state_payload["nonce"], tokens.get("access_token"))
     except (OAuthError, KeyError) as e:
         logger.warning("google ID token invalid: %s", e)
         raise HTTPException(status_code=400, detail="Google authentication failed at verification.")

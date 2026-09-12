@@ -112,17 +112,16 @@ def _signing_key(kid: str):
     raise OAuthError("signing key not found")
 
 
-def verify_id_token(id_token: str, nonce: str) -> GoogleProfile:
-    """Verify signature, aud, iss, expiry, and nonce. Raises OAuthError."""
+def verify_id_token(id_token: str, nonce: str, access_token: str | None = None) -> GoogleProfile:
+    """Verify signature, aud, iss, expiry, at_hash binding, and nonce. Raises OAuthError."""
+    decode_kwargs: dict = {"algorithms": ["RS256"], "audience": _client_id()}
+    # Google includes at_hash; jose requires the access token to check it.
+    if access_token is not None:
+        decode_kwargs["access_token"] = access_token
     try:
         headers = jwt.get_unverified_headers(id_token)
         key = _signing_key(headers.get("kid", ""))
-        claims = jwt.decode(
-            id_token,
-            key,
-            algorithms=["RS256"],
-            audience=_client_id(),
-        )
+        claims = jwt.decode(id_token, key, **decode_kwargs)
     except JWTError as e:
         raise OAuthError(f"ID token invalid: {e}")
     if claims.get("iss") not in GOOGLE_ISSUERS:
