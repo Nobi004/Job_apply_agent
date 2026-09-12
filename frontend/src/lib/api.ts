@@ -45,7 +45,18 @@ async function apiFetch<T>(
     if (res.status === 401) {
       removeToken();
       if (typeof window !== "undefined") {
-        window.location.href = "/login";
+        // Never redirect when already on a public page: assigning the
+        // same URL reloads the page, remounts the auth provider, refires
+        // getMe, and loops forever — flooding the API into rate limits.
+        const path = window.location.pathname;
+        const isPublic =
+          path === "/" ||
+          ["/login", "/signup", "/verify", "/forgot", "/reset", "/callback"].some(
+            (p) => path === p || path.startsWith(p + "/")
+          );
+        if (!isPublic) {
+          window.location.href = "/login";
+        }
       }
       throw new Error("Unauthorized");
     }
