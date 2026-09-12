@@ -2,22 +2,26 @@
 
 Tests resume generation, cover letter generation, and download endpoints.
 """
+
 import os
+from datetime import datetime, timezone
+from unittest.mock import MagicMock, patch
+
 import pytest
-from unittest.mock import patch, MagicMock, AsyncMock
 
 os.environ.setdefault("JWT_SECRET_KEY", "test-secret-key-for-testing-only-32chars!")
 
 from fastapi.testclient import TestClient
-from src.db import get_engine, create_session
+
+from src.api.deps import get_current_candidate_id, get_current_user, get_current_user_id, get_db
+from src.api.main import app
+from src.auth import create_access_token, hash_password
+from src.db import create_session, get_engine
+from src.models.application import Application, ApplicationStatus
 from src.models.base import Base
-from src.models.user import User, Subscription
 from src.models.candidate import CandidateProfile
 from src.models.job import Job
-from src.models.application import Application, ApplicationStatus
-from src.api.main import app
-from src.api.deps import get_db, get_current_user, get_current_user_id, get_current_candidate_id
-from src.auth import hash_password, create_access_token
+from src.models.user import Subscription, User
 
 
 def _auth(token):
@@ -36,6 +40,7 @@ def _setup():
         hashed_password=hash_password("test123"),
         full_name="Doc User",
         is_active=True,
+        email_verified_at=datetime.now(timezone.utc),
     )
     db.add(user)
     db.flush()
@@ -191,6 +196,7 @@ class TestDocumentDownload:
         db.close()
 
         import tempfile
+
         with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as f:
             f.write(b"%PDF-1.4 fake content")
             temp_path = f.name
@@ -214,6 +220,7 @@ class TestDocumentDownload:
         client, token, user_id, job_id = _setup()
 
         import tempfile
+
         with tempfile.NamedTemporaryFile(suffix=".txt", delete=False, mode="w") as f:
             f.write("Dear Hiring Manager,\n\nI am writing to apply...")
             temp_path = f.name

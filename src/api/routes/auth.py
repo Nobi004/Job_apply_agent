@@ -1,9 +1,15 @@
-"""Authentication routes — register, login, sessions, current user."""
+"""Authentication routes — register, login, sessions, verification, current user."""
+
+import logging
+import os
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from ...auth import create_access_token, hash_password, verify_password
+from ...auth.otp import CooldownActive
 from ...auth.tokens import (
     InvalidToken,
     ReuseDetected,
@@ -14,12 +20,17 @@ from ...auth.tokens import (
     rotate_refresh_token,
 )
 from ...models.candidate import CandidateProfile
-from ...models.user import Subscription, User
+from ...models.user import AuditLog, Subscription, User
 from ..deps import get_current_user, get_db
 from ..middleware.rate_limiter import RateLimiter
 from ..schemas.auth import RefreshRequest, TokenResponse, UserCreate, UserLogin, UserResponse
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+MAX_FAILED_LOGINS = 5
+LOCKOUT_MINUTES = 15
 
 ACCESS_MAX_AGE = 900
 REFRESH_MAX_AGE = 604800
@@ -79,12 +90,51 @@ def init_login_limiter(redis_client=None):
     )
 
 
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _audit(db: Session, user_id, action: str, ip: str) -> None:
+    """Write an auth audit row (caller commits; safe to call before raises)."""
+    db.add(AuditLog(user_id=user_id, action=action, resource="auth", ip_address=ip))
+
+
+def _send_auth_email(to_email: str, subject: str, body: str) -> None:
+    """Best-effort auth email. Never breaks the request path when unconfigured."""
+    try:
+        from ...notifications.email_service import EmailMessage, EmailService
+
+        svc = EmailService(
+            smtp_host=os.getenv("SMTP_HOST", "smtp.gmail.com"),
+            smtp_port=int(os.getenv("SMTP_PORT", "587")),
+            smtp_user=os.getenv("SMTP_USER", ""),
+            smtp_password=os.getenv("SMTP_PASSWORD", ""),
+            from_email=os.getenv("EMAIL_FROM", ""),
+        )
+        if not svc.smtp_user:
+            logger.info("SMTP not configured; skipping auth email to %s", to_email)
+            return
+        svc.send(EmailMessage(to=[to_email], subject=subject, body_text=body))
+    except Exception:
+        logger.exception("auth email failed")
+
+
+def _lockout_remaining(user: User) -> int:
+    """Seconds until lockout expires (0 if not locked)."""
+    if user.locked_until is None:
+        return 0
+    locked_until = user.locked_until
+    if locked_until.tzinfo is None:
+        locked_until = locked_until.replace(tzinfo=timezone.utc)
+    return max(0, int((locked_until - _now()).total_seconds()))
+
+
 @router.post("/register", response_model=TokenResponse, status_code=201)
 def register(data: UserCreate, request: Request, db: Session = Depends(get_db)):
     """Register a new user account."""
     client_ip = request.client.host if request.client else "unknown"
     key = f"login_attempts:{client_ip}"
-    is_limited, retry_after = _login_limiter.is_rate_limited(key)
+    is_limited, retry_after = _login_limiter.would_limit(key)
     if is_limited:
         raise HTTPException(
             status_code=429,
@@ -120,6 +170,7 @@ def register(data: UserCreate, request: Request, db: Session = Depends(get_db)):
 
     _login_limiter.record_attempt(key)
     token = create_access_token({"sub": str(user.id), "email": user.email})
+    _audit(db, user.id, "auth.register", request.client.host if request.client else "unknown")
     return TokenResponse(
         access_token=token,
         user=UserResponse.model_validate(user.__dict__),
@@ -137,22 +188,55 @@ def login(
     """Login with email and password."""
     client_ip = request.client.host if request.client else "unknown"
     key = f"login_attempts:{client_ip}"
-    is_limited, retry_after = _login_limiter.is_rate_limited(key)
+
+    user = db.query(User).filter(User.email == data.email).first()
+    # Account lockout is checked before the IP limiter: it is the more
+    # specific signal, and the limiter stays as backstop for spray attacks.
+    if user is not None and _lockout_remaining(user) > 0:
+        retry_after = _lockout_remaining(user)
+        _audit(db, user.id, "auth.locked_attempt", client_ip)
+        db.commit()
+        raise HTTPException(
+            status_code=423,
+            detail=f"Account locked. Try again in {retry_after}s.",
+            headers={"Retry-After": str(retry_after)},
+        )
+    # would_limit (not is_rate_limited): attempts are recorded explicitly
+    # below, so a counting check would double-count and halve the limit.
+    is_limited, retry_after = _login_limiter.would_limit(key)
     if is_limited:
         raise HTTPException(
             status_code=429,
             detail=f"Too many login attempts. Try again in {retry_after}s.",
             headers={"Retry-After": str(retry_after)},
         )
-
-    user = db.query(User).filter(User.email == data.email).first()
     if not user or not verify_password(data.password, user.hashed_password):  # type: ignore[arg-type]
         _login_limiter.record_attempt(key)
+        if user is not None:
+            # get_db rolls back on raise, so persist counters explicitly.
+            user.failed_login_count = (user.failed_login_count or 0) + 1  # type: ignore[assignment]
+            if user.failed_login_count >= MAX_FAILED_LOGINS:
+                user.locked_until = _now() + timedelta(minutes=LOCKOUT_MINUTES)  # type: ignore[assignment]
+                _send_auth_email(
+                    user.email,  # type: ignore[arg-type]
+                    "CareerOS: account locked",
+                    "Too many failed sign-in attempts. Try again in 15 minutes.",
+                )
+            _audit(db, user.id, "auth.login_failed", client_ip)
+            db.commit()
         raise HTTPException(status_code=401, detail="Invalid email or password")
     if not user.is_active:
         raise HTTPException(status_code=403, detail="Account is deactivated")
+    if not user.email_verified_at:
+        raise HTTPException(
+            status_code=403,
+            detail={"message": "Email not verified", "resend": True},
+        )
 
     _login_limiter.clear(key)
+    user.failed_login_count = 0  # type: ignore[assignment]
+    user.locked_until = None  # type: ignore[assignment]
+    _audit(db, user.id, "auth.login", client_ip)
     pair = create_token_pair(
         db,
         user.id,  # type: ignore[arg-type]
@@ -162,6 +246,68 @@ def login(
     )
     _set_session_cookies(response, pair, remember=data.remember)
     return _token_response(db, user, pair)
+
+
+class VerifyRequest(BaseModel):
+    """Email verification request."""
+
+    code: str
+
+
+@router.post("/verify")
+def verify_email(
+    data: VerifyRequest,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Verify email with the OTP code."""
+    from ...auth.otp import TooManyAttempts as OTPAttempts
+    from ...auth.otp import verify_otp as verify_otp_code
+
+    client_ip = request.client.host if request.client else "unknown"
+    try:
+        ok = verify_otp_code(db, current_user.id, "verify", data.code.strip())  # type: ignore[arg-type]
+    except OTPAttempts:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many attempts. Request a new code.",
+            headers={"Retry-After": "60"},
+        )
+    if not ok:
+        raise HTTPException(status_code=400, detail="Invalid or expired code")
+    current_user.email_verified_at = _now()  # type: ignore[assignment]
+    _audit(db, current_user.id, "auth.verified", client_ip)
+    db.commit()
+    return {"detail": "Email verified"}
+
+
+@router.post("/resend")
+def resend_code(
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Issue a fresh verification OTP (resend)."""
+    from ...auth.otp import issue_otp as issue_otp_code
+
+    client_ip = request.client.host if request.client else "unknown"
+    try:
+        code = issue_otp_code(db, current_user.id, "verify")  # type: ignore[arg-type]
+    except CooldownActive:
+        raise HTTPException(
+            status_code=429,
+            detail="Code sent too recently. Wait before retrying.",
+            headers={"Retry-After": "60"},
+        )
+    _send_auth_email(
+        current_user.email,  # type: ignore[arg-type]
+        "CareerOS: verify your email",
+        f"Your verification code is: {code}. It expires in 10 minutes.",
+    )
+    _audit(db, current_user.id, "auth.otp_resent", client_ip)
+    db.commit()
+    return {"detail": "Verification code sent"}
 
 
 @router.post("/refresh", response_model=TokenResponse)

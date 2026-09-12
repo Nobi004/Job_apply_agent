@@ -1,15 +1,18 @@
 """Tests for dashboard routes."""
+
+from datetime import datetime, timezone
+
 import pytest
 from fastapi.testclient import TestClient
-from src.db import get_engine, init_models, create_session
+
+from src.api.deps import get_current_user, get_current_user_id, get_db
+from src.api.main import app
+from src.auth import hash_password
+from src.db import create_session, get_engine
+from src.models.application import Application, ApplicationStatus
 from src.models.base import Base
 from src.models.job import Job
-from src.models.application import Application
-from src.models.application import Application, ApplicationStatus
-from src.models.user import User, Subscription
-from src.api.main import app
-from src.api.deps import get_db, get_current_user, get_current_user_id
-from src.auth import hash_password
+from src.models.user import Subscription, User
 
 
 @pytest.fixture
@@ -27,6 +30,7 @@ def client():
         full_name="Test User",
         is_active=True,
         is_admin=False,
+        email_verified_at=datetime.now(timezone.utc),
     )
     db.add(user)
     db.flush()

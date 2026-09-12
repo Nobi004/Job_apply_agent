@@ -2,25 +2,27 @@
 
 Each test is self-contained and creates its own data, verifying one journey step.
 """
+
 import os
+from datetime import datetime, timezone
+
 import pytest
 
 os.environ.setdefault("JWT_SECRET_KEY", "test-secret-key-for-testing-only-32chars!")
 
 from unittest.mock import AsyncMock, patch
+
 from fastapi.testclient import TestClient
 
-from src.db import get_engine, create_session
-from src.models.base import Base
-from src.models.user import User, Subscription
-from src.models.candidate import CandidateProfile, CandidateSkill
-from src.models.search_preferences import SearchPreferences
-from src.models.job import Job
-from src.models.user_job_state import UserJobState
-from src.models.application import Application
+from src.api.deps import get_current_candidate_id, get_current_user, get_current_user_id, get_db
 from src.api.main import app
-from src.api.deps import get_db, get_current_user, get_current_user_id, get_current_candidate_id
-from src.auth import hash_password, create_access_token
+from src.auth import create_access_token, hash_password
+from src.db import create_session, get_engine
+from src.models.base import Base
+from src.models.candidate import CandidateProfile, CandidateSkill
+from src.models.job import Job
+from src.models.search_preferences import SearchPreferences
+from src.models.user import Subscription, User
 
 
 def _auth(token: str) -> dict:
@@ -41,6 +43,7 @@ def _setup_db():
         full_name="E2E Test User",
         is_active=True,
         is_admin=False,
+        email_verified_at=datetime.now(timezone.utc),
     )
     db.add(user)
     db.flush()
@@ -199,8 +202,20 @@ class TestE2ESearchNow:
     """Step 6-7: Search Now trigger and run persistence."""
 
     SAMPLE_JOBS = [
-        {"title": "Senior Python Dev", "company": "Acme", "url": "https://example.com/1", "location": "Remote", "tags": ["python"]},
-        {"title": "Backend Engineer", "company": "TechStart", "url": "https://example.com/2", "location": "Dhaka", "tags": ["python"]},
+        {
+            "title": "Senior Python Dev",
+            "company": "Acme",
+            "url": "https://example.com/1",
+            "location": "Remote",
+            "tags": ["python"],
+        },
+        {
+            "title": "Backend Engineer",
+            "company": "TechStart",
+            "url": "https://example.com/2",
+            "location": "Dhaka",
+            "tags": ["python"],
+        },
     ]
 
     def test_search_now_mocked(self):

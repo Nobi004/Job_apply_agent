@@ -5,7 +5,7 @@ Tests email service, digest, webhook, scheduler, and notification routes.
 import os
 import tempfile
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -433,6 +433,7 @@ class TestNotificationRoutes:
             full_name="Test Notif User",
             is_active=True,
             is_admin=False,
+            email_verified_at=datetime.now(timezone.utc),
         )
         db.add(user)
         db.flush()

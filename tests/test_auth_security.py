@@ -3,6 +3,7 @@
 Tests authentication enforcement, RBAC, password validation, token handling.
 """
 import os
+from datetime import datetime, timezone
 
 import pytest
 
@@ -99,6 +100,12 @@ class TestAuthEndpoints:
             "username": "loginuser",
             "password": "password123",
         })
+        db = create_session()
+        db.query(User).filter_by(email="login@test.com").update(
+            {"email_verified_at": datetime.now(timezone.utc)}
+        )
+        db.commit()
+        db.close()
         r = unauth_client.post("/auth/login", json={
             "email": "login@test.com",
             "password": "password123",

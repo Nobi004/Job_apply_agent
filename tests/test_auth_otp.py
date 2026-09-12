@@ -1,4 +1,5 @@
 """Auth OTP tests — issue/verify service first (TDD)."""
+
 import os
 
 os.environ.setdefault("JWT_SECRET_KEY", "test-secret-key-for-testing-only-32chars!")
@@ -69,3 +70,32 @@ def test_attempt_cap_locks_code(otp_db):
         assert verify_otp(otp_db, 1, "verify", "000000") is False
     with pytest.raises(TooManyAttempts):
         verify_otp(otp_db, 1, "verify", code)
+
+
+def test_register_verify_then_login(client):
+    from src.api.main import app
+    from src.auth.otp import issue_otp
+    from src.db import create_session
+    from src.models.user import User
+    from tests.conftest import auth_header
+
+    app.dependency_overrides.clear()
+    r = client.post(
+        "/auth/register",
+        json={"email": "v@example.com", "username": "vuser", "password": "Test1234!xyz"},
+    )
+    assert r.status_code == 201
+    token = r.json()["access_token"]
+    assert client.get("/auth/me", headers=auth_header(token)).status_code == 200
+    assert client.get("/jobs", headers=auth_header(token)).status_code == 403
+    assert client.post("/auth/login", json={"email": "v@example.com", "password": "Test1234!xyz"}).status_code == 403
+
+    db = create_session()
+    user = db.query(User).filter_by(email="v@example.com").first()
+    code = issue_otp(db, user.id, "verify")
+    db.close()
+    assert client.post("/auth/verify", json={"code": code}, headers=auth_header(token)).status_code == 200
+
+    lr = client.post("/auth/login", json={"email": "v@example.com", "password": "Test1234!xyz"})
+    assert lr.status_code == 200
+    assert client.get("/jobs", headers=auth_header(lr.json()["access_token"])).status_code == 200

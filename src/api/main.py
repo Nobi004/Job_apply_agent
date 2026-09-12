@@ -14,7 +14,7 @@ from fastapi.responses import JSONResponse
 
 from ..config import VERSION
 from ..logging_config import get_logger, setup_logging
-from .deps import get_current_user
+from .deps import get_current_user, require_verified
 from .middleware import RateLimitMiddleware, SecurityHeadersMiddleware
 from .middleware.idempotency import IdempotencyMiddleware
 from .middleware.logging import RequestLoggingMiddleware
@@ -48,8 +48,10 @@ setup_logging(level=_log_level, json_format=_log_json, log_file=_log_file)
 
 logger = get_logger("careeros.api")
 
-# Auth dependency for router-level protection
-_auth_required = Depends(get_current_user)
+# Auth dependency for router-level protection (verified humans only)
+_auth_required = Depends(require_verified)
+# Service/internal routes keep plain auth (bot linkage, schedulers, probes)
+_service_auth = Depends(get_current_user)
 
 
 @asynccontextmanager
@@ -180,12 +182,12 @@ app.include_router(notifications_router, dependencies=[_auth_required])
 app.include_router(ats_router, dependencies=[_auth_required])
 app.include_router(intelligence_router, dependencies=[_auth_required])
 app.include_router(outreach_router, dependencies=[_auth_required])
-app.include_router(orchestration_router, dependencies=[_auth_required])
-app.include_router(tracking_router, dependencies=[_auth_required])
+app.include_router(orchestration_router, dependencies=[_service_auth])
+app.include_router(tracking_router, dependencies=[_service_auth])
 app.include_router(feedback_router, dependencies=[_auth_required])
 app.include_router(profile_router, dependencies=[_auth_required])
 app.include_router(search_router, dependencies=[_auth_required])
-app.include_router(telegram_router, dependencies=[_auth_required])
+app.include_router(telegram_router, dependencies=[_service_auth])
 
 
 # ── Global exception handler ───────────────────────────────────────────

@@ -30,6 +30,9 @@ class RateLimiter:
     def is_rate_limited(self, key: str) -> tuple[bool, int]:
         """Check if key is rate limited.
 
+        Counts the current request (check-and-record). Used by the global
+        middleware, which never calls record_attempt itself.
+
         Returns:
             (is_limited, retry_after_seconds)
         """
@@ -39,6 +42,45 @@ class RateLimiter:
             except Exception as e:
                 logger.warning("Redis rate limit check failed, falling back to memory: %s", e)
         return self._memory_check(key)
+
+    def would_limit(self, key: str) -> tuple[bool, int]:
+        """Pure check without recording (pairs with explicit record_attempt).
+
+        Login/register flows record attempts explicitly on specific outcomes,
+        so a counting check would double-count them and halve the configured
+        limit (and would 429 before account lockout can ever engage).
+        """
+        if self._redis:
+            try:
+                return self._would_limit_redis(key)
+            except Exception as e:
+                logger.warning("Redis rate limit check failed, falling back to memory: %s", e)
+        return self._would_limit_memory(key)
+
+    def _would_limit_redis(self, key: str) -> tuple[bool, int]:
+        """Redis sliding-window read without recording."""
+        now = time.time()
+        cutoff = now - self.window_seconds
+        pipe = self._redis.pipeline()
+        pipe.zremrangebyscore(key, 0, cutoff)
+        pipe.zcard(key)
+        results = pipe.execute()
+        count = results[1]
+        if count >= self.max_requests:
+            oldest = self._redis.zrange(key, 0, 0, withscores=True)
+            retry_after = int(oldest[0][1] + self.window_seconds - now) + 1 if oldest else self.window_seconds
+            return True, max(1, retry_after)
+        return False, 0
+
+    def _would_limit_memory(self, key: str) -> tuple[bool, int]:
+        """In-memory sliding-window read without recording."""
+        now = time.time()
+        cutoff = now - self.window_seconds
+        entries = [t for t in self._memory_store.get(key, []) if t > cutoff]
+        if len(entries) >= self.max_requests:
+            retry_after = int(entries[0] + self.window_seconds - now) + 1
+            return True, max(1, retry_after)
+        return False, 0
 
     def _redis_check(self, key: str) -> tuple[bool, int]:
         """Redis sorted-set sliding window."""

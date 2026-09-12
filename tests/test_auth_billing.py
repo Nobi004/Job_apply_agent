@@ -1,12 +1,16 @@
 """Tests for auth and billing routes."""
+
+from datetime import datetime, timezone
+
 import pytest
 from fastapi.testclient import TestClient
-from src.db import get_engine, init_models, create_session
-from src.models.base import Base
-from src.models.user import User, Subscription
+
+from src.api.deps import get_current_user, get_db
 from src.api.main import app
-from src.api.deps import get_db, get_current_user
 from src.auth import hash_password
+from src.db import create_session, get_engine
+from src.models.base import Base
+from src.models.user import Subscription, User
 
 
 @pytest.fixture
@@ -24,6 +28,7 @@ def client():
         full_name="Test User",
         is_active=True,
         is_admin=False,
+        email_verified_at=datetime.now(timezone.utc),
     )
     db.add(user)
     db.flush()
@@ -49,64 +54,94 @@ def client():
 @pytest.fixture
 def auth_header(client):
     """Register a user and return auth header."""
-    r = client.post("/auth/register", json={
-        "email": "authtest@example.com",
-        "username": "authtestuser",
-        "password": "secret1234",
-        "full_name": "Auth Test User",
-    })
+    r = client.post(
+        "/auth/register",
+        json={
+            "email": "authtest@example.com",
+            "username": "authtestuser",
+            "password": "secret1234",
+            "full_name": "Auth Test User",
+        },
+    )
     token = r.json()["access_token"]
     return {"Authorization": f"Bearer {token}"}
 
 
 class TestAuth:
     def test_register(self, client):
-        r = client.post("/auth/register", json={
-            "email": "new@example.com",
-            "username": "newuser",
-            "password": "password123",
-        })
+        r = client.post(
+            "/auth/register",
+            json={
+                "email": "new@example.com",
+                "username": "newuser",
+                "password": "password123",
+            },
+        )
         assert r.status_code == 201
         data = r.json()
         assert "access_token" in data
         assert data["user"]["email"] == "new@example.com"
 
     def test_duplicate_email(self, client):
-        client.post("/auth/register", json={
-            "email": "dup@example.com",
-            "username": "user1",
-            "password": "password123",
-        })
-        r = client.post("/auth/register", json={
-            "email": "dup@example.com",
-            "username": "user2",
-            "password": "password123",
-        })
+        client.post(
+            "/auth/register",
+            json={
+                "email": "dup@example.com",
+                "username": "user1",
+                "password": "password123",
+            },
+        )
+        r = client.post(
+            "/auth/register",
+            json={
+                "email": "dup@example.com",
+                "username": "user2",
+                "password": "password123",
+            },
+        )
         assert r.status_code == 409
 
     def test_login(self, client):
-        client.post("/auth/register", json={
-            "email": "login@example.com",
-            "username": "loginuser",
-            "password": "mypass123",
-        })
-        r = client.post("/auth/login", json={
-            "email": "login@example.com",
-            "password": "mypass123",
-        })
+        client.post(
+            "/auth/register",
+            json={
+                "email": "login@example.com",
+                "username": "loginuser",
+                "password": "mypass123",
+            },
+        )
+        db = create_session()
+        db.query(User).filter_by(email="login@example.com").update(
+            {"email_verified_at": datetime.now(timezone.utc)}
+        )
+        db.commit()
+        db.close()
+        r = client.post(
+            "/auth/login",
+            json={
+                "email": "login@example.com",
+                "password": "mypass123",
+            },
+        )
         assert r.status_code == 200
         assert "access_token" in r.json()
 
     def test_login_wrong_password(self, client):
-        client.post("/auth/register", json={
-            "email": "wrong@example.com",
-            "username": "wronguser",
-            "password": "correct123",
-        })
-        r = client.post("/auth/login", json={
-            "email": "wrong@example.com",
-            "password": "incorrect",
-        })
+        client.post(
+            "/auth/register",
+            json={
+                "email": "wrong@example.com",
+                "username": "wronguser",
+                "password": "correct123",
+            },
+        )
+        r = client.post(
+            "/auth/login",
+            json={
+                "email": "wrong@example.com",
+                "password": "incorrect",
+            },
+        )
         assert r.status_code == 401
 
     def test_get_me(self, client, auth_header):

@@ -1,5 +1,8 @@
 """Shared test fixtures for authenticated API tests."""
+
 import os
+from datetime import datetime, timezone
+
 import pytest
 
 # Set JWT_SECRET_KEY before any auth imports
@@ -8,13 +11,14 @@ os.environ.setdefault("JWT_SECRET_KEY", "test-secret-key-for-testing-only-32char
 os.environ.setdefault("TESTING", "true")
 
 from fastapi.testclient import TestClient
-from src.db import get_engine, init_models, create_session
-from src.models.base import Base
-from src.models.user import User, Subscription
-from src.models.candidate import CandidateProfile
+
+from src.api.deps import get_current_candidate_id, get_current_user, get_current_user_id, get_db
 from src.api.main import app
-from src.api.deps import get_db, get_current_user, get_current_user_id, get_current_candidate_id
-from src.auth import hash_password, create_access_token
+from src.auth import create_access_token, hash_password
+from src.db import create_session, get_engine
+from src.models.base import Base
+from src.models.candidate import CandidateProfile
+from src.models.user import Subscription, User
 
 
 @pytest.fixture
@@ -33,6 +37,7 @@ def client():
         full_name="Test User",
         is_active=True,
         is_admin=False,
+        email_verified_at=datetime.now(timezone.utc),
     )
     db.add(user)
     db.flush()
@@ -55,6 +60,7 @@ def client():
         full_name="Admin User",
         is_active=True,
         is_admin=True,
+        email_verified_at=datetime.now(timezone.utc),
     )
     db.add(admin)
     db.flush()

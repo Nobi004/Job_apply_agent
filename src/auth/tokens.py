@@ -64,10 +64,10 @@ def _live_row(db, token_hash: str):
 
 
 def _has_successor(db, row: RefreshToken) -> bool:
-    return (
+    count = (
         db.query(RefreshToken).filter(RefreshToken.rotated_from == row.id, RefreshToken.revoked_at.is_(None)).count()
-        > 0
     )
+    return int(count) > 0
 
 
 def revoke_token_family(db, user_id: int) -> int:
@@ -122,8 +122,8 @@ def rotate_refresh_token(db, raw_token: str, ip: str, user_agent: str) -> TokenP
 
 def _rotate_from(db, old: RefreshToken, ip: str, user_agent: str) -> TokenPair:
     """Create the successor pair linked to a consumed row."""
-    remember = (old.expires_at - old.created_at) > timedelta(days=REFRESH_DAYS)
-    pair = create_token_pair(db, old.user_id, ip, user_agent, remember=remember)
+    remember = (old.expires_at - old.created_at) > timedelta(days=REFRESH_DAYS)  # type: ignore[operator]
+    pair = create_token_pair(db, old.user_id, ip, user_agent, remember=remember)  # type: ignore[arg-type]
     new_row = db.query(RefreshToken).filter(RefreshToken.token_hash == _hash(pair.refresh_token)).first()
     new_row.rotated_from = old.id  # type: ignore[assignment]
     db.commit()
