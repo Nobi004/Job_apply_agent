@@ -157,6 +157,7 @@ services:
     tmpfs:
       - /tmp:noexec,nosuid,size=100M
     networks:
+      - backend
       - frontend
     deploy:
       resources:
@@ -165,7 +166,7 @@ services:
           memory: 512M
         reservations:
           cpus: '0.25'
-          memory: 128M
+          memory: 256M
     cap_drop:
       - ALL
 
@@ -204,6 +205,7 @@ services:
       - /tmp:noexec,nosuid,size=100M
     networks:
       - backend
+      - frontend
     deploy:
       resources:
         limits:
