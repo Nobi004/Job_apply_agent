@@ -195,3 +195,69 @@ def test_origin_rejected_for_cookie_mutation():
     assert exc.value.status_code == 403
     _assert_same_origin(req_with_origin(None))
     _assert_same_origin(req_with_origin("http://localhost:3000"))
+
+
+def _login(client, email="test@example.com", password="testpass123", remember=False):
+    return client.post(
+        "/auth/login", json={"email": email, "password": password, "remember": remember}
+    )
+
+
+def _real_auth(client):
+    """Use real auth dependencies (not conftest overrides) for session tests."""
+    from src.api.main import app
+
+    app.dependency_overrides.clear()
+
+
+def _cookie(rt=None, at=None):
+    parts = []
+    if rt:
+        parts.append(f"careeros_rt={rt}")
+    if at:
+        parts.append(f"careeros_at={at}")
+    return {"Cookie": "; ".join(parts)}
+
+
+def test_refresh_rotates_and_old_dies(client):
+    _real_auth(client)
+    assert _login(client).status_code == 200
+    old_rt = client.cookies["careeros_rt"]
+    r = client.post("/auth/refresh", headers=_cookie(rt=old_rt))
+    assert r.status_code == 200
+    assert r.json()["refresh_token"] != old_rt
+    r2 = client.post("/auth/refresh", json={"refresh_token": old_rt})
+    assert r2.status_code == 401
+
+
+def test_logout_clears_and_revokes(client):
+    _real_auth(client)
+    assert _login(client).status_code == 200
+    old_rt = client.cookies["careeros_rt"]
+    old_at = client.cookies["careeros_at"]
+    r = client.post("/auth/logout", headers=_cookie(rt=old_rt, at=old_at))
+    assert r.status_code == 200
+    assert "careeros_rt" not in client.cookies
+    r2 = client.post("/auth/refresh", json={"refresh_token": old_rt})
+    assert r2.status_code == 401
+
+
+def test_logout_everywhere_kills_family(client):
+    _real_auth(client)
+    assert _login(client).status_code == 200
+    rt1 = client.cookies["careeros_rt"]
+    at1 = client.cookies["careeros_at"]
+    assert _login(client).status_code == 200
+    rt2 = client.cookies["careeros_rt"]
+    assert rt1 != rt2
+    assert client.post("/auth/logout-everywhere", headers=_cookie(at=at1)).status_code == 200
+    assert client.post("/auth/refresh", json={"refresh_token": rt1}).status_code == 401
+    assert client.post("/auth/refresh", json={"refresh_token": rt2}).status_code == 401
+
+
+def test_remember_me_extends_refresh(client):
+    r = _login(client, remember=True)
+    assert r.status_code == 200
+    set_cookies = r.headers.get_list("set-cookie")
+    rt_headers = [h for h in set_cookies if h.startswith("careeros_rt=")]
+    assert rt_headers and "2592000" in rt_headers[0]

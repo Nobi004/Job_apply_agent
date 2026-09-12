@@ -44,6 +44,7 @@ class UserLogin(BaseModel):
 
     email: EmailStr
     password: str
+    remember: bool = False
 
 
 class UserResponse(BaseModel):
@@ -64,8 +65,15 @@ class TokenResponse(BaseModel):
 
     access_token: str
     token_type: str = "bearer"
+    refresh_token: Optional[str] = None
     user: UserResponse
     candidate_id: Optional[int] = None
+
+
+class RefreshRequest(BaseModel):
+    """Refresh request (cookie preferred; body for API clients)."""
+
+    refresh_token: Optional[str] = None
 
 
 class SubscriptionResponse(BaseModel):

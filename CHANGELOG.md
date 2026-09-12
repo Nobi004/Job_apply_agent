@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Auth sessions: rotating refresh tokens with reuse detection (PR-1)
+- Cookie + Bearer dual transport, token versioning, verified gate (PR-1)
+- Session endpoints: login pairs, refresh, logout, logout-everywhere (PR-1)
 - Telegram bot for remote control
 - PostgreSQL database support
 - Docker containerization
