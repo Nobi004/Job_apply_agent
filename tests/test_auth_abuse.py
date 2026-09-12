@@ -81,6 +81,37 @@ def test_forgot_unknown_email_identical(client):
     assert r1.json() == r2.json()
 
 
+def _cookie(rt=None, at=None):
+    parts = []
+    if rt:
+        parts.append(f"careeros_rt={rt}")
+    if at:
+        parts.append(f"careeros_at={at}")
+    return {"Cookie": "; ".join(parts)}
+
+
+def test_refresh_reuse_kills_family_and_alerts(client):
+    from unittest.mock import patch
+
+    _real_auth()
+    assert (
+        client.post(
+            "/auth/login", json={"email": "test@example.com", "password": "testpass123"}
+        ).status_code
+        == 200
+    )
+    old_rt = client.cookies["careeros_rt"]
+    r = client.post("/auth/refresh", headers=_cookie(rt=old_rt))
+    assert r.status_code == 200
+    new_rt = r.json()["refresh_token"]
+    with patch("src.api.routes.auth._send_auth_email") as mail:
+        r2 = client.post("/auth/refresh", json={"refresh_token": old_rt})
+        assert r2.status_code == 401
+        assert mail.called
+        assert "test@example.com" in mail.call_args[0][0]
+    assert client.post("/auth/refresh", json={"refresh_token": new_rt}).status_code == 401
+
+
 def test_breached_password_check_fail_open(monkeypatch):
     from unittest.mock import patch
 

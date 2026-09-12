@@ -120,6 +120,25 @@ def _send_auth_email(to_email: str, subject: str, body: str) -> None:
         logger.exception("auth email failed")
 
 
+def _send_reuse_alert(db: Session, raw_token: str) -> None:
+    """Email the owner when a rotated refresh token is replayed."""
+    from ...auth.tokens import _hash
+    from ...models.auth_session import RefreshToken
+
+    row = db.query(RefreshToken).filter(RefreshToken.token_hash == _hash(raw_token)).first()
+    if row is None:
+        return
+    user = db.query(User).filter(User.id == row.user_id).first()
+    if user is None:
+        return
+    _send_auth_email(
+        user.email,  # type: ignore[arg-type]
+        "CareerOS: new sign-in detected",
+        "A used session token was presented again. All sessions were revoked as a precaution. "
+        "If this was not you, reset your password immediately.",
+    )
+
+
 def _lockout_remaining(user: User) -> int:
     """Seconds until lockout expires (0 if not locked)."""
     if user.locked_until is None:
@@ -520,6 +539,7 @@ def refresh(
             db, raw, request.client.host if request.client else "unknown", request.headers.get("user-agent", "")
         )
     except ReuseDetected:
+        _send_reuse_alert(db, raw)
         raise HTTPException(status_code=401, detail="Session revoked. Please log in again.")
     except InvalidToken:
         raise HTTPException(status_code=401, detail="Invalid or expired token")

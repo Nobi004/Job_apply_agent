@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Google OIDC login with verified-email auto-link and takeover guard (PR-3)
+- Frontend verification, password-reset, and OAuth callback flows (PR-3)
+- Refresh-reuse security alerts (PR-3)
 - Email OTP verification with attempt caps and resend cooldowns (PR-2)
 - OTP password reset with session invalidation (PR-2)
 - Account lockout, audit trail, breach-password screening (PR-2)
