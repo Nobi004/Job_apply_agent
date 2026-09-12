@@ -20,7 +20,13 @@ def _is_fresh(job: Dict) -> bool:
             posted = datetime.fromisoformat(posted.replace("Z", "+00:00")).replace(tzinfo=None)
         except (ValueError, TypeError):
             return True
-    return (datetime.now(timezone.utc) - posted) < timedelta(days=7)
+    if not isinstance(posted, datetime):
+        return True
+    if posted.tzinfo is not None:
+        # Scrapers return mixed naive/aware datetimes; comparing either
+        # against an aware now() raises. Normalize to naive UTC first.
+        posted = posted.astimezone(timezone.utc).replace(tzinfo=None)
+    return (datetime.now(timezone.utc).replace(tzinfo=None) - posted) < timedelta(days=7)
 
 
 def _preference_bonus(job: Dict, preferred_roles: str, preferred_locations: str) -> float:

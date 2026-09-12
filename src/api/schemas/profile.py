@@ -1,5 +1,6 @@
 """Profile schemas — request/response models for candidate profile management."""
 
+from datetime import datetime
 from typing import Optional
 
 from pydantic import BaseModel, ConfigDict
@@ -160,5 +161,5 @@ class SearchSettingsResponse(BaseModel):
     sources: str
     min_match_score: float
     max_results_per_search: int
-    last_run_at: Optional[str] = None
-    next_run_at: Optional[str] = None
+    last_run_at: Optional[datetime] = None
+    next_run_at: Optional[datetime] = None
