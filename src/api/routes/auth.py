@@ -474,9 +474,14 @@ def google_callback(request: Request, response: Response, db: Session = Depends(
     redirect_uri = os.getenv("GOOGLE_REDIRECT_URI", "")
     try:
         tokens = exchange_code(code, redirect_uri, state_payload["cv"])
+    except OAuthError as e:
+        logger.warning("google code exchange failed: %s", e)
+        raise HTTPException(status_code=400, detail="Google authentication failed at token exchange.")
+    try:
         profile = verify_id_token(tokens["id_token"], state_payload["nonce"])
-    except (OAuthError, KeyError):
-        raise HTTPException(status_code=400, detail="Google authentication failed")
+    except (OAuthError, KeyError) as e:
+        logger.warning("google ID token invalid: %s", e)
+        raise HTTPException(status_code=400, detail="Google authentication failed at verification.")
 
     user = db.query(User).filter(User.email == profile.email).first()
     if user is None:
