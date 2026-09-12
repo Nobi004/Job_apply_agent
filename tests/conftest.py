@@ -9,6 +9,8 @@ import pytest
 os.environ.setdefault("JWT_SECRET_KEY", "test-secret-key-for-testing-only-32chars!")
 # Disable global rate limiting: all tests share one app/limiter instance
 os.environ.setdefault("TESTING", "true")
+# Mark the environment so breach checks and other prod-only paths stay hermetic
+os.environ.setdefault("ENVIRONMENT", "test")
 
 from fastapi.testclient import TestClient
 

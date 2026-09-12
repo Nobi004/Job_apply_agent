@@ -1,4 +1,4 @@
-"""Tests for Sprint 8A: Auth + API Security.
+﻿"""Tests for Sprint 8A: Auth + API Security.
 
 Tests authentication enforcement, RBAC, password validation, token handling.
 """
@@ -58,7 +58,7 @@ class TestAuthEndpoints:
         r = unauth_client.post("/auth/register", json={
             "email": "new@test.com",
             "username": "newuser",
-            "password": "password123",
+            "password": "password1234",
         })
         assert r.status_code == 201
         data = r.json()
@@ -77,7 +77,7 @@ class TestAuthEndpoints:
         r = unauth_client.post("/auth/register", json={
             "email": "new@test.com",
             "username": "ab",
-            "password": "password123",
+            "password": "password1234",
         })
         assert r.status_code == 422
 
@@ -85,12 +85,12 @@ class TestAuthEndpoints:
         unauth_client.post("/auth/register", json={
             "email": "dup@test.com",
             "username": "user1",
-            "password": "password123",
+            "password": "password1234",
         })
         r = unauth_client.post("/auth/register", json={
             "email": "dup@test.com",
             "username": "user2",
-            "password": "password123",
+            "password": "password1234",
         })
         assert r.status_code == 409
 
@@ -98,7 +98,7 @@ class TestAuthEndpoints:
         unauth_client.post("/auth/register", json={
             "email": "login@test.com",
             "username": "loginuser",
-            "password": "password123",
+            "password": "password1234",
         })
         db = create_session()
         db.query(User).filter_by(email="login@test.com").update(
@@ -108,7 +108,7 @@ class TestAuthEndpoints:
         db.close()
         r = unauth_client.post("/auth/login", json={
             "email": "login@test.com",
-            "password": "password123",
+            "password": "password1234",
         })
         assert r.status_code == 200
         assert "access_token" in r.json()
@@ -117,7 +117,7 @@ class TestAuthEndpoints:
         unauth_client.post("/auth/register", json={
             "email": "login2@test.com",
             "username": "loginuser2",
-            "password": "password123",
+            "password": "password1234",
         })
         r = unauth_client.post("/auth/login", json={
             "email": "login2@test.com",
@@ -186,14 +186,14 @@ class TestRouteProtection:
         r = unauth_client.post("/auth/register", json={
             "email": "pub@test.com",
             "username": "pubuser",
-            "password": "password123",
+            "password": "password1234",
         })
         assert r.status_code == 201
 
     def test_auth_login_no_auth(self, unauth_client):
         r = unauth_client.post("/auth/login", json={
             "email": "pub@test.com",
-            "password": "password123",
+            "password": "password1234",
         })
         # 401 because no user exists, but endpoint is accessible
         assert r.status_code == 401
@@ -208,18 +208,18 @@ class TestTokenExpiry:
 
 
 class TestPasswordValidation:
-    def test_8_char_password_accepted(self, unauth_client):
+    def test_12_char_password_accepted(self, unauth_client):
         r = unauth_client.post("/auth/register", json={
             "email": "p@test.com",
             "username": "puser",
-            "password": "12345678",
+            "password": "123456789012",
         })
         assert r.status_code == 201
 
-    def test_7_char_password_rejected(self, unauth_client):
+    def test_11_char_password_rejected(self, unauth_client):
         r = unauth_client.post("/auth/register", json={
             "email": "p@test.com",
             "username": "puser",
-            "password": "1234567",
+            "password": "12345678901",
         })
         assert r.status_code == 422

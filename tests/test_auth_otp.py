@@ -99,3 +99,50 @@ def test_register_verify_then_login(client):
     lr = client.post("/auth/login", json={"email": "v@example.com", "password": "Test1234!xyz"})
     assert lr.status_code == 200
     assert client.get("/jobs", headers=auth_header(lr.json()["access_token"])).status_code == 200
+
+
+def test_reset_flow(client):
+    from src.auth.otp import issue_otp
+    from src.db import create_session
+    from src.models.user import User
+    from src.api.main import app
+    from tests.conftest import auth_header
+
+    app.dependency_overrides.clear()
+    r = client.post(
+        "/auth/register",
+        json={"email": "r@example.com", "username": "ruser", "password": "Test1234!xyz"},
+    )
+    assert r.status_code == 201
+    token = r.json()["access_token"]
+
+    db = create_session()
+    user = db.query(User).filter_by(email="r@example.com").first()
+    user.email_verified_at = datetime.now(timezone.utc)
+    db.commit()
+    code = issue_otp(db, user.id, "reset")
+    db.close()
+
+    bad = client.post(
+        "/auth/reset",
+        json={"email": "r@example.com", "code": "000000", "new_password": "Newpass123!xyz"},
+    )
+    assert bad.status_code == 400
+    ok = client.post(
+        "/auth/reset",
+        json={"email": "r@example.com", "code": code, "new_password": "Newpass123!xyz"},
+    )
+    assert ok.status_code == 200
+    assert (
+        client.post("/auth/login", json={"email": "r@example.com", "password": "Test1234!xyz"}).status_code
+        == 401
+    )
+    assert (
+        client.post("/auth/login", json={"email": "r@example.com", "password": "Newpass123!xyz"}).status_code
+        == 200
+    )
+    assert client.post(
+        "/auth/reset",
+        json={"email": "r@example.com", "code": code, "new_password": "Other123!xyz"},
+        headers=auth_header(token),
+    ).status_code in (400, 401)

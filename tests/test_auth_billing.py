@@ -1,4 +1,4 @@
-"""Tests for auth and billing routes."""
+﻿"""Tests for auth and billing routes."""
 
 from datetime import datetime, timezone
 
@@ -59,7 +59,7 @@ def auth_header(client):
         json={
             "email": "authtest@example.com",
             "username": "authtestuser",
-            "password": "secret1234",
+            "password": "secret123456",
             "full_name": "Auth Test User",
         },
     )
@@ -74,7 +74,7 @@ class TestAuth:
             json={
                 "email": "new@example.com",
                 "username": "newuser",
-                "password": "password123",
+                "password": "password1234",
             },
         )
         assert r.status_code == 201
@@ -88,7 +88,7 @@ class TestAuth:
             json={
                 "email": "dup@example.com",
                 "username": "user1",
-                "password": "password123",
+                "password": "password1234",
             },
         )
         r = client.post(
@@ -96,7 +96,7 @@ class TestAuth:
             json={
                 "email": "dup@example.com",
                 "username": "user2",
-                "password": "password123",
+                "password": "password1234",
             },
         )
         assert r.status_code == 409
@@ -107,7 +107,7 @@ class TestAuth:
             json={
                 "email": "login@example.com",
                 "username": "loginuser",
-                "password": "mypass123",
+                "password": "mypass123456",
             },
         )
         db = create_session()
@@ -120,7 +120,7 @@ class TestAuth:
             "/auth/login",
             json={
                 "email": "login@example.com",
-                "password": "mypass123",
+                "password": "mypass123456",
             },
         )
         assert r.status_code == 200
@@ -132,14 +132,14 @@ class TestAuth:
             json={
                 "email": "wrong@example.com",
                 "username": "wronguser",
-                "password": "correct123",
+                "password": "correct123456",
             },
         )
         r = client.post(
             "/auth/login",
             json={
                 "email": "wrong@example.com",
-                "password": "incorrect",
+                "password": "incorrect-pass",
             },
         )
         assert r.status_code == 401

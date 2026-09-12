@@ -70,3 +70,29 @@ def test_resend_cooldown(client):
     r = client.post("/auth/resend", headers=headers)
     assert r.status_code == 429
     assert "Retry-After" in r.headers
+
+
+def test_forgot_unknown_email_identical(client):
+    _real_auth()
+    _fresh_user(client, "known@example.com", "knownuser")
+    r1 = client.post("/auth/forgot", json={"email": "nobody@example.com"})
+    r2 = client.post("/auth/forgot", json={"email": "known@example.com"})
+    assert r1.status_code == r2.status_code == 200
+    assert r1.json() == r2.json()
+
+
+def test_breached_password_check_fail_open(monkeypatch):
+    from unittest.mock import patch
+
+    from src.api.routes.auth import _is_password_breached
+
+    # The helper is disabled under ENVIRONMENT=test (set by conftest);
+    # lift it here so the mocked-provider paths execute.
+    monkeypatch.delenv("ENVIRONMENT", raising=False)
+    with patch("src.api.routes.auth.requests.get", side_effect=Exception("no network")):
+        assert _is_password_breached("anything-really-long-enough") is False
+    fake_resp = type("R", (), {"status_code": 200, "text": "51CC54B60534F68D0F614FCC67950151353:3\nFFFFF:1"})
+    with patch("src.api.routes.auth.requests.get", return_value=fake_resp):
+        assert _is_password_breached("passwordpassword") is True
+    with patch("src.api.routes.auth.requests.get", return_value=fake_resp):
+        assert _is_password_breached("Xq9#mZvL2kPqW7!") is False

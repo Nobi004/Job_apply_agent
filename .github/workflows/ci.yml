@@ -156,4 +156,4 @@ jobs:
         run: |
           curl -sf -X POST http://localhost:8000/auth/register \
             -H "Content-Type: application/json" \
-            -d '{"email":"ci@test.com","username":"ci_test","password":"Test1234!"}' | jq .
+            -d '{"email":"ci@test.com","username":"ci_test","password":"CITest1234!xyz"}' | jq .

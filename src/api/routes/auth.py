@@ -4,8 +4,9 @@ import logging
 import os
 from datetime import datetime, timedelta, timezone
 
+import requests
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy.orm import Session
 
 from ...auth import create_access_token, hash_password, verify_password
@@ -129,6 +130,26 @@ def _lockout_remaining(user: User) -> int:
     return max(0, int((locked_until - _now()).total_seconds()))
 
 
+def _is_password_breached(password: str) -> bool:
+    """HaveIBeenPwned k-anonymity check. Fail-open on any error.
+
+    Skipped entirely when ENVIRONMENT=test so the suite stays hermetic;
+    production always checks.
+    """
+    if os.getenv("ENVIRONMENT") == "test":
+        return False
+    try:
+        import hashlib as _hashlib
+
+        digest = _hashlib.sha1(password.encode()).hexdigest().upper()
+        resp = requests.get(f"https://api.pwnedpasswords.com/range/{digest[:5]}", timeout=2)
+        if resp.status_code != 200:
+            return False
+        return any(line.split(":")[0].strip() == digest[5:] for line in resp.text.splitlines() if line.strip())
+    except Exception:
+        return False
+
+
 @router.post("/register", response_model=TokenResponse, status_code=201)
 def register(data: UserCreate, request: Request, db: Session = Depends(get_db)):
     """Register a new user account."""
@@ -145,6 +166,11 @@ def register(data: UserCreate, request: Request, db: Session = Depends(get_db)):
     existing = db.query(User).filter((User.email == data.email) | (User.username == data.username)).first()
     if existing:
         raise HTTPException(status_code=409, detail="Email or username already registered")
+    if _is_password_breached(data.password):
+        raise HTTPException(
+            status_code=400,
+            detail="This password has appeared in breaches. Choose a different one.",
+        )
 
     user = User(
         email=data.email,
@@ -308,6 +334,80 @@ def resend_code(
     _audit(db, current_user.id, "auth.otp_resent", client_ip)
     db.commit()
     return {"detail": "Verification code sent"}
+
+
+class ForgotRequest(BaseModel):
+    """Password-reset request (email only, always generic response)."""
+
+    email: EmailStr
+
+
+class ResetRequest(BaseModel):
+    """Password reset with OTP code."""
+
+    email: EmailStr
+    code: str
+    new_password: str = Field(min_length=12, max_length=128)
+
+
+@router.post("/forgot")
+def forgot_password(data: ForgotRequest, request: Request, db: Session = Depends(get_db)):
+    """Request a password-reset OTP. Generic response defeats enumeration."""
+    from ...auth.otp import issue_otp as issue_otp_code
+
+    client_ip = request.client.host if request.client else "unknown"
+    key = f"login_attempts:{client_ip}"
+    if _login_limiter.would_limit(key)[0]:
+        return {"detail": "If an account exists, a reset code was sent"}
+    user = db.query(User).filter(User.email == data.email).first()
+    if user is not None:
+        try:
+            code = issue_otp_code(db, user.id, "reset")  # type: ignore[arg-type]
+            _send_auth_email(
+                user.email,  # type: ignore[arg-type]
+                "CareerOS: password reset code",
+                f"Your reset code is: {code}. It expires in 10 minutes.",
+            )
+            _audit(db, user.id, "auth.reset_requested", client_ip)
+            db.commit()
+        except CooldownActive:
+            pass
+    return {"detail": "If an account exists, a reset code was sent"}
+
+
+@router.post("/reset")
+def reset_password(data: ResetRequest, request: Request, db: Session = Depends(get_db)):
+    """Reset password with an OTP code (single-use via consumption)."""
+    from ...auth.otp import TooManyAttempts as OTPAttempts
+    from ...auth.otp import verify_otp as verify_otp_code
+
+    client_ip = request.client.host if request.client else "unknown"
+    user = db.query(User).filter(User.email == data.email).first()
+    if user is None:
+        raise HTTPException(status_code=400, detail="Invalid or expired code")
+    try:
+        ok = verify_otp_code(db, user.id, "reset", data.code.strip())  # type: ignore[arg-type]
+    except OTPAttempts:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many attempts. Request a new code.",
+            headers={"Retry-After": "60"},
+        )
+    if not ok:
+        raise HTTPException(status_code=400, detail="Invalid or expired code")
+    if _is_password_breached(data.new_password):
+        raise HTTPException(
+            status_code=400,
+            detail="This password has appeared in breaches. Choose a different one.",
+        )
+    user.hashed_password = hash_password(data.new_password)  # type: ignore[assignment]
+    user.password_changed_at = _now()  # type: ignore[assignment]
+    user.failed_login_count = 0  # type: ignore[assignment]
+    user.locked_until = None  # type: ignore[assignment]
+    revoke_token_family(db, user.id)  # type: ignore[arg-type]
+    _audit(db, user.id, "auth.password_reset", client_ip)
+    db.commit()
+    return {"detail": "Password reset. Please log in again."}
 
 
 @router.post("/refresh", response_model=TokenResponse)
