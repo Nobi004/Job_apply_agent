@@ -1,4 +1,5 @@
 """Resume library tests — migration first (TDD)."""
+
 import os
 
 os.environ.setdefault("JWT_SECRET_KEY", "test-secret-key-for-testing-only-32chars!")
