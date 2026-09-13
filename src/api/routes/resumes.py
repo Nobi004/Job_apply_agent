@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import os
 import uuid
 from datetime import datetime
@@ -23,6 +24,27 @@ router = APIRouter(prefix="/resumes", tags=["resumes"])
 
 MAX_BYTES = 10 * 1024 * 1024
 DATA_ROOT = Path("data") / "resumes"
+
+logger = logging.getLogger(__name__)
+
+
+class _TooLarge(Exception):
+    """Raised when a streamed upload exceeds the size cap."""
+
+
+def _read_limited(spooled, limit: int, chunk: int = 1024 * 1024) -> bytes:
+    """Read a binary stream in chunks, aborting once `limit` is exceeded."""
+    parts: List[bytes] = []
+    total = 0
+    while True:
+        piece = spooled.read(chunk)
+        if not piece:
+            break
+        total += len(piece)
+        if total > limit:
+            raise _TooLarge()
+        parts.append(piece)
+    return b"".join(parts)
 
 
 class ResumeResponse(BaseModel):
@@ -98,8 +120,9 @@ def upload_resume(
     db: Session = Depends(get_db),
 ):
     """Upload a resume, parse it, and store it in the library."""
-    raw = file.file.read()
-    if len(raw) > MAX_BYTES:
+    try:
+        raw = _read_limited(file.file, MAX_BYTES)
+    except _TooLarge:
         raise HTTPException(status_code=413, detail="File exceeds 10 MB limit")
     try:
         text = extract_text(file.filename or "upload", raw, file.content_type or "")
@@ -117,23 +140,28 @@ def upload_resume(
     ext = "." + (file.filename or "bin").rsplit(".", 1)[-1].lower()
     user_dir = DATA_ROOT / str(current_user.id)
     user_dir.mkdir(parents=True, exist_ok=True)
-    storage_path = str(user_dir / f"{uuid.uuid4().hex}{ext}")
-    Path(storage_path).write_bytes(raw)
-
-    parsed = _parse_best_effort(text)
-    resume = Resume(
-        user_id=current_user.id,
-        label=label,
-        role_tag=role_tag,
-        original_filename=file.filename,
-        mime=file.content_type,
-        storage_path=storage_path,
-        sha256=digest,
-        parsed_json=parsed,
-        parse_source=parsed.get("parse_source", "local"),
-    )
-    db.add(resume)
-    db.commit()
+    tmp_path = user_dir / f"{uuid.uuid4().hex}{ext}.tmp"
+    final_path = user_dir / f"{uuid.uuid4().hex}{ext}"
+    tmp_path.write_bytes(raw)
+    try:
+        parsed = _parse_best_effort(text)
+        resume = Resume(
+            user_id=current_user.id,
+            label=label,
+            role_tag=role_tag,
+            original_filename=file.filename,
+            mime=file.content_type,
+            storage_path=str(final_path),
+            sha256=digest,
+            parsed_json=parsed,
+            parse_source=parsed.get("parse_source", "local"),
+        )
+        db.add(resume)
+        db.commit()
+        os.replace(tmp_path, final_path)
+    except Exception:
+        tmp_path.unlink(missing_ok=True)
+        raise
     db.refresh(resume)
     response.status_code = 201
     return resume
@@ -167,12 +195,13 @@ def delete_resume(
 ):
     """Delete a resume and its stored file."""
     resume = _get_owned(db, current_user.id, resume_id)  # type: ignore[arg-type]  # type: ignore[arg-type]
-    try:
-        Path(resume.storage_path).unlink(missing_ok=True)
-    except OSError:
-        pass
+    storage = resume.storage_path
     db.delete(resume)
     db.commit()
+    try:
+        Path(storage).unlink(missing_ok=True)
+    except OSError:
+        logger.warning("resume file could not be removed after row delete: %s", storage)
     return None
 
 
@@ -191,10 +220,20 @@ def set_primary(
     return resume
 
 
+class ResumeImportSelection(BaseModel):
+    """Explicit per-section import selection for confirm-import."""
+
+    skills: List[str] = []
+    experience: List[Dict[str, Any]] = []
+    education: List[Dict[str, Any]] = []
+    projects: List[Dict[str, Any]] = []
+    import_summary: bool = False
+
+
 class ConfirmRequest(BaseModel):
     """Fields from the parsed preview the user confirmed for import."""
 
-    fields: Dict[str, List[Any]] = {}
+    fields: ResumeImportSelection = ResumeImportSelection()
     mark_primary: bool = False
 
 
@@ -225,7 +264,7 @@ def confirm_import(
     store = EvidenceStore(db)
     merged: Dict[str, int] = {}
 
-    skills = [s for s in data.fields.get("skills", []) if isinstance(s, str) and s.strip()]
+    skills = [s for s in data.fields.skills if isinstance(s, str) and s.strip()]
     if skills:
         existing = {n.lower() for n in store.get_skill_names(profile.id)}
         count = 0
@@ -242,13 +281,13 @@ def confirm_import(
         ("education", _merge_education),
         ("projects", _merge_projects),
     ):
-        items = [i for i in data.fields.get(key, []) if isinstance(i, dict)]
+        items = [i for i in getattr(data.fields, key) if isinstance(i, dict)]
         if items:
             merged[key] = adder(store, profile.id, items)
 
     parsed = resume.parsed_json
     summary = parsed.get("summary") if isinstance(parsed, dict) else None
-    if data.fields.get("summary") is True and summary:
+    if data.fields.import_summary and summary:
         profile.summary = summary  # type: ignore[assignment]
 
     if data.mark_primary:

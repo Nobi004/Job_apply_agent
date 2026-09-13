@@ -261,6 +261,116 @@ def test_confirm_merges_only_listed_fields(authed_client):
         db.close()
 
 
+def test_read_limited_rejects_oversize_without_full_load():
+    from src.api.routes.resumes import MAX_BYTES, _read_limited, _TooLarge
+
+    chunk = 1024 * 1024
+    pulled = {"n": 0}
+    remaining = {"n": MAX_BYTES + 3 * chunk}
+
+    class CountingStream:
+        def read(self, n=-1):
+            if remaining["n"] <= 0:
+                return b""
+            size = min(n if n and n > 0 else remaining["n"], remaining["n"])
+            remaining["n"] -= size
+            pulled["n"] += size
+            return b"z" * size
+
+    try:
+        _read_limited(CountingStream(), MAX_BYTES)
+        raise AssertionError("expected _TooLarge")
+    except _TooLarge:
+        pass
+    assert pulled["n"] <= MAX_BYTES + chunk
+
+
+def test_upload_commit_failure_leaves_no_file(authed_client, monkeypatch, tmp_path):
+    from pathlib import Path
+
+    from sqlalchemy.orm import Session
+
+    from src.db import create_session
+    from src.models.resume import Resume
+    from src.models.user import User
+
+    db = create_session()
+    try:
+        user = db.query(User).filter_by(email="resume@example.com").first()
+        user_dir = Path(f"data/resumes/{user.id}")
+        before_files = set(user_dir.glob("*")) if user_dir.exists() else set()
+        before_rows = db.query(Resume).filter_by(user_id=user.id).count()
+    finally:
+        db.close()
+
+    orig_commit = Session.commit
+    calls = {"n": 0}
+
+    def flaky_commit(self):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise RuntimeError("boom")
+        return orig_commit(self)
+
+    monkeypatch.setattr(Session, "commit", flaky_commit)
+    with pytest.raises(RuntimeError, match="boom"):
+        authed_client.post(
+            "/resumes",
+            files={"file": ("r.txt", b"Jane Doe\nSkills: Python", "text/plain")},
+            data={"label": "X", "role_tag": "backend"},
+            headers=authed_client.auth_headers,
+        )
+
+    db = create_session()
+    try:
+        user = db.query(User).filter_by(email="resume@example.com").first()
+        user_dir = Path(f"data/resumes/{user.id}")
+        after_files = set(user_dir.glob("*")) if user_dir.exists() else set()
+        after_rows = db.query(Resume).filter_by(user_id=user.id).count()
+    finally:
+        db.close()
+    assert after_files == before_files
+    assert after_rows == before_rows
+
+
+def test_delete_removes_row_and_file(authed_client):
+    from pathlib import Path
+
+    from src.db import create_session
+    from src.models.resume import Resume
+    from src.models.user import User
+
+    rid = _upload_txt(authed_client, b"Jane Doe\njane@example.com\nSkills: Python, SQL, Go")
+    db = create_session()
+    try:
+        user = db.query(User).filter_by(email="resume@example.com").first()
+        row = db.query(Resume).filter_by(id=rid, user_id=user.id).first()
+        stored = Path(row.storage_path)
+    finally:
+        db.close()
+    assert stored.exists()
+    r = authed_client.delete(f"/resumes/{rid}", headers=authed_client.auth_headers)
+    assert r.status_code == 204
+    assert not stored.exists()
+    assert authed_client.get(f"/resumes/{rid}", headers=authed_client.auth_headers).status_code == 404
+
+
+def test_confirm_rejects_bad_selection_type(authed_client):
+    rid = _upload_txt(authed_client, b"Jane Doe\njane@example.com\nSkills: Python, SQL, Go")
+    bad_flag = authed_client.post(
+        f"/resumes/{rid}/confirm",
+        json={"fields": {"import_summary": []}, "mark_primary": False},
+        headers=authed_client.auth_headers,
+    )
+    assert bad_flag.status_code == 422
+    bad_list = authed_client.post(
+        f"/resumes/{rid}/confirm",
+        json={"fields": {"skills": "Python"}, "mark_primary": False},
+        headers=authed_client.auth_headers,
+    )
+    assert bad_list.status_code == 422
+
+
 def test_oversize_and_bad_type_rejected(authed_client):
     big = authed_client.post(
         "/resumes",
