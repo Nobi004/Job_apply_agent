@@ -16,11 +16,12 @@ def _script():
     return ScriptDirectory.from_config(Config("alembic.ini"))
 
 
-def test_auth_migration_single_head_after_e7f8a9b0c1d2():
+def test_auth_migration_single_head_after_59bda3d505e9():
     heads = _script().get_heads()
     assert len(heads) == 1
     rev = _script().get_revision(heads[0])
-    assert rev.down_revision == "e7f8a9b0c1d2"
+    assert rev.revision == "59bda3d505e9"
+    assert rev.down_revision == "5c5673f26731"
 
 
 def test_auth_tables_created_on_fresh_sqlite(tmp_path):
