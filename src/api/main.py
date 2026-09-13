@@ -36,6 +36,7 @@ from .routes.notifications import router as notifications_router
 from .routes.orchestration import router as orchestration_router
 from .routes.outreach import router as outreach_router
 from .routes.profile import router as profile_router
+from .routes.resumes import router as resumes_router
 from .routes.search import router as search_router
 from .routes.telegram import router as telegram_router
 from .routes.tracking import router as tracking_router
@@ -186,6 +187,7 @@ app.include_router(orchestration_router, dependencies=[_service_auth])
 app.include_router(tracking_router, dependencies=[_service_auth])
 app.include_router(feedback_router, dependencies=[_auth_required])
 app.include_router(profile_router, dependencies=[_auth_required])
+app.include_router(resumes_router, dependencies=[_auth_required])
 app.include_router(search_router, dependencies=[_auth_required])
 app.include_router(telegram_router, dependencies=[_service_auth])
 

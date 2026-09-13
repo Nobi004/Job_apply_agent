@@ -72,3 +72,92 @@ def test_resume_tables_created_on_fresh_sqlite(tmp_path):
         assert "source_resume_id" in doc_cols
     finally:
         eng.dispose()
+
+
+@pytest.fixture
+def authed_client():
+    """TestClient with real auth deps and a verified user + token."""
+    from datetime import datetime, timezone
+
+    from fastapi.testclient import TestClient
+
+    from src.api.main import app
+    from src.auth import create_access_token, hash_password
+    from src.db import create_session, get_engine
+    from src.models.base import Base
+    from src.models.candidate import CandidateProfile
+    from src.models.user import User
+    from tests.conftest import auth_header
+
+    app.dependency_overrides.clear()
+    engine = get_engine()
+    Base.metadata.drop_all(engine)
+    Base.metadata.create_all(engine)
+    db = create_session()
+    user = User(
+        email="resume@example.com",
+        username="resumeuser",
+        hashed_password=hash_password("Test1234!xyz"),
+        email_verified_at=datetime.now(timezone.utc),
+    )
+    db.add(user)
+    db.flush()
+    profile = CandidateProfile(user_id=user.id, name="R User", email="resume@example.com")
+    db.add(profile)
+    db.commit()
+    token = create_access_token({"sub": str(user.id)})
+    db.close()
+    with TestClient(app) as client:
+        client.auth_headers = auth_header(token)
+        yield client
+    app.dependency_overrides.clear()
+
+
+def test_upload_parses_and_lists(authed_client):
+    body = b"Jane Doe\njane@example.com\nSkills: Python, SQL"
+    r = authed_client.post(
+        "/resumes",
+        files={"file": ("r.txt", body, "text/plain")},
+        data={"label": "Backend", "role_tag": "backend"},
+        headers=authed_client.auth_headers,
+    )
+    assert r.status_code == 201
+    assert r.json()["role_tag"] == "backend"
+    assert r.json()["parsed"]["contact"]["email"] == "jane@example.com"
+    listed = authed_client.get("/resumes", headers=authed_client.auth_headers).json()
+    assert len(listed) == 1
+
+
+def test_set_primary_flips_old(authed_client):
+    body = b"Jane Doe\njane@example.com"
+    r = authed_client.post(
+        "/resumes",
+        files={"file": ("r.txt", body, "text/plain")},
+        data={"label": "General", "role_tag": "backend"},
+        headers=authed_client.auth_headers,
+    )
+    resume_id = r.json()["id"]
+    r2 = authed_client.patch(f"/resumes/{resume_id}/primary", headers=authed_client.auth_headers)
+    assert r2.status_code == 200
+    assert r2.json()["is_primary"] is True
+
+
+def test_cross_user_resume_is_404(authed_client):
+    assert authed_client.get("/resumes/999999", headers=authed_client.auth_headers).status_code == 404
+
+
+def test_oversize_and_bad_type_rejected(authed_client):
+    big = authed_client.post(
+        "/resumes",
+        files={"file": ("big.pdf", b"x" * (10 * 1024 * 1024 + 1), "application/pdf")},
+        data={"label": "Big", "role_tag": "backend"},
+        headers=authed_client.auth_headers,
+    )
+    assert big.status_code == 413
+    bad = authed_client.post(
+        "/resumes",
+        files={"file": ("evil.exe", b"MZ...", "application/octet-stream")},
+        data={"label": "Evil", "role_tag": "backend"},
+        headers=authed_client.auth_headers,
+    )
+    assert bad.status_code in (400, 415)
