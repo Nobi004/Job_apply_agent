@@ -198,9 +198,7 @@ def test_recommend_resume_picks_best(authed_client):
             headers=authed_client.auth_headers,
         )
     job_id = _seed_job()
-    r = authed_client.get(
-        f"/applications/recommend-resume?job_id={job_id}", headers=authed_client.auth_headers
-    )
+    r = authed_client.get(f"/applications/recommend-resume?job_id={job_id}", headers=authed_client.auth_headers)
     assert r.status_code == 200
     assert r.json()["resume_id"] is not None
 
@@ -224,9 +222,7 @@ def test_ats_check_resume_vs_pasted_jd(authed_client):
     )
     assert r2.status_code == 200
     assert 0 <= r2.json()["score"] <= 100
-    r3 = authed_client.post(
-        "/ats/check", json={"resume_id": resume_id}, headers=authed_client.auth_headers
-    )
+    r3 = authed_client.post("/ats/check", json={"resume_id": resume_id}, headers=authed_client.auth_headers)
     assert r3.status_code == 400
 
 
