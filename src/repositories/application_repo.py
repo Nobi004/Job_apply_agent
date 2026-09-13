@@ -168,6 +168,7 @@ class ApplicationRepository:
         file_path: str,
         quality_score: int = 0,
         truth_level: str = "GENERATED",
+        source_resume_id: int = None,  # type: ignore[assignment]
     ) -> ApplicationDocument:
         """Add a document to an application."""
         doc = ApplicationDocument(
@@ -176,6 +177,7 @@ class ApplicationRepository:
             file_path=file_path,
             quality_score=quality_score,
             truth_level=truth_level,
+            source_resume_id=source_resume_id,
         )
         self.session.add(doc)
         self.session.flush()

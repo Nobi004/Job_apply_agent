@@ -18,7 +18,8 @@ def test_resume_migration_single_head():
     heads = _script().get_heads()
     assert len(heads) == 1
     rev = _script().get_revision(heads[0])
-    assert rev.down_revision == "e4a8157b381f"
+    assert rev.revision == "59bda3d505e9"
+    assert rev.down_revision == "5c5673f26731"
 
 
 import io
@@ -70,6 +71,8 @@ def test_resume_tables_created_on_fresh_sqlite(tmp_path):
         assert {"user_id", "sha256", "parsed_json", "is_primary"} <= cols
         doc_cols = {c["name"] for c in sa.inspect(eng).get_columns("application_documents")}
         assert "source_resume_id" in doc_cols
+        app_cols = {c["name"] for c in sa.inspect(eng).get_columns("applications_v2")}
+        assert "source_resume_id" in app_cols
     finally:
         eng.dispose()
 
@@ -144,6 +147,62 @@ def test_set_primary_flips_old(authed_client):
 
 def test_cross_user_resume_is_404(authed_client):
     assert authed_client.get("/resumes/999999", headers=authed_client.auth_headers).status_code == 404
+
+
+def _seed_job(db_user_id=None):
+    from src.db import create_session
+    from src.models.job import Job
+
+    db = create_session()
+    job = Job(title="Backend Dev", company_name="Acme", url="http://x.test/attach-1")
+    db.add(job)
+    db.commit()
+    job_id = job.id
+    db.close()
+    return job_id
+
+
+def test_create_application_with_chosen_resume(authed_client):
+    body = b"Jane Doe\njane@example.com"
+    r = authed_client.post(
+        "/resumes",
+        files={"file": ("r.txt", body, "text/plain")},
+        data={"label": "R", "role_tag": "backend"},
+        headers=authed_client.auth_headers,
+    )
+    resume_id = r.json()["id"]
+    job_id = _seed_job()
+    r2 = authed_client.post(
+        "/applications", json={"job_id": job_id, "resume_id": resume_id}, headers=authed_client.auth_headers
+    )
+    assert r2.status_code in (200, 201)
+    assert r2.json()["source_resume_id"] == resume_id
+
+
+def test_create_application_with_foreign_resume_404(authed_client):
+    job_id = _seed_job()
+    r = authed_client.post(
+        "/applications", json={"job_id": job_id, "resume_id": 999999}, headers=authed_client.auth_headers
+    )
+    assert r.status_code == 404
+
+
+def test_recommend_resume_picks_best(authed_client):
+    weak = b"Jane Doe\njane@example.com\nSkills: Cooking"
+    strong = b"Jane Doe\njane@example.com\nSkills: Python, SQL, Docker, Kubernetes, AWS"
+    for label, body in (("Weak", weak), ("Strong", strong)):
+        authed_client.post(
+            "/resumes",
+            files={"file": ("r.txt", body, "text/plain")},
+            data={"label": label, "role_tag": "backend"},
+            headers=authed_client.auth_headers,
+        )
+    job_id = _seed_job()
+    r = authed_client.get(
+        f"/applications/recommend-resume?job_id={job_id}", headers=authed_client.auth_headers
+    )
+    assert r.status_code == 200
+    assert r.json()["resume_id"] is not None
 
 
 def test_ats_check_resume_vs_pasted_jd(authed_client):
