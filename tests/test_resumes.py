@@ -146,6 +146,31 @@ def test_cross_user_resume_is_404(authed_client):
     assert authed_client.get("/resumes/999999", headers=authed_client.auth_headers).status_code == 404
 
 
+def test_ats_check_resume_vs_pasted_jd(authed_client):
+    body = b"Jane Doe\njane@example.com\nSkills: Python, SQL, Docker"
+    r = authed_client.post(
+        "/resumes",
+        files={"file": ("r.txt", body, "text/plain")},
+        data={"label": "Backend", "role_tag": "backend"},
+        headers=authed_client.auth_headers,
+    )
+    resume_id = r.json()["id"]
+    r2 = authed_client.post(
+        "/ats/check",
+        json={
+            "resume_id": resume_id,
+            "jd_text": "Senior Python backend role requiring Python, SQL, and Docker. " * 10,
+        },
+        headers=authed_client.auth_headers,
+    )
+    assert r2.status_code == 200
+    assert 0 <= r2.json()["score"] <= 100
+    r3 = authed_client.post(
+        "/ats/check", json={"resume_id": resume_id}, headers=authed_client.auth_headers
+    )
+    assert r3.status_code == 400
+
+
 def _upload_txt(client, body: bytes, label="R", role="backend"):
     r = client.post(
         "/resumes",

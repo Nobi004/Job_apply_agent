@@ -1,15 +1,81 @@
 """ATS Resume Scanner API routes."""
 
+from datetime import datetime, timezone
 from typing import List, Optional
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
 
 from ...ai.features.ats_scanner import ATSScanner
 from ...ai.features.resume_optimizer import ResumeOptimizer
 from ...ai.features.skill_gap_analyzer import SkillGapAnalyzer
+from ...models.candidate import CandidateProfile
+from ...models.job import Job
+from ...models.resume import Resume
+from ...models.user import User
+from ..deps import get_db, require_verified
 
 router = APIRouter(prefix="/ats", tags=["ats"])
+
+
+class ATSCheckRequest(BaseModel):
+    """Score a library resume against a saved job or pasted JD."""
+
+    resume_id: int
+    job_id: int | None = None
+    jd_text: str | None = None
+
+
+@router.post("/check")
+def check_resume_against_job(
+    data: ATSCheckRequest,
+    current_user: User = Depends(require_verified),
+    db: Session = Depends(get_db),
+):
+    """Score any resume against any job (saved) or pasted description."""
+    if bool(data.job_id) == bool(data.jd_text):
+        raise HTTPException(status_code=400, detail="Provide exactly one of job_id or jd_text")
+    resume = db.query(Resume).filter(Resume.id == data.resume_id, Resume.user_id == current_user.id).first()
+    if not resume:
+        raise HTTPException(status_code=404, detail="Resume not found")
+    try:
+        with open(resume.storage_path, "rb") as f:
+            raw = f.read()
+    except OSError:
+        raise HTTPException(status_code=404, detail="Resume file missing")
+    from ...resume.extraction import EmptyDocument, UnsupportedType, extract_text
+
+    try:
+        resume_text = extract_text(str(resume.original_filename or "resume"), raw)
+    except (UnsupportedType, EmptyDocument) as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    if data.job_id is not None:
+        job = db.query(Job).filter(Job.id == data.job_id).first()
+        if not job:
+            raise HTTPException(status_code=404, detail="Job not found")
+        job_description = f"{job.title}\n{job.company_name}\n{job.description or ''}"
+    else:
+        job_description = (data.jd_text or "")[:20000]
+    profile = db.query(CandidateProfile).filter_by(user_id=current_user.id).first()
+    skills = [s.name for s in profile.skills] if profile else []
+    scanner = ATSScanner()
+    result = scanner.scan(
+        resume_text=resume_text,
+        job_description=job_description,
+        candidate_skills=skills,
+    ).to_dict()
+    resume.ats_last_score = result.get("overall_score")  # type: ignore[assignment]
+    resume.ats_checked_at = datetime.now(timezone.utc)  # type: ignore[assignment]
+    db.commit()
+    return {
+        "score": result.get("overall_score", 0),
+        "gaps": result.get("keyword_gaps", []),
+        "suggestions": result.get("content_issues", []) + result.get("formatting_issues", []),
+        "resume_id": resume.id,
+        "job_id": data.job_id,
+    }
+
 
 # ── Request/Response schemas ────────────────────────────────────────────
 
