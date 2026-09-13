@@ -1,4 +1,4 @@
-"""Resume library routes â€” upload, parse, manage role-targeted resumes."""
+"""Resume library routes Ã¢â‚¬â€ upload, parse, manage role-targeted resumes."""
 
 from __future__ import annotations
 
@@ -166,7 +166,7 @@ def delete_resume(
     db: Session = Depends(get_db),
 ):
     """Delete a resume and its stored file."""
-    resume = _get_owned(db, current_user.id, resume_id)  # type: ignore[arg-type]
+    resume = _get_owned(db, current_user.id, resume_id)  # type: ignore[arg-type]  # type: ignore[arg-type]
     try:
         Path(resume.storage_path).unlink(missing_ok=True)
     except OSError:
@@ -189,3 +189,142 @@ def set_primary(
     db.commit()
     db.refresh(resume)
     return resume
+
+
+class ConfirmRequest(BaseModel):
+    """Fields from the parsed preview the user confirmed for import."""
+
+    fields: Dict[str, List[Any]] = {}
+    mark_primary: bool = False
+
+
+def _candidate_for_user(db: Session, user: User):
+    """Get or create the candidate profile row for the user."""
+    from ...models.candidate import CandidateProfile
+
+    profile = db.query(CandidateProfile).filter_by(user_id=user.id).first()
+    if profile is None:
+        profile = CandidateProfile(user_id=user.id, name=user.username, email=user.email)
+        db.add(profile)
+        db.flush()
+    return profile
+
+
+@router.post("/{resume_id}/confirm")
+def confirm_import(
+    resume_id: int,
+    data: ConfirmRequest,
+    current_user: User = Depends(require_verified),
+    db: Session = Depends(get_db),
+):
+    """Merge confirmed parsed fields into the profile (rejections discarded)."""
+    from ...candidate.evidence_store import EvidenceStore
+
+    resume = _get_owned(db, current_user.id, resume_id)  # type: ignore[arg-type]
+    profile = _candidate_for_user(db, current_user)
+    store = EvidenceStore(db)
+    merged: Dict[str, int] = {}
+
+    skills = [s for s in data.fields.get("skills", []) if isinstance(s, str) and s.strip()]
+    if skills:
+        existing = {n.lower() for n in store.get_skill_names(profile.id)}
+        count = 0
+        for name in skills:
+            if name.lower() in existing:
+                continue
+            store.add_skill(profile.id, name.strip(), truth_level="USER_PROVIDED")
+            existing.add(name.lower())
+            count += 1
+        merged["skills"] = count
+
+    for key, adder in (
+        ("experience", _merge_experience),
+        ("education", _merge_education),
+        ("projects", _merge_projects),
+    ):
+        items = [i for i in data.fields.get(key, []) if isinstance(i, dict)]
+        if items:
+            merged[key] = adder(store, profile.id, items)
+
+    parsed = resume.parsed_json
+    summary = parsed.get("summary") if isinstance(parsed, dict) else None
+    if data.fields.get("summary") is True and summary:
+        profile.summary = summary  # type: ignore[assignment]
+
+    if data.mark_primary:
+        db.query(Resume).filter(Resume.user_id == current_user.id).update({"is_primary": False})
+        resume.is_primary = True  # type: ignore[assignment]
+    db.commit()
+    return {"merged": merged, "resume_id": resume.id}
+
+
+def _merge_experience(store, candidate_id: int, items: list) -> int:
+    """Add experience entries missing by (title, company)."""
+    current = {(e.role or "").lower() for e in store.get_experiences(candidate_id)}
+    companies = {(e.company or "").lower() for e in store.get_experiences(candidate_id)}
+    count = 0
+    for item in items:
+        title, company = str(item.get("title", "")), str(item.get("company", ""))
+        if not title or not company:
+            continue
+        if title.lower() in current and company.lower() in companies:
+            continue
+        store.add_experience(
+            candidate_id,
+            company=company,
+            role=title,
+            location=item.get("location"),
+            start_date=item.get("start_date"),
+            end_date=item.get("end_date"),
+            description=item.get("description"),
+            truth_level="USER_PROVIDED",
+        )
+        current.add(title.lower())
+        companies.add(company.lower())
+        count += 1
+    return count
+
+
+def _merge_education(store, candidate_id: int, items: list) -> int:
+    """Add education entries missing by (institution, degree)."""
+    current = {((e.institution or "").lower(), (e.degree or "").lower()) for e in store.get_education(candidate_id)}
+    count = 0
+    for item in items:
+        institution, degree = str(item.get("institution", "")), str(item.get("degree", ""))
+        if not institution or not degree:
+            continue
+        if (institution.lower(), degree.lower()) in current:
+            continue
+        store.add_education(
+            candidate_id,
+            institution=institution,
+            degree=degree,
+            field=item.get("field"),
+            graduation_year=item.get("graduation_year"),
+            truth_level="USER_PROVIDED",
+        )
+        current.add((institution.lower(), degree.lower()))
+        count += 1
+    return count
+
+
+def _merge_projects(store, candidate_id: int, items: list) -> int:
+    """Add projects missing by name."""
+    current = {(p.name or "").lower() for p in store.get_projects(candidate_id)}
+    count = 0
+    for item in items:
+        name = str(item.get("name", ""))
+        if not name or name.lower() in current:
+            continue
+        store.add_project(
+            candidate_id,
+            name=name,
+            description=item.get("description"),
+            url=item.get("url"),
+            technologies=item.get("technologies"),
+            metrics=item.get("metrics"),
+            truth_level="USER_PROVIDED",
+        )
+        current.add(name.lower())
+        count += 1
+    return count

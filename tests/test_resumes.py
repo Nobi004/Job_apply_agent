@@ -146,6 +146,41 @@ def test_cross_user_resume_is_404(authed_client):
     assert authed_client.get("/resumes/999999", headers=authed_client.auth_headers).status_code == 404
 
 
+def _upload_txt(client, body: bytes, label="R", role="backend"):
+    r = client.post(
+        "/resumes",
+        files={"file": ("r.txt", body, "text/plain")},
+        data={"label": label, "role_tag": role},
+        headers=client.auth_headers,
+    )
+    assert r.status_code == 201
+    return r.json()["id"]
+
+
+def test_confirm_merges_only_listed_fields(authed_client):
+    from src.db import create_session
+    from src.models.candidate import CandidateProfile, CandidateSkill
+    from src.models.user import User
+
+    rid = _upload_txt(authed_client, b"Jane Doe\njane@example.com\nSkills: Python, SQL, Go")
+    r = authed_client.post(
+        f"/resumes/{rid}/confirm",
+        json={"fields": {"skills": ["Python"]}, "mark_primary": True},
+        headers=authed_client.auth_headers,
+    )
+    assert r.status_code == 200
+    assert r.json()["merged"] == {"skills": 1}
+    db = create_session()
+    try:
+        user = db.query(User).filter_by(email="resume@example.com").first()
+        profile = db.query(CandidateProfile).filter_by(user_id=user.id).first()
+        names = [s.name for s in db.query(CandidateSkill).filter_by(candidate_id=profile.id).all()]
+        assert names == ["Python"]
+        assert db.query(CandidateProfile).filter_by(user_id=user.id).first() is not None
+    finally:
+        db.close()
+
+
 def test_oversize_and_bad_type_rejected(authed_client):
     big = authed_client.post(
         "/resumes",
