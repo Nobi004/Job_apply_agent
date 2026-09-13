@@ -157,8 +157,18 @@ def upload_resume(
             parse_source=parsed.get("parse_source", "local"),
         )
         db.add(resume)
-        db.commit()
-        os.replace(tmp_path, final_path)
+        db.flush()
+        promoted = False
+        try:
+            os.replace(tmp_path, final_path)
+            promoted = True
+            db.commit()
+        except Exception:
+            db.rollback()
+            tmp_path.unlink(missing_ok=True)
+            if promoted:
+                Path(final_path).unlink(missing_ok=True)
+            raise
     except Exception:
         tmp_path.unlink(missing_ok=True)
         raise

@@ -285,6 +285,40 @@ def test_read_limited_rejects_oversize_without_full_load():
     assert pulled["n"] <= MAX_BYTES + chunk
 
 
+def test_promote_failure_leaves_no_row(authed_client, monkeypatch):
+    import os
+    from pathlib import Path
+    from src.db import create_session
+    from src.models.resume import Resume
+    from src.models.user import User
+    db = create_session()
+    try:
+        user = db.query(User).filter_by(email="resume@example.com").first()
+        user_dir = Path(f"data/resumes/{user.id}")
+        before_files = set(user_dir.glob("*")) if user_dir.exists() else set()
+        before_rows = db.query(Resume).filter_by(user_id=user.id).count()
+    finally:
+        db.close()
+    monkeypatch.setattr(os, "replace", lambda *a, **k: (_ for _ in ()).throw(OSError("disk full")))
+    with pytest.raises(OSError, match="disk full"):
+        authed_client.post(
+            "/resumes",
+            files={"file": ("r.txt", b"Jane Doe\njane@example.com\nSkills: Python", "text/plain")},
+            data={"label": "X", "role_tag": "backend"},
+            headers=authed_client.auth_headers,
+        )
+    db = create_session()
+    try:
+        user = db.query(User).filter_by(email="resume@example.com").first()
+        user_dir = Path(f"data/resumes/{user.id}")
+        after_files = set(user_dir.glob("*")) if user_dir.exists() else set()
+        after_rows = db.query(Resume).filter_by(user_id=user.id).count()
+    finally:
+        db.close()
+    assert after_rows == before_rows
+    assert after_files == before_files
+
+
 def test_upload_commit_failure_leaves_no_file(authed_client, monkeypatch, tmp_path):
     from pathlib import Path
 
