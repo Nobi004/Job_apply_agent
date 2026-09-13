@@ -160,7 +160,7 @@ def _is_password_breached(password: str) -> bool:
     try:
         import hashlib as _hashlib
 
-        digest = _hashlib.sha1(password.encode()).hexdigest().upper()
+        digest = _hashlib.sha1(password.encode(), usedforsecurity=False).hexdigest().upper()
         resp = requests.get(f"https://api.pwnedpasswords.com/range/{digest[:5]}", timeout=2)
         if resp.status_code != 200:
             return False
