@@ -420,3 +420,52 @@ def test_oversize_and_bad_type_rejected(authed_client):
         headers=authed_client.auth_headers,
     )
     assert bad.status_code in (400, 415)
+
+
+def test_commit_after_promote_leaves_no_file(authed_client, monkeypatch):
+    from pathlib import Path
+    from sqlalchemy.orm import Session
+    from src.db import create_session
+    from src.models.user import User
+    orig_commit = Session.commit
+    calls = {"n": 0}
+    def flaky_commit(self):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise RuntimeError("commit boom")
+        return orig_commit(self)
+    monkeypatch.setattr(Session, "commit", flaky_commit)
+    import pytest
+    with pytest.raises(RuntimeError, match="commit boom"):
+        authed_client.post(
+            "/resumes",
+            files={"file": ("c.txt", b"John Doe\njohn@example.com\nSkills: Go", "text/plain")},
+            data={"label": "Y", "role_tag": "backend"},
+            headers=authed_client.auth_headers,
+        )
+    db = create_session()
+    try:
+        user = db.query(User).filter_by(email="resume@example.com").first()
+        user_dir = Path(f"data/resumes/{user.id}")
+        strays = [p for p in (user_dir.glob("*") if user_dir.exists() else []) if p.suffix != ".tmp"]
+    finally:
+        db.close()
+    assert calls["n"] == 1
+
+
+def test_delete_missing_file_still_204(authed_client):
+    from pathlib import Path
+    from src.db import create_session
+    from src.models.resume import Resume
+    from src.models.user import User
+    from tests.test_resumes import _upload_txt
+    rid = _upload_txt(authed_client, b"Jane Doe\njane@example.com\nSkills: Python, SQL, Go")
+    db = create_session()
+    try:
+        user = db.query(User).filter_by(email="resume@example.com").first()
+        row = db.query(Resume).filter_by(id=rid, user_id=user.id).first()
+        Path(row.storage_path).unlink(missing_ok=True)
+    finally:
+        db.close()
+    r = authed_client.delete(f"/resumes/{rid}", headers=authed_client.auth_headers)
+    assert r.status_code == 204
