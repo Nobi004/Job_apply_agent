@@ -426,7 +426,16 @@ def test_commit_after_promote_leaves_no_file(authed_client, monkeypatch):
     from pathlib import Path
     from sqlalchemy.orm import Session
     from src.db import create_session
+    from src.models.resume import Resume
     from src.models.user import User
+    db = create_session()
+    try:
+        user = db.query(User).filter_by(email="resume@example.com").first()
+        user_dir = Path(f"data/resumes/{user.id}")
+        before_files = set(user_dir.glob("*")) if user_dir.exists() else set()
+        before_rows = db.query(Resume).filter_by(user_id=user.id).count()
+    finally:
+        db.close()
     orig_commit = Session.commit
     calls = {"n": 0}
     def flaky_commit(self):
@@ -447,10 +456,15 @@ def test_commit_after_promote_leaves_no_file(authed_client, monkeypatch):
     try:
         user = db.query(User).filter_by(email="resume@example.com").first()
         user_dir = Path(f"data/resumes/{user.id}")
-        strays = [p for p in (user_dir.glob("*") if user_dir.exists() else []) if p.suffix != ".tmp"]
+        after_files = set(user_dir.glob("*")) if user_dir.exists() else set()
+        after_rows = db.query(Resume).filter_by(user_id=user.id).count()
+        strays = [p for p in (after_files - before_files) if p.suffix != ".tmp"]
     finally:
         db.close()
     assert calls["n"] == 1
+    assert strays == []
+    assert after_rows == before_rows
+    assert after_files == before_files
 
 
 def test_delete_missing_file_still_204(authed_client):
