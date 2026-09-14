@@ -404,3 +404,5 @@ Pre-restart data retrievable after restart. ✅
 ## Verdict
 
 Clean-boot proof: PASS. Restart-persistence proof: PASS. `alembic current` = head. ✅
+
+> Post-commit note: bot/scheduler images inherit the web HEALTHCHECK (curl :8000/health) from the shared Dockerfile, so their compose status flips from (health: starting) to (unhealthy) a few minutes after boot even though both containers stay RUNNING with clean logs. Do NOT gate later tasks on bot/scheduler health status; gate on web/frontend/postgres/redis health plus functional checks. Follow-up: override/disable healthcheck for bot/scheduler in docker-compose.yml (out of scope for this task).
