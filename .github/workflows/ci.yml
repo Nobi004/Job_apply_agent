@@ -157,3 +157,44 @@ jobs:
           curl -sf -X POST http://localhost:8000/auth/register \
             -H "Content-Type: application/json" \
             -d '{"email":"ci@test.com","username":"ci_test","password":"CITest1234!xyz"}' | jq .
+
+  postgres-integration:
+    name: Integration (PostgreSQL 16)
+    runs-on: ubuntu-latest
+    needs: [backend]
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: careeros
+          POSTGRES_PASSWORD: ci_pg_secret
+          POSTGRES_DB: careeros
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U careeros"
+          --health-interval 10s --health-timeout 5s --health-retries 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.11" }
+      - run: pip install -r requirements.txt
+      - name: Migrate fresh PG and assert single head
+        env:
+          DATABASE_URL: postgresql://careeros:ci_pg_secret@localhost:5432/careeros
+          JWT_SECRET_KEY: ci-test-secret-key-32chars-minimum!
+        run: |
+          python -m alembic upgrade head
+          test "$(python -m alembic heads | grep -c '(head)')" = "1"
+          python -m alembic current
+      - name: Lifecycle smoke on PG
+        env:
+          DATABASE_URL: postgresql://careeros:ci_pg_secret@localhost:5432/careeros
+          JWT_SECRET_KEY: ci-test-secret-key-32chars-minimum!
+        run: |
+          uvicorn src.api.main:app --host 0.0.0.0 --port 8000 > /tmp/uvicorn-pg.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:8000/health && break; sleep 2; done
+          curl -sf http://localhost:8000/health
+          curl -sf -X POST http://localhost:8000/auth/register -H "Content-Type: application/json" -d '{"email":"pg@test.com","username":"pg_test","password":"PGTest1234!xyz"}'
+          TOKEN=$(curl -sf -X POST http://localhost:8000/auth/login -H "Content-Type: application/json" -d '{"email":"pg@test.com","password":"PGTest1234!xyz"}' | jq -r .access_token)
+          curl -sf -H "Authorization: Bearer $TOKEN" http://localhost:8000/resumes
+          echo "$TOKEN" | grep -q .
