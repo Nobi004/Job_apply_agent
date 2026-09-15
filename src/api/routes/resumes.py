@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Resp
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from ...config import get_resumes_dir
 from ...models.resume import Resume
 from ...models.user import User
 from ...resume.extraction import EmptyDocument, UnsupportedType, extract_text
@@ -23,7 +24,9 @@ from ..deps import get_db, require_verified
 router = APIRouter(prefix="/resumes", tags=["resumes"])
 
 MAX_BYTES = 10 * 1024 * 1024
-DATA_ROOT = Path("data") / "resumes"
+# Absolute, container-correct storage root (resolves under /app/data when
+# WORKDIR=/app; never depends on the process CWD).
+DATA_ROOT = get_resumes_dir()
 
 logger = logging.getLogger(__name__)
 

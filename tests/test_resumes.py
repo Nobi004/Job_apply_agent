@@ -9,6 +9,8 @@ import sqlalchemy as sa
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 
+from src.config import get_resumes_dir
+
 
 def _script():
     return ScriptDirectory.from_config(Config("alembic.ini"))
@@ -287,14 +289,14 @@ def test_read_limited_rejects_oversize_without_full_load():
 
 def test_promote_failure_leaves_no_row(authed_client, monkeypatch):
     import os
-    from pathlib import Path
+
     from src.db import create_session
     from src.models.resume import Resume
     from src.models.user import User
     db = create_session()
     try:
         user = db.query(User).filter_by(email="resume@example.com").first()
-        user_dir = Path(f"data/resumes/{user.id}")
+        user_dir = get_resumes_dir() / str(user.id)
         before_files = set(user_dir.glob("*")) if user_dir.exists() else set()
         before_rows = db.query(Resume).filter_by(user_id=user.id).count()
     finally:
@@ -310,7 +312,7 @@ def test_promote_failure_leaves_no_row(authed_client, monkeypatch):
     db = create_session()
     try:
         user = db.query(User).filter_by(email="resume@example.com").first()
-        user_dir = Path(f"data/resumes/{user.id}")
+        user_dir = get_resumes_dir() / str(user.id)
         after_files = set(user_dir.glob("*")) if user_dir.exists() else set()
         after_rows = db.query(Resume).filter_by(user_id=user.id).count()
     finally:
@@ -320,8 +322,6 @@ def test_promote_failure_leaves_no_row(authed_client, monkeypatch):
 
 
 def test_upload_commit_failure_leaves_no_file(authed_client, monkeypatch, tmp_path):
-    from pathlib import Path
-
     from sqlalchemy.orm import Session
 
     from src.db import create_session
@@ -331,7 +331,7 @@ def test_upload_commit_failure_leaves_no_file(authed_client, monkeypatch, tmp_pa
     db = create_session()
     try:
         user = db.query(User).filter_by(email="resume@example.com").first()
-        user_dir = Path(f"data/resumes/{user.id}")
+        user_dir = get_resumes_dir() / str(user.id)
         before_files = set(user_dir.glob("*")) if user_dir.exists() else set()
         before_rows = db.query(Resume).filter_by(user_id=user.id).count()
     finally:
@@ -358,7 +358,7 @@ def test_upload_commit_failure_leaves_no_file(authed_client, monkeypatch, tmp_pa
     db = create_session()
     try:
         user = db.query(User).filter_by(email="resume@example.com").first()
-        user_dir = Path(f"data/resumes/{user.id}")
+        user_dir = get_resumes_dir() / str(user.id)
         after_files = set(user_dir.glob("*")) if user_dir.exists() else set()
         after_rows = db.query(Resume).filter_by(user_id=user.id).count()
     finally:
@@ -423,15 +423,15 @@ def test_oversize_and_bad_type_rejected(authed_client):
 
 
 def test_commit_after_promote_leaves_no_file(authed_client, monkeypatch):
-    from pathlib import Path
     from sqlalchemy.orm import Session
+
     from src.db import create_session
     from src.models.resume import Resume
     from src.models.user import User
     db = create_session()
     try:
         user = db.query(User).filter_by(email="resume@example.com").first()
-        user_dir = Path(f"data/resumes/{user.id}")
+        user_dir = get_resumes_dir() / str(user.id)
         before_files = set(user_dir.glob("*")) if user_dir.exists() else set()
         before_rows = db.query(Resume).filter_by(user_id=user.id).count()
     finally:
@@ -455,7 +455,7 @@ def test_commit_after_promote_leaves_no_file(authed_client, monkeypatch):
     db = create_session()
     try:
         user = db.query(User).filter_by(email="resume@example.com").first()
-        user_dir = Path(f"data/resumes/{user.id}")
+        user_dir = get_resumes_dir() / str(user.id)
         after_files = set(user_dir.glob("*")) if user_dir.exists() else set()
         after_rows = db.query(Resume).filter_by(user_id=user.id).count()
         strays = [p for p in (after_files - before_files) if p.suffix != ".tmp"]

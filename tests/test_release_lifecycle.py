@@ -24,11 +24,11 @@ os.environ.setdefault("ENVIRONMENT", "test")
 
 import shutil
 from datetime import datetime, timezone
-from pathlib import Path
 
 from fastapi.testclient import TestClient
 
 from src.api.main import app
+from src.config import get_resumes_dir
 from src.db import create_session, get_engine
 from src.models.base import Base
 from src.models.job import Job
@@ -248,4 +248,4 @@ def test_release_lifecycle_journey():
     finally:
         app.dependency_overrides.clear()
         if user_id is not None:
-            shutil.rmtree(Path(f"data/resumes/{user_id}"), ignore_errors=True)
+            shutil.rmtree(get_resumes_dir() / str(user_id), ignore_errors=True)

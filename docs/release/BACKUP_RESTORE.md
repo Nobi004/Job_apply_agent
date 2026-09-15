@@ -216,3 +216,27 @@ bot/scheduler unhealthy (known, non-gating per Task 10).
 `docker compose down -v` on the live project destroys `app-data` +
 `postgres-data` (all uploads + the whole database). The only `down -v`
 in this task targeted `-p rel010tw`.
+
+## 8. Restore semantics — wipe-first (final-review I1 fix)
+
+Before this fix, `scripts/restore.sh` streamed the tarball over
+`/app/data` without clearing it first: the file restore was
+**additive/overlay**, so stale files absent from the backup would have
+survived a restore (the script header already called it "destructive",
+which was only true for the database half). The script is now
+**wipe-first**: after the `RESTORE_WIPE_CONFIRM=yes` gate passes and
+both containers are confirmed running, it deletes every entry under
+`/app/data` (POSIX `sh` glob loop covering dotfiles, never touching
+`.`/`..`/the mountpoint itself — needs only `rm`, no findutils) and
+*then* streams the tarball in.
+
+- Gate: without `RESTORE_WIPE_CONFIRM=yes` in the environment the
+  script aborts before touching anything. This is the explicit
+  operator acknowledgement for the wipe.
+- Unchanged: stop writer services (web/bot/scheduler) before a
+  production restore; default `PROJECT` (unset) targets the live
+  project — double-check the target.
+- The §3–§4 proof above (restore into an empty throwaway volume) is
+  unaffected: wiping an empty directory is a no-op, and the
+  post-restore verification (rows, hashes, `alembic current`) still
+  holds for wipe-first restores.

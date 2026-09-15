@@ -185,6 +185,10 @@ jobs:
         run: |
           python -m alembic upgrade head
           test "$(python -m alembic heads | grep -c '(head)')" = "1"
+          CUR_REV="$(python -m alembic current | awk '{print $1}')"
+          HEAD_REV="$(python -m alembic heads | awk '{print $1}')"
+          test -n "$CUR_REV"
+          test "$CUR_REV" = "$HEAD_REV"
           python -m alembic current
       - name: Lifecycle smoke on PG
         env:
@@ -194,7 +198,29 @@ jobs:
           uvicorn src.api.main:app --host 0.0.0.0 --port 8000 > /tmp/uvicorn-pg.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://localhost:8000/health && break; sleep 2; done
           curl -sf http://localhost:8000/health
-          curl -sf -X POST http://localhost:8000/auth/register -H "Content-Type: application/json" -d '{"email":"pg@test.com","username":"pg_test","password":"PGTest1234!xyz"}'
+          # Register returns an access token for the still-unverified user, but
+          # login (auth.py) and GET /resumes (require_verified in deps.py) both
+          # 403 until the email is verified — so verify first via the app's own
+          # OTP + verify endpoints. The OTP plaintext exists only at issue time
+          # (HMAC-hashed at rest), so issue it in-process and confirm it with
+          # the register token. No DB write shortcuts: this exercises the real
+          # verify path exactly as a client would.
+          REG_TOKEN=$(curl -sf -X POST http://localhost:8000/auth/register -H "Content-Type: application/json" -d '{"email":"pg@test.com","username":"pg_test","password":"PGTest1234!xyz"}' | jq -r .access_token)
+          test -n "$REG_TOKEN" && test "$REG_TOKEN" != "null"
+          OTP_CODE=$(python -c "
+          from src.auth.otp import issue_otp
+          from src.db import create_session
+          from src.models.user import User
+          db = create_session()
+          user = db.query(User).filter(User.email == 'pg@test.com').first()
+          print(issue_otp(db, user.id, 'verify'))
+          ")
+          test -n "$OTP_CODE"
+          curl -sf -X POST http://localhost:8000/auth/verify -H "Content-Type: application/json" -H "Authorization: Bearer $REG_TOKEN" -d "{\"code\":\"$OTP_CODE\"}"
           TOKEN=$(curl -sf -X POST http://localhost:8000/auth/login -H "Content-Type: application/json" -d '{"email":"pg@test.com","password":"PGTest1234!xyz"}' | jq -r .access_token)
-          curl -sf -H "Authorization: Bearer $TOKEN" http://localhost:8000/resumes
           echo "$TOKEN" | grep -q .
+          curl -sf -H "Authorization: Bearer $TOKEN" http://localhost:8000/resumes
+          printf 'Jane Doe\njane@example.com\nSkills: Python, SQL\n' > /tmp/ci-resume.txt
+          RESUME_ID=$(curl -sf -X POST http://localhost:8000/resumes -H "Authorization: Bearer $TOKEN" -F "file=@/tmp/ci-resume.txt;type=text/plain" -F "label=CI Smoke" -F "role_tag=backend" | jq -r .id)
+          test -n "$RESUME_ID" && test "$RESUME_ID" != "null"
+          curl -sf -H "Authorization: Bearer $TOKEN" "http://localhost:8000/resumes/$RESUME_ID" | jq -e '.id'
