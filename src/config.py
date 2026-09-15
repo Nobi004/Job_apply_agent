@@ -53,9 +53,9 @@ class Settings(BaseSettings):
     # LLM
     llm_provider: str = Field("ollama", alias="LLM_PROVIDER")
     llm_model: str = Field("", alias="LLM_MODEL")
-    llm_api_key: str = Field("", alias="LLM_API_KEY")
     openrouter_api_key: str = Field("", alias="OPENROUTER_API_KEY")
     ollama_base_url: str = Field("http://localhost:11434", alias="OLLAMA_BASE_URL")
+    llm_api_key: str = Field("", alias="LLM_API_KEY")
     llm_max_tokens: int = Field(2000, alias="LLM_MAX_TOKENS")
     llm_temperature: float = Field(0.7, alias="LLM_TEMPERATURE")
     llm_daily_budget: float = Field(5.0, alias="LLM_DAILY_BUDGET")
@@ -123,13 +123,24 @@ class Settings(BaseSettings):
     @field_validator("llm_api_key")
     @classmethod
     def validate_llm_api_key(cls, v: str, info) -> str:
-        """Fail fast if LLM API key is missing for cloud providers in production."""
+        """Fail fast if LLM API key / endpoint is missing for the production provider."""
         env = info.data.get("environment", "development")
         provider = info.data.get("llm_provider", "ollama")
-        cloud_providers = {"openai", "anthropic", "litellm", "openrouter"}
-        if env == "production" and provider in cloud_providers:
-            if not v or v == "":
-                raise ValueError(f"LLM_API_KEY is required in production when using {provider}")
+        if env == "production" and provider in {"openai", "anthropic"} and not v:
+            raise ValueError(f"LLM_API_KEY is required in production when using {provider}")
+        openrouter_key = info.data.get("openrouter_api_key", "")
+        if env == "production" and provider in {"openrouter", "litellm"} and not (v or openrouter_key):
+            raise ValueError(
+                "OPENROUTER_API_KEY (or LLM_API_KEY) is required in production when using openrouter/litellm"
+            )
+        if (
+            env == "production"
+            and provider == "ollama"
+            and info.data.get("ollama_base_url", "") in ("", "http://localhost:11434")
+        ):
+            raise ValueError(
+                "OLLAMA_BASE_URL must point at an explicitly reachable endpoint in production (or switch LLM_PROVIDER to openrouter)"
+            )
         return v
 
 
