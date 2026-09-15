@@ -78,7 +78,7 @@ compose exec -T postgres sh -c 'rm -f /tmp/restore-db.dump'
 # mountpoint itself), then stream the tarball straight into tar inside web
 # (no staging file — web runs with a read-only rootfs, so `docker cp`
 # cannot land files there; stdin streaming avoids that entirely).
-compose exec -T web sh -c 'for f in /app/data/* /app/data/.[!.]* /app/data/..?*; do [ -e "$f" ] || continue; rm -rf "$f"; done'
+compose exec -T web sh -c 'for f in /app/data/* /app/data/.[!.]* /app/data/..?*; do [ -e "$f" ] || [ -L "$f" ] || continue; rm -rf "$f"; done'
 compose exec -T web tar -xzf - -C /app/data < "$IN/files.tgz"
 
 # 3. Migrations to head + report current revision.

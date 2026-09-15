@@ -67,7 +67,11 @@ hold) both observe the user as due — `get_due_users()`
 
 - `probe_calls` count after two concurrent ticks: **2 (both processed)**.
   Cross-process duplication mechanism PROVEN at code level. Live
-  `--scale scheduler=2` was not run (Docker down).
+  `--scale scheduler=2` was not run (Docker down). Note: this probe exercises
+  `PersonalizedScheduler` (`src/scheduler/personalized_scheduler.py`); the
+  applied overlap-skip guard lives in `StandaloneScheduler`
+  (`src/worker/scheduler.py`) — same claim path (`get_due_users`), but separate
+  processes are still unguarded, hence the 1-replica rule below.
 
 Red result → smallest fix applied (hardening only, no rebuild, single file):
 

@@ -212,8 +212,11 @@ jobs:
           from src.db import create_session
           from src.models.user import User
           db = create_session()
-          user = db.query(User).filter(User.email == 'pg@test.com').first()
-          print(issue_otp(db, user.id, 'verify'))
+          try:
+              user = db.query(User).filter(User.email == 'pg@test.com').first()
+              print(issue_otp(db, user.id, 'verify'))
+          finally:
+              db.close()
           ")
           test -n "$OTP_CODE"
           curl -sf -X POST http://localhost:8000/auth/verify -H "Content-Type: application/json" -H "Authorization: Bearer $REG_TOKEN" -d "{\"code\":\"$OTP_CODE\"}"

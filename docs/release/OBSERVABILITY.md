@@ -1,6 +1,6 @@
 # Observability proof — REL-013 (diagnosable, not elaborate)
 
-Date: 2026-09-15 · Branch: `chore/production-release-gates` (HEAD `0b560d4`)
+Date: 2026-09-15 · Branch: `chore/production-release-gates` (HEAD moves with hardening commits — see `.superpowers/sdd/2026-09-14-production-release-gates/progress.md`)
 Scope: live Compose stack (= de-facto staging, see `STAGING.md`).
 Method: fault-injection **via API inputs only** — never stopped postgres/redis,
 never `down`, never rebuilt `web`. No new platform, no alert infra built

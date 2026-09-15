@@ -1,6 +1,6 @@
 # Staging — REL-014 (topology, parity, deploy/refresh)
 
-Date: 2026-09-15 · Branch: `chore/production-release-gates` (HEAD `0b560d4`)
+Date: 2026-09-15 · Branch: `chore/production-release-gates` (HEAD moves with hardening commits — see `.superpowers/sdd/2026-09-14-production-release-gates/progress.md`)
 
 ## 1. Topology statement (binding)
 
@@ -57,4 +57,6 @@ docker compose restart web                         # or: down (NO -v) + up -d, v
 ```
 
 `web` was NOT rebuilt for this task (Task 12 hazard still applies); all
-checks above were exec/read-only plus safe API probes.
+checks above were exec/read-only plus safe API probes. Future rebuilds only
+after the Task 12 hazard is cleared (explicit reachable `OLLAMA_BASE_URL` or
+`LLM_PROVIDER=openrouter`); until then refresh via restart / down-without-`-v` only.

@@ -1,6 +1,6 @@
 # Staging ledger — REL-014 (PASS / FAIL / NOT TESTED per gate)
 
-Date: 2026-09-15 · Branch: `chore/production-release-gates` (HEAD `0b560d4`)
+Date: 2026-09-15 · Branch: `chore/production-release-gates` (HEAD moves with hardening commits — see `.superpowers/sdd/2026-09-14-production-release-gates/progress.md`)
 Staging = live Compose stack (see `STAGING.md`). Vocabulary only:
 PASS / FAIL / PARTIAL / NOT TESTED. Nothing is PASS without a cited artifact.
 Every NOT TESTED has a one-line explanation + owner — zero unexplained.
