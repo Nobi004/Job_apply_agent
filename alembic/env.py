@@ -19,6 +19,13 @@ from src.models.base import Base
 from src.models.event import DomainEvent  # ensure domain_events in Base.metadata
 
 # Import ALL models so Alembic can detect them for autogenerate
+from src.models.admin import AdminPrincipal, AdminRecoveryCode, AdminSession
+from src.models.admin_ops import AdminCommand, ApprovalDecision, UsageLedgerEntry, UsageOperation
+from src.models.admin_cases import CaseEvent, DataRequest, DeletionTombstone, ExportJob, Incident, IncidentEvent, PauseState, SupportCase
+from src.models.admin_analytics import AggregateSnapshot, FlagVersion, ReportSchedule
+from src.models.admin_delivery import SavedView, ScheduleDelivery, ScheduleRecipient
+from src.models.admin_experiments import Experiment, ExperimentExposure
+from src.models.admin_tail import CohortSegment, ModelRelease, OutboxEvent, QualityFinding
 from src.models.user import User, Subscription, AuditLog
 from src.models.job import Company, Job, JobRequirement
 from src.models.application import Application, ApplicationEvent, ApplicationDocument

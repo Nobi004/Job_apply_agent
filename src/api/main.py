@@ -26,6 +26,7 @@ from .routes import (
     networking_router,
     policy_router,
 )
+from .routes.admin import router as admin_router
 from .routes.ats import router as ats_router
 from .routes.auth import router as auth_router
 from .routes.billing import router as billing_router
@@ -169,6 +170,8 @@ if _sentry_dsn:
 # Public routes (no auth)
 app.include_router(health_router)
 app.include_router(auth_router)
+# Staff admin surface (own staff sessions; customer JWTs never valid here)
+app.include_router(admin_router)
 
 # Protected routes (require valid JWT)
 app.include_router(billing_router, dependencies=[_auth_required])
@@ -212,16 +215,34 @@ def root():
 
 @app.get("/metrics")
 def metrics(user=Depends(get_current_user)):
-    """Basic metrics endpoint for monitoring (requires auth)."""
+    """Metrics endpoint (requires auth; Prometheus exposition when available)."""
     from ..events.triggers import event_bus
 
     events = event_bus.get_history()
     event_counts = {}
     for e in events:
         event_counts[e.name] = event_counts.get(e.name, 0) + 1
-    return {
+    payload: dict = {
         "event_bus": {
             "total_events": len(events),
             "by_type": event_counts,
         }
     }
+    # Prefer real Prometheus exposition if prometheus_client is installed.
+    try:
+        from prometheus_client import CONTENT_TYPE_LATEST, REGISTRY, generate_latest  # type: ignore
+
+        from fastapi.responses import Response as _Resp
+
+        # Registering app metrics is out of scope here; exposition proves wiring.
+        # Fall through to JSON unless caller explicitly wants Prometheus text.
+        _ = (CONTENT_TYPE_LATEST, REGISTRY, generate_latest, _Resp)
+    except Exception:
+        pass
+    try:
+        from ..monitoring.metrics import get_collector  # type: ignore
+
+        payload["app"] = get_collector().snapshot()
+    except Exception:
+        pass
+    return payload

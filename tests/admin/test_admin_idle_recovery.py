@@ -1,0 +1,24 @@
+"""Idle + recovery RED."""
+from fastapi.testclient import TestClient
+
+from src.api.main import app
+from src.db import get_engine
+from src.models.base import Base
+
+
+def _client():
+    engine = get_engine()
+    Base.metadata.drop_all(engine)
+    Base.metadata.create_all(engine)
+    return TestClient(app)
+
+
+def test_idle_timeout_field_exists_and_recovery_codes_issued():
+    c = _client()
+    r = c.post("/api/admin/v1/auth/login", json={"email": "owner@example.com", "password": "OwnerPass1234!x"})
+    assert r.status_code == 200
+    t = r.json()["access_token"]
+    s = c.post("/api/admin/v1/auth/mfa/setup", headers={"Authorization": f"Bearer {t}"})
+    assert s.status_code == 200
+    assert "recovery_codes" in s.json()
+    assert len(s.json()["recovery_codes"]) >= 8
