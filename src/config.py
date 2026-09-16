@@ -84,7 +84,10 @@ class Settings(BaseSettings):
     next_public_api_url: str = Field("/api", alias="NEXT_PUBLIC_API_URL")
     frontend_port: int = Field(3000, alias="FRONTEND_PORT")
 
-    model_config = {"env_file": ".env", "extra": "forbid", "populate_by_name": True}
+    # Billing / payments (free-mode kill switch — reversible, no deletions)
+    billing_enabled: bool = Field(False, alias="BILLING_ENABLED")
+
+    model_config = {"env_file": ".env", "extra": "ignore", "populate_by_name": True}
 
     @field_validator("jwt_secret_key")
     @classmethod

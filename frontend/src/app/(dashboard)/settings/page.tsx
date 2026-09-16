@@ -21,6 +21,10 @@ import { Shield, Bell, CreditCard, Check } from "lucide-react";
 
 type Tab = "policy" | "notifications" | "billing";
 
+// Reversible free-mode kill switch — kept for future billing work (no deletions).
+// Live builds hide Billing unless explicitly enabled; dev can opt in via env.
+const BILLING_ENABLED = process.env.NEXT_PUBLIC_BILLING_ENABLED === "true";
+
 const PLANS = [
   { key: "free", name: "Free", price: 0, apps: 20 },
   { key: "pro", name: "Pro", price: 29, apps: 200 },
@@ -51,7 +55,7 @@ export default function SettingsPage() {
   useEffect(() => {
     if (tab === "policy") loadPolicy();
     if (tab === "notifications") loadPrefs();
-    if (tab === "billing") loadSub();
+    if (tab === "billing" && BILLING_ENABLED) loadSub();
   }, [tab]);
 
   async function loadPolicy() {
@@ -157,7 +161,7 @@ export default function SettingsPage() {
   const TABS: { key: Tab; label: string; icon: typeof Shield }[] = [
     { key: "policy", label: "Policy", icon: Shield },
     { key: "notifications", label: "Notifications", icon: Bell },
-    { key: "billing", label: "Billing", icon: CreditCard },
+    ...(BILLING_ENABLED ? [{ key: "billing" as Tab, label: "Billing", icon: CreditCard }] : []),
   ];
 
   return (
@@ -387,8 +391,8 @@ export default function SettingsPage() {
         </div>
       )}
 
-      {/* Billing Tab */}
-      {tab === "billing" && (
+      {/* Billing Tab — hidden in free mode (BILLING_ENABLED=false), code kept for re-enable */}
+      {tab === "billing" && BILLING_ENABLED && (
         <div className="space-y-6">
           {/* Current Plan */}
           <div className="glass p-6">

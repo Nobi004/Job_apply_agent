@@ -1,5 +1,6 @@
 ﻿"""Tests for auth and billing routes."""
 
+import os
 from datetime import datetime, timezone
 
 import pytest
@@ -11,6 +12,26 @@ from src.auth import hash_password
 from src.db import create_session, get_engine
 from src.models.base import Base
 from src.models.user import Subscription, User
+
+
+@pytest.fixture(autouse=True)
+def _billing_enabled():
+    """Legacy billing tests exercise the mock-Stripe flow — force flag on."""
+    os.environ["BILLING_ENABLED"] = "true"
+    try:
+        from src.config import get_settings
+
+        get_settings.cache_clear()
+    except Exception:
+        pass
+    yield
+    os.environ.pop("BILLING_ENABLED", None)
+    try:
+        from src.config import get_settings
+
+        get_settings.cache_clear()
+    except Exception:
+        pass
 
 
 @pytest.fixture
