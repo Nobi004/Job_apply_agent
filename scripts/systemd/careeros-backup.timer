@@ -1,0 +1,10 @@
+[Unit]
+Description=Run CareerOS nightly backup daily at 02:30 local
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+Persistent=true
+RandomizedDelaySec=600
+
+[Install]
+WantedBy=timers.target

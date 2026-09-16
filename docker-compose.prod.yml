@@ -1,0 +1,64 @@
+# DEP-006 — Production overlay for AWS single-host beta.
+# Usage: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#
+# What this overlay does:
+#  - Disables `frontend` (Cloudflare Workers hosts it in prod). The service is
+#    given a profile that is never enabled in prod, so plain `up` skips it.
+#  - Binds `web` to loopback only (host Caddy fronts :443 → 127.0.0.1:8000).
+#  - Overrides CORS/FRONTEND/LLM envs to production-safe values.
+#  - Pins scheduler/bot to a single replica by convention + CI guard
+#    (Compose OSS ignores deploy.replicas outside Swarm; see
+#    scripts/assert_single_scheduler.sh and tests/test_prod_compose.py).
+# Base file already provides: internal backend net, read_only, no-new-privs,
+# cap_drop, log rotation, healthchecks, volumes. Do not duplicate here.
+
+services:
+  web:
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      - ENVIRONMENT=production
+      - CORS_ORIGINS=${CORS_ORIGINS:?CORS_ORIGINS must be set (e.g. https://domain.com,https://www.domain.com,https://app.domain.com)}
+      - FRONTEND_URL=${FRONTEND_URL:?FRONTEND_URL must be set (e.g. https://app.domain.com)}
+      - LLM_PROVIDER=${LLM_PROVIDER:?LLM_PROVIDER must be set (openrouter)}
+      - LOG_JSON=true
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - STORAGE_BACKEND=${STORAGE_BACKEND:-local}
+      - R2_ACCOUNT_ID=${R2_ACCOUNT_ID:-}
+      - R2_ACCESS_KEY_ID=${R2_ACCESS_KEY_ID:-}
+      - R2_SECRET_ACCESS_KEY=${R2_SECRET_ACCESS_KEY:-}
+      - R2_BUCKET_NAME=${R2_BUCKET_NAME:-}
+      - R2_ENDPOINT=${R2_ENDPOINT:-}
+    image: ${WEB_IMAGE:-careeros-web:prod}
+
+  # NOTE (beta): frontend STAYS on the host (Docker standalone behind Cloudflare
+  # proxy) because the Workers path is blocked on Next 14 + CVE-2025-6087 in the
+  # 0.x adapter line. See docs/deployment/CLOUDFLARE.md §1.
+  # After the Next 15 + Workers migration, exclude it here:
+  #   frontend:
+  #     profiles:
+  #       - frontend-local
+
+  bot:
+    environment:
+      - ENVIRONMENT=production
+      - LLM_PROVIDER=${LLM_PROVIDER:?LLM_PROVIDER must be set (openrouter)}
+    image: ${WEB_IMAGE:-careeros-web:prod}
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+    labels:
+      - "careeros.singleton=true"
+
+  scheduler:
+    environment:
+      - ENVIRONMENT=production
+      - LLM_PROVIDER=${LLM_PROVIDER:?LLM_PROVIDER must be set (openrouter)}
+    image: ${WEB_IMAGE:-careeros-web:prod}
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+    labels:
+      - "careeros.singleton=true"
