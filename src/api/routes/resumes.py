@@ -182,8 +182,8 @@ def upload_resume(
         backend = get_storage_backend()
         key = build_object_key(
             "resumes",
-            current_user.id,
-            f"{uuid.uuid4().hex}{ext}",  # type: ignore[arg-type]
+            current_user.id,  # type: ignore[arg-type]
+            f"{uuid.uuid4().hex}{ext}",
         )
         backend.put(key=key, data=raw, content_type=file.content_type or "application/octet-stream")
         try:
