@@ -16,6 +16,13 @@ PROD_BASE = {
     "DATABASE_URL": "postgresql://u:p@localhost:5432/db",
     "JWT_SECRET_KEY": "0123456789abcdef0123456789abcdef",
     "SECRET_KEY": "fedcba9876543210fedcba9876543210",
+    # DEP-007: prod requires R2 storage — dummy creds keep these tests
+    # focused on LLM fail-fast (not storage).
+    "STORAGE_BACKEND": "r2",
+    "R2_ACCOUNT_ID": "dummy-account",
+    "R2_ACCESS_KEY_ID": "dummy-key",
+    "R2_SECRET_ACCESS_KEY": "dummy-secret",
+    "R2_BUCKET_NAME": "dummy-bucket",
 }
 
 

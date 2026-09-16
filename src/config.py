@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Optional
 
 from dotenv import load_dotenv
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings
 
 BASE_DIR = Path(__file__).parent.parent
@@ -80,6 +80,14 @@ class Settings(BaseSettings):
     log_level: str = Field("INFO", alias="LOG_LEVEL")
     log_file: Optional[str] = Field(None, alias="LOG_FILE")
 
+    # Storage (DEP-007: local dev/tests, R2 prod)
+    storage_backend: str = Field("local", alias="STORAGE_BACKEND")
+    r2_account_id: str = Field("", alias="R2_ACCOUNT_ID")
+    r2_access_key_id: str = Field("", alias="R2_ACCESS_KEY_ID")
+    r2_secret_access_key: str = Field("", alias="R2_SECRET_ACCESS_KEY")
+    r2_bucket_name: str = Field("", alias="R2_BUCKET_NAME")
+    r2_endpoint: str = Field("", alias="R2_ENDPOINT")
+
     # Frontend
     next_public_api_url: str = Field("/api", alias="NEXT_PUBLIC_API_URL")
     frontend_port: int = Field(3000, alias="FRONTEND_PORT")
@@ -142,6 +150,35 @@ class Settings(BaseSettings):
                 "OLLAMA_BASE_URL must point at an explicitly reachable endpoint in production (or switch LLM_PROVIDER to openrouter)"
             )
         return v
+
+    @field_validator("storage_backend")
+    @classmethod
+    def validate_storage_backend(cls, v: str) -> str:
+        """Normalize + allowlist (cross-field prod check lives in model validator)."""
+        v = (v or "local").lower()
+        if v not in {"local", "r2"}:
+            raise ValueError("STORAGE_BACKEND must be 'local' or 'r2'")
+        return v
+
+    @model_validator(mode="after")
+    def validate_production_storage(self) -> "Settings":
+        """Fail fast if prod storage is misconfigured (DEP-007)."""
+        if self.environment == "production":
+            if self.storage_backend != "r2":
+                raise ValueError("STORAGE_BACKEND must be 'r2' in production")
+            missing = [
+                alias
+                for alias, val in (
+                    ("R2_ACCOUNT_ID", self.r2_account_id),
+                    ("R2_ACCESS_KEY_ID", self.r2_access_key_id),
+                    ("R2_SECRET_ACCESS_KEY", self.r2_secret_access_key),
+                    ("R2_BUCKET_NAME", self.r2_bucket_name),
+                )
+                if not val
+            ]
+            if missing:
+                raise ValueError(f"missing required R2 config in production: {missing}")
+        return self
 
 
 @lru_cache
