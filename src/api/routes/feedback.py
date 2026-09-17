@@ -83,8 +83,8 @@ def run_calibration(
     user_id: int = Depends(get_current_user_id),
     db: Session = Depends(get_db),
 ):
-    """Run calibration from outcomes and feedback."""
-    engine = CalibrationEngine(db)
+    """Run calibration from own outcomes and feedback only."""
+    engine = CalibrationEngine(db, user_id=user_id)
     result = engine.calibrate_all()
     return result
 
@@ -94,6 +94,6 @@ def get_calibration_weights(
     user_id: int = Depends(get_current_user_id),
     db: Session = Depends(get_db),
 ):
-    """Get current learned weights."""
-    engine = CalibrationEngine(db)
+    """Get current learned weights (own scope)."""
+    engine = CalibrationEngine(db, user_id=user_id)
     return engine.get_weights()

@@ -14,20 +14,31 @@ Usage:
 """
 
 import asyncio
+import logging
 import os
 import sys
 from typing import Dict
+from urllib.parse import urlparse
 
 from .db import create_session, init_models
+from .logging_config import get_logger
+
+logger = get_logger("careeros.main")
+
+
+def _is_sqlite_url(url: str) -> bool:
+    try:
+        return (urlparse(url).scheme or "").lower().startswith("sqlite")
+    except Exception:
+        return "sqlite" in (url or "").lower()
 
 
 async def run_daily() -> Dict:
     """Run personalized search for all due users."""
-    print("=" * 60)
-    print("Job Search System — Personalized Daily Run")
-    print("=" * 60)
+    logger.info("Job Search System — Personalized Daily Run")
+    failed = 0
 
-    if "sqlite" in os.getenv("DATABASE_URL", "sqlite"):
+    if _is_sqlite_url(os.getenv("DATABASE_URL", "sqlite")):
         init_models()
     session = create_session()
     try:
@@ -37,39 +48,54 @@ async def run_daily() -> Dict:
 
         due_users = service.get_due_users()
         if not due_users:
-            print("No users due for search.")
+            logger.info("No users due for search.")
             return {"jobs_found": 0, "matched": 0, "users_searched": 0}
 
         total_discovered = 0
         total_matched = 0
 
         for user_id in due_users:
-            print(f"\n--- User {user_id} ---")
-            search_run = await service.run_for_user(user_id)
-            session.commit()
+            logger.info("Running search for user %s", user_id)
+            try:
+                search_run = await service.run_for_user(user_id)
+                session.commit()
+            except Exception:
+                logger.exception("Daily run failed for user %s", user_id)
+                try:
+                    session.rollback()
+                except Exception:
+                    pass
+                failed += 1
+                continue
 
             total_discovered += search_run.jobs_discovered  # type: ignore[assignment]
             total_matched += search_run.jobs_matched  # type: ignore[assignment]
 
-            print(f"  Status: {search_run.status}")
-            print(f"  Discovered: {search_run.jobs_discovered}")
-            print(f"  After dedup: {search_run.jobs_after_dedup}")
-            print(f"  After history: {search_run.jobs_after_history_filter}")
-            print(f"  Matched: {search_run.jobs_matched}")
-            print(f"  Duration: {search_run.duration_ms}ms")
+            logger.info(
+                "User %s done status=%s discovered=%s matched=%s duration=%sms",
+                user_id,
+                search_run.status,
+                search_run.jobs_discovered,
+                search_run.jobs_matched,
+                search_run.duration_ms,
+            )
+            if getattr(search_run, "status", "") == "failed":
+                failed += 1
 
         stats = {
             "jobs_found": total_discovered,
             "matched": total_matched,
             "users_searched": len(due_users),
+            "failed": failed,
         }
 
-        print("\n" + "=" * 60)
-        print("Daily run complete!")
-        print(f"  Users searched: {stats['users_searched']}")
-        print(f"  Total discovered: {stats['jobs_found']}")
-        print(f"  Total matched: {stats['matched']}")
-        print("=" * 60)
+        logger.info(
+            "Daily run complete users=%s discovered=%s matched=%s failed=%s",
+            stats["users_searched"],
+            stats["jobs_found"],
+            stats["matched"],
+            failed,
+        )
 
         return stats
     finally:
@@ -86,11 +112,9 @@ def run_bot():
 
 async def run_single_user(user_id: int):
     """Run personalized search for a single user."""
-    print("=" * 60)
-    print(f"Job Search System — Run for User {user_id}")
-    print("=" * 60)
+    logger.info("Job Search System — Run for User %s", user_id)
 
-    if "sqlite" in os.getenv("DATABASE_URL", "sqlite"):
+    if _is_sqlite_url(os.getenv("DATABASE_URL", "sqlite")):
         init_models()
     session = create_session()
     try:
@@ -98,18 +122,27 @@ async def run_single_user(user_id: int):
 
         service = PersonalizedSearchService(session)
 
-        search_run = await service.run_for_user(user_id)
-        session.commit()
+        try:
+            search_run = await service.run_for_user(user_id)
+            session.commit()
+        except Exception:
+            logger.exception("Single-user run failed for user %s", user_id)
+            try:
+                session.rollback()
+            except Exception:
+                pass
+            sys.exit(1)
 
-        print(f"\n  Status: {search_run.status}")
-        print(f"  Discovered: {search_run.jobs_discovered}")
-        print(f"  After dedup: {search_run.jobs_after_dedup}")
-        print(f"  After history: {search_run.jobs_after_history_filter}")
-        print(f"  Matched: {search_run.jobs_matched}")
-        print(f"  Duration: {search_run.duration_ms}ms")
+        logger.info(
+            "User %s done status=%s discovered=%s matched=%s",
+            user_id,
+            search_run.status,
+            search_run.jobs_discovered,
+            search_run.jobs_matched,
+        )
 
         if search_run.status == "failed":
-            print(f"\n  Error: {search_run.error_message}")
+            logger.error("Run failed: %s", search_run.error_message)
             sys.exit(1)
     finally:
         session.close()
@@ -121,13 +154,20 @@ def main():
     elif "--user" in sys.argv:
         idx = sys.argv.index("--user")
         if idx + 1 < len(sys.argv):
-            user_id = int(sys.argv[idx + 1])
+            try:
+                user_id = int(sys.argv[idx + 1])
+            except ValueError:
+                logger.error("Invalid --user value: %r (must be int)", sys.argv[idx + 1])
+                print("Usage: python -m src.main --user <user_id>")
+                sys.exit(2)
             asyncio.run(run_single_user(user_id))
         else:
             print("Usage: python -m src.main --user <user_id>")
             sys.exit(1)
     else:
-        asyncio.run(run_daily())
+        stats = asyncio.run(run_daily())
+        if stats.get("failed"):
+            sys.exit(1)
 
 
 if __name__ == "__main__":

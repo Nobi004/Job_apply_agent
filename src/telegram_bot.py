@@ -391,8 +391,12 @@ class JobSearchBot:
         init_models()
         session = create_session()
         try:
+            from .models.user import User
+
+            bot_user = session.query(User).filter(User.is_active == True).first()  # noqa: E712
+            bot_user_id = bot_user.id if bot_user else 1
             job_repo = JobRepository(session)
-            job_repo.mark_applied(int(job_id) if job_id.isdigit() else job_id)
+            job_repo.mark_applied(int(job_id) if job_id.isdigit() else job_id, user_id=bot_user_id)
             session.commit()
         finally:
             session.close()
@@ -701,8 +705,12 @@ class JobSearchBot:
             init_models()
             session = create_session()
             try:
+                from .models.user import User
+
+                bot_user = session.query(User).filter(User.is_active == True).first()  # noqa: E712
+                bot_user_id = bot_user.id if bot_user else 1
                 job_repo = JobRepository(session)
-                job_repo.mark_applied(int(job_id) if job_id.isdigit() else job_id)
+                job_repo.mark_applied(int(job_id) if job_id.isdigit() else job_id, user_id=bot_user_id)
                 session.commit()
             finally:
                 session.close()

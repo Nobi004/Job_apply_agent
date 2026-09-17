@@ -91,6 +91,10 @@ class MetricsCollector:
             "histograms": {k: self.get_histogram_stats(k.split("|")[0]) for k in self._histograms},
         }
 
+    def snapshot(self) -> Dict[str, Any]:
+        """Alias for get_all_metrics (used by /metrics)."""
+        return self.get_all_metrics()
+
     def reset(self):
         """Reset all metrics."""
         self._counters.clear()
@@ -108,3 +112,7 @@ class MetricsCollector:
 
 # Global metrics instance
 metrics = MetricsCollector()
+
+
+def get_collector() -> MetricsCollector:
+    return metrics

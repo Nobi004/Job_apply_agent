@@ -20,8 +20,14 @@ logger = logging.getLogger(__name__)
 class CareerAnalytics:
     """Analytics engine for career outcomes."""
 
-    def __init__(self, session: Session):
+    def __init__(self, session: Session, user_id=None):
         self.session = session
+        self.user_id = user_id
+
+    def _scope(self, query):
+        if self.user_id is not None:
+            return query.filter(Application.user_id == self.user_id)
+        return query
 
     def get_overview(self, days: int = 90) -> Dict:
         """
@@ -30,7 +36,9 @@ class CareerAnalytics:
         Returns conversion rates, response times, and trend data.
         """
         cutoff = datetime.now(timezone.utc) - timedelta(days=days)
-        apps = self.session.query(Application).filter(Application.created_at >= cutoff).all()
+        q = self.session.query(Application).filter(Application.created_at >= cutoff)
+        q = self._scope(q)
+        apps = q.all()
 
         if not apps:
             return self._empty_overview()
@@ -96,7 +104,7 @@ class CareerAnalytics:
 
         # Group by source via job
         source_stats: defaultdict[str, dict[str, int]] = defaultdict(lambda: {"total": 0, "interviews": 0, "offers": 0})
-        apps = self.session.query(Application).filter(Application.created_at >= cutoff).all()
+        apps = self._scope(self.session.query(Application).filter(Application.created_at >= cutoff)).all()
         for app in apps:
             if app.job:
                 source = app.job.source or "unknown"
@@ -121,7 +129,7 @@ class CareerAnalytics:
         """Get analytics by company (placeholder — needs company_size field)."""
         # Simplified: just group by company name
         cutoff = datetime.now(timezone.utc) - timedelta(days=days)
-        apps = self.session.query(Application).filter(Application.created_at >= cutoff).all()
+        apps = self._scope(self.session.query(Application).filter(Application.created_at >= cutoff)).all()
 
         company_stats: defaultdict[str, dict[str, int]] = defaultdict(lambda: {"total": 0, "interviews": 0})
         for app in apps:
@@ -145,8 +153,7 @@ class CareerAnalytics:
         """Get weekly application and interview trends."""
         cutoff = datetime.now(timezone.utc) - timedelta(days=days)
         apps = (
-            self.session.query(Application)
-            .filter(Application.created_at >= cutoff)
+            self._scope(self.session.query(Application).filter(Application.created_at >= cutoff))
             .order_by(Application.created_at)
             .all()
         )
@@ -167,12 +174,12 @@ class CareerAnalytics:
         """Check if higher quality scores correlate with interviews."""
         cutoff = datetime.now(timezone.utc) - timedelta(days=days)
         apps = (
-            self.session.query(Application)
-            .filter(
-                Application.created_at >= cutoff,
-                Application.quality_score.isnot(None),
-            )
-            .all()
+            self._scope(
+                self.session.query(Application).filter(
+                    Application.created_at >= cutoff,
+                    Application.quality_score.isnot(None),
+                )
+            ).all()
         )
 
         if not apps:

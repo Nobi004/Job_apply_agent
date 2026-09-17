@@ -59,17 +59,29 @@ def init_sentry(
 
 
 def capture_exception(error: Exception, context: Optional[dict] = None):
-    """Capture an exception with additional context."""
+    """Capture an exception with additional context (sentry-sdk 2.x API)."""
     try:
         import sentry_sdk
 
-        with sentry_sdk.push_scope() as scope:
-            if context:
-                for key, value in context.items():
-                    scope.set_extra(key, value)
-            sentry_sdk.capture_exception(error)
-    except Exception:
-        pass
+        # sentry-sdk 2.x removed push_scope(); use new_scope() with fallback.
+        try:
+            from sentry_sdk import new_scope as _new_scope  # type: ignore
+
+            with _new_scope() as scope:  # type: ignore[no-untyped-call]
+                if context:
+                    for key, value in context.items():
+                        scope.set_extra(key, value)
+                sentry_sdk.capture_exception(error)
+                return
+        except Exception:
+            pass
+        try:
+            sentry_sdk.set_context("extra", context or {})
+        except Exception:
+            pass
+        sentry_sdk.capture_exception(error)
+    except Exception as e:
+        logger.warning("Sentry capture_exception failed: %s", e)
 
 
 def capture_message(message: str, level: str = "info"):
@@ -78,5 +90,5 @@ def capture_message(message: str, level: str = "info"):
         import sentry_sdk
 
         sentry_sdk.capture_message(message, level=level)  # type: ignore[arg-type]
-    except Exception:
-        pass
+    except Exception as e:
+        logger.warning("Sentry capture_message failed: %s", e)

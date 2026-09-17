@@ -115,10 +115,14 @@ class Application(Base):
         DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc)
     )
 
-    # Relationships
-    job = relationship("Job", back_populates="applications")
-    events = relationship("ApplicationEvent", back_populates="application", cascade="all, delete-orphan")
-    documents = relationship("ApplicationDocument", back_populates="application", cascade="all, delete-orphan")
+    # Relationships (selectin avoids N+1 on list/detail views)
+    job = relationship("Job", back_populates="applications", lazy="selectin")
+    events = relationship(
+        "ApplicationEvent", back_populates="application", cascade="all, delete-orphan", lazy="selectin"
+    )
+    documents = relationship(
+        "ApplicationDocument", back_populates="application", cascade="all, delete-orphan", lazy="selectin"
+    )
 
     @validates("status")
     def _validate_status_transition(self, key, new_status):

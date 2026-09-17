@@ -31,10 +31,12 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
         # Generate request ID
         request_id = request.headers.get("X-Request-ID") or uuid.uuid4().hex[:16]
 
-        # Get client IP
+        # Get client IP (only trust XFF behind explicit trusted proxy)
+        import os
+
         client_ip = request.client.host if request.client else "unknown"
         forwarded = request.headers.get("X-Forwarded-For")
-        if forwarded:
+        if forwarded and os.getenv("TRUST_PROXY", "false").lower() == "true":
             client_ip = forwarded.split(",")[0].strip()
 
         # Set request context for structured logging

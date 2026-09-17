@@ -61,6 +61,13 @@ def get_application_timeline(
     user_id: int = Depends(get_current_user_id),
     db: Session = Depends(get_db),
 ):
-    """Get event timeline for a specific application."""
+    """Get event timeline for a specific application (404 if not owned)."""
+    from fastapi import HTTPException
+
+    from ...repositories.application_repo import ApplicationRepository
+
+    owner = ApplicationRepository(db).get_by_id(application_id, user_id=user_id)
+    if owner is None:
+        raise HTTPException(status_code=404, detail="Application not found")
     analytics = TrackingAnalytics(db, user_id=user_id)
     return {"timeline": analytics.get_event_timeline(application_id)}

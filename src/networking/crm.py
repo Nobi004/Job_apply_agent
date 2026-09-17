@@ -67,11 +67,14 @@ class NetworkingCRM:
         return contact
 
     def get_contact(self, contact_id: int) -> Optional[Contact]:
-        """Get a contact by ID."""
-        return self.session.query(Contact).get(contact_id)
+        """Get a contact by ID (user-scoped if user_id set)."""
+        q = self.session.query(Contact).filter(Contact.id == contact_id)
+        if self._user_id is not None:
+            q = q.filter(Contact.user_id == self._user_id)
+        return q.first()
 
     def update_contact(self, contact_id: int, **kwargs) -> Optional[Contact]:
-        """Update contact fields."""
+        """Update contact fields (user-scoped)."""
         contact = self.get_contact(contact_id)
         if not contact:
             return None
@@ -84,14 +87,15 @@ class NetworkingCRM:
         return contact
 
     def delete_contact(self, contact_id: int) -> bool:
-        """Delete a contact and their messages."""
-        contact = self.get_contact(contact_id)
-        if not contact:
-            return False
-
-        self.session.delete(contact)
-        self.session.commit()
-        return True
+        """Delete a contact and their messages (atomic, user-scoped)."""
+        q = self.session.query(Contact).filter(Contact.id == contact_id)
+        if self._user_id is not None:
+            q = q.filter(Contact.user_id == self._user_id)
+        deleted = q.delete(synchronize_session=False)
+        if deleted:
+            self.session.commit()
+            return True
+        return False
 
     def list_contacts(
         self,
@@ -112,31 +116,26 @@ class NetworkingCRM:
         return query.order_by(Contact.created_at.desc()).limit(limit).all()
 
     def search_contacts(self, query: str) -> List[Contact]:
-        """Search contacts by name, company, or notes."""
+        """Search contacts by name, company, or notes (user-scoped)."""
         search = f"%{query}%"
-        return (
-            self.session.query(Contact)
-            .filter(
-                or_(
-                    Contact.name.ilike(search),
-                    Contact.company_name.ilike(search),
-                    Contact.notes.ilike(search),
-                    Contact.role.ilike(search),
-                )
+        q = self.session.query(Contact).filter(
+            or_(
+                Contact.name.ilike(search),
+                Contact.company_name.ilike(search),
+                Contact.notes.ilike(search),
+                Contact.role.ilike(search),
             )
-            .order_by(Contact.created_at.desc())
-            .limit(20)
-            .all()
         )
+        if self._user_id is not None:
+            q = q.filter(Contact.user_id == self._user_id)
+        return q.order_by(Contact.created_at.desc()).limit(20).all()
 
     def get_contacts_for_company(self, company_name: str) -> List[Contact]:
-        """Get all contacts at a specific company."""
-        return (
-            self.session.query(Contact)
-            .filter(Contact.company_name.ilike(f"%{company_name}%"))
-            .order_by(Contact.role)
-            .all()
-        )
+        """Get all contacts at a specific company (user-scoped)."""
+        q = self.session.query(Contact).filter(Contact.company_name.ilike(f"%{company_name}%"))
+        if self._user_id is not None:
+            q = q.filter(Contact.user_id == self._user_id)
+        return q.order_by(Contact.role).all()
 
     def record_outreach(
         self,
@@ -208,34 +207,44 @@ class NetworkingCRM:
         return result
 
     def get_networking_stats(self) -> Dict:
-        """Get networking activity statistics."""
-        total_contacts = self.session.query(Contact).count()
+        """Get networking activity statistics (user-scoped)."""
+        q = self.session.query(Contact)
+        mq = self.session.query(OutreachMessage)
+        if self._user_id is not None:
+            q = q.filter(Contact.user_id == self._user_id)
+            # OutreachMessage has no user_id — join via Contact
+            mq = mq.join(Contact, OutreachMessage.contact_id == Contact.id).filter(
+                Contact.user_id == self._user_id
+            )
+        total_contacts = q.count()
 
         by_role = {}
         for role in ["recruiter", "hiring_manager", "engineer", "referral"]:
-            count = self.session.query(Contact).filter(Contact.role == role).count()
+            rq = self.session.query(Contact).filter(Contact.role == role)
+            if self._user_id is not None:
+                rq = rq.filter(Contact.user_id == self._user_id)
+            count = rq.count()
             if count > 0:
                 by_role[role] = count
 
-        total_messages = self.session.query(OutreachMessage).count()
-        sent_messages = self.session.query(OutreachMessage).filter(OutreachMessage.status == "sent").count()
-        responded_messages = self.session.query(OutreachMessage).filter(OutreachMessage.status == "responded").count()
+        total_messages = mq.count()
+        sent_messages = mq.filter(OutreachMessage.status == "sent").count()
+        responded_messages = mq.filter(OutreachMessage.status == "responded").count()
 
         # Contacts not contacted in 30+ days
         stale_threshold = datetime.now(timezone.utc)
         from datetime import timedelta
 
         stale_threshold -= timedelta(days=30)
-        stale_contacts = (
-            self.session.query(Contact)
-            .filter(
-                or_(
-                    Contact.last_contacted_at.is_(None),
-                    Contact.last_contacted_at < stale_threshold,
-                )
+        sq = self.session.query(Contact).filter(
+            or_(
+                Contact.last_contacted_at.is_(None),
+                Contact.last_contacted_at < stale_threshold,
             )
-            .count()
         )
+        if self._user_id is not None:
+            sq = sq.filter(Contact.user_id == self._user_id)
+        stale_contacts = sq.count()
 
         return {
             "total_contacts": total_contacts,

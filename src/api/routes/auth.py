@@ -33,19 +33,25 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 MAX_FAILED_LOGINS = 5
 LOCKOUT_MINUTES = 15
 
-ACCESS_MAX_AGE = 900
+ACCESS_MAX_AGE = 3600
 REFRESH_MAX_AGE = 604800
 REMEMBER_MAX_AGE = 2592000
 
 
+def _cookie_secure() -> bool:
+    # Secure cookies break http://localhost dev (never sent) — only enforce in prod.
+    return os.getenv("ENVIRONMENT", "development") == "production"
+
+
 def _set_session_cookies(response: Response, pair: TokenPair, remember: bool = False) -> None:
     """Set access + refresh cookies (browser sessions)."""
+    secure = _cookie_secure()
     response.set_cookie(
         "careeros_at",
         pair.access_token,
         max_age=ACCESS_MAX_AGE,
         httponly=True,
-        secure=True,
+        secure=secure,
         samesite="lax",
         path="/",
     )
@@ -54,16 +60,17 @@ def _set_session_cookies(response: Response, pair: TokenPair, remember: bool = F
         pair.refresh_token,
         max_age=REMEMBER_MAX_AGE if remember else REFRESH_MAX_AGE,
         httponly=True,
-        secure=True,
+        secure=secure,
         samesite="lax",
         path="/",
     )
 
 
 def _clear_session_cookies(response: Response) -> None:
-    """Expire both session cookies (same Path required to clear)."""
-    response.delete_cookie("careeros_at", path="/")
-    response.delete_cookie("careeros_rt", path="/")
+    """Expire both session cookies (same attrs required to clear)."""
+    secure = _cookie_secure()
+    response.delete_cookie("careeros_at", path="/", secure=secure, samesite="lax")
+    response.delete_cookie("careeros_rt", path="/", secure=secure, samesite="lax")
 
 
 def _token_response(db: Session, user: User, pair: TokenPair) -> TokenResponse:
@@ -170,21 +177,24 @@ def _is_password_breached(password: str) -> bool:
 
 
 @router.post("/register", response_model=TokenResponse, status_code=201)
-def register(data: UserCreate, request: Request, db: Session = Depends(get_db)):
-    """Register a new user account."""
+def register(
+    data: UserCreate, request: Request, response: Response, db: Session = Depends(get_db)
+):
+    """Register a new user account (sets session cookies + issues verify OTP)."""
     client_ip = request.client.host if request.client else "unknown"
     key = f"login_attempts:{client_ip}"
     is_limited, retry_after = _login_limiter.would_limit(key)
     if is_limited:
         raise HTTPException(
             status_code=429,
-            detail=f"Too many login attempts. Try again in {retry_after}s.",
+            detail="Too many login attempts. Try again later.",
             headers={"Retry-After": str(retry_after)},
         )
 
     existing = db.query(User).filter((User.email == data.email) | (User.username == data.username)).first()
     if existing:
-        raise HTTPException(status_code=409, detail="Email or username already registered")
+        # Generic conflict to reduce enumeration (same status, no field hint).
+        raise HTTPException(status_code=409, detail="Account already registered")
     if _is_password_breached(data.password):
         raise HTTPException(
             status_code=400,
@@ -209,18 +219,42 @@ def register(data: UserCreate, request: Request, db: Session = Depends(get_db)):
         email=data.email,
     )
     db.add(profile)
+    db.flush()
+
+    # Issue verification OTP BEFORE commit so SMTP fail-open doesn't strand user
+    # without a code. If email unconfigured, log code for dev and continue.
+    try:
+        from ...auth.otp import issue_otp as _issue
+
+        code = _issue(db, user.id)  # type: ignore[arg-type]
+    except Exception:
+        logger.exception("OTP issue failed on register")
+        code = None
+    try:
+        if code:
+            _send_auth_email(
+                user.email,  # type: ignore[arg-type]
+                "CareerOS: verify your email",
+                f"Your verification code is: {code}. It expires in 10 minutes.",
+            )
+    except Exception:
+        logger.exception("register email failed (OTP already committed)")
+
     db.commit()
     db.refresh(user)
     db.refresh(profile)
 
-    _login_limiter.record_attempt(key)
-    token = create_access_token({"sub": str(user.id), "email": user.email})
-    _audit(db, user.id, "auth.register", request.client.host if request.client else "unknown")
-    return TokenResponse(
-        access_token=token,
-        user=UserResponse.model_validate(user.__dict__),
-        candidate_id=profile.id,  # type: ignore[arg-type]
+    pair = create_token_pair(
+        db,
+        user.id,  # type: ignore[arg-type]
+        client_ip,
+        request.headers.get("user-agent", ""),
+        remember=False,
     )
+    _set_session_cookies(response, pair, remember=False)
+    _audit(db, user.id, "auth.register", request.client.host if request.client else "unknown")
+    db.commit()
+    return _token_response(db, user, pair)
 
 
 @router.post("/login", response_model=TokenResponse)
@@ -277,6 +311,14 @@ def login(
             status_code=403,
             detail={"message": "Email not verified", "resend": True},
         )
+
+    # Upgrade legacy PBKDF2 hashes to bcrypt on successful login.
+    try:
+        hp = user.hashed_password or ""
+        if "$" in hp and not hp.startswith("$2"):
+            user.hashed_password = hash_password(data.password)  # type: ignore[assignment]
+    except Exception:
+        pass
 
     _login_limiter.clear(key)
     user.failed_login_count = 0  # type: ignore[assignment]
@@ -576,10 +618,32 @@ def logout(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Revoke the current refresh token and clear session cookies."""
+    """Revoke the current refresh token + denylist access JTI, clear cookies."""
+    from ...auth import decode_access_token, revoke_access_token
+
     raw = request.cookies.get("careeros_rt")
     if raw:
         revoke_single_token(db, raw)
+    # Denylist current access token so it can't survive logout to exp.
+    authz = request.headers.get("authorization")
+    token = None
+    if authz and authz.startswith("Bearer "):
+        token = authz.replace("Bearer ", "")
+    else:
+        token = request.cookies.get("careeros_at")
+    if token:
+        payload = decode_access_token(token)
+        # decode returns None if already revoked/invalid — still clear cookies
+        if payload and payload.get("jti") and payload.get("exp"):
+            try:
+                import time
+
+                exp = payload["exp"]
+                exp_ts = exp.timestamp() if hasattr(exp, "timestamp") else float(exp)
+                if exp_ts > time.time():
+                    revoke_access_token(payload["jti"], exp_ts)
+            except Exception:
+                pass
     _clear_session_cookies(response)
     return {"detail": "Logged out"}
 

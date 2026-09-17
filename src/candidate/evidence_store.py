@@ -23,14 +23,35 @@ from ..models import (
 class EvidenceStore:
     """Manages candidate evidence in the database."""
 
-    def __init__(self, session: Session):
+    def __init__(self, session: Session, user_id=None):
         self.session = session
+        self._user_id = user_id
 
     # === Profile ===
 
     def get_or_create_profile(self, name: str, email: str, **kwargs) -> CandidateProfile:
-        """Get existing profile or create new one."""
-        profile = self.session.query(CandidateProfile).filter_by(email=email).first()
+        """Get existing profile or create new one (user-scoped when user_id set)."""
+        q = self.session.query(CandidateProfile).filter_by(email=email)
+        if self._user_id is not None:
+            # Prefer user_id ownership; fall back to email only for legacy single-user.
+            owned = q.filter(CandidateProfile.user_id == self._user_id).first()
+            if owned:
+                profile = owned
+                profile.name = name
+                for key, value in kwargs.items():
+                    if hasattr(profile, key):
+                        setattr(profile, key, value)
+                self.session.commit()
+                return profile
+            # Do not overwrite another user's email-owned profile.
+            existing_other = q.first()
+            if existing_other and getattr(existing_other, "user_id", None) not in (None, self._user_id):
+                raise ValueError("Profile email already owned by another user")
+            profile = CandidateProfile(name=name, email=email, user_id=self._user_id, **kwargs)
+            self.session.add(profile)
+            self.session.commit()
+            return profile
+        profile = q.first()
         if profile:
             profile.name = name
             for key, value in kwargs.items():
@@ -43,8 +64,11 @@ class EvidenceStore:
         return profile
 
     def get_profile(self, email: str) -> Optional[CandidateProfile]:
-        """Get profile by email."""
-        return self.session.query(CandidateProfile).filter_by(email=email).first()
+        """Get profile by email (user-scoped when user_id set)."""
+        q = self.session.query(CandidateProfile).filter_by(email=email)
+        if self._user_id is not None:
+            q = q.filter(CandidateProfile.user_id == self._user_id)
+        return q.first()
 
     # === Skills ===
 

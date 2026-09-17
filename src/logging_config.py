@@ -9,16 +9,18 @@ Enhanced with:
 """
 
 import json
+import contextvars
 import logging
 import logging.handlers
 import sys
-import threading
 import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 
-# Thread-local storage for request context
-_context = threading.local()
+# Context-var storage for request context (async-safe; falls back to thread-local shape)
+_request_ctx: contextvars.ContextVar[Dict[str, Any]] = contextvars.ContextVar(
+    "careeros_request_ctx", default={}
+)
 
 
 class JSONFormatter(logging.Formatter):
@@ -32,8 +34,8 @@ class JSONFormatter(logging.Formatter):
             "message": record.getMessage(),
         }
 
-        # Add request context from thread-local
-        ctx: Dict[str, Any] = getattr(_context, "data", {})
+        # Add request context from task-local
+        ctx: Dict[str, Any] = _request_ctx.get() or {}
         if ctx:
             log_entry["request_id"] = ctx.get("request_id")
             log_entry["user_id"] = ctx.get("user_id")
@@ -67,18 +69,22 @@ class HumanFormatter(logging.Formatter):
     """Human-readable log formatter for development."""
 
     def format(self, record: logging.LogRecord) -> str:
-        ctx = getattr(_context, "data", {})
-        request_id = ctx.get("request_id", "")[:8] if ctx else ""
+        ctx = _request_ctx.get() or {}
+        request_id = (ctx.get("request_id") or "")[:8] if ctx else ""
         prefix = f"[{request_id}] " if request_id else ""
+        try:
+            asctime = self.formatTime(record)
+        except Exception:
+            asctime = ""
 
-        return f"{prefix}{record.asctime if hasattr(record, 'asctime') else ''} [{record.levelname}] {record.name}: {record.getMessage()}"
+        return f"{prefix}{asctime} [{record.levelname}] {record.name}: {record.getMessage()}"
 
 
 class ContextFilter(logging.Filter):
     """Filter that adds context to log records."""
 
     def filter(self, record: logging.LogRecord) -> bool:
-        ctx = getattr(_context, "data", {})
+        ctx = _request_ctx.get() or {}
         for key, value in ctx.items():
             setattr(record, key, value)
         return True
@@ -140,18 +146,17 @@ def set_request_context(
     path: Optional[str] = None,
     client_ip: Optional[str] = None,
 ) -> str:
-    """Set request context for the current thread.
+    """Set request context for the current task (async-safe).
 
     Returns:
         The request_id (generated if not provided).
     """
-    if not hasattr(_context, "data"):
-        _context.data = {}
+    ctx = dict(_request_ctx.get() or {})
 
     if request_id is None:
         request_id = uuid.uuid4().hex[:16]
 
-    _context.data.update(
+    ctx.update(
         {
             "request_id": request_id,
             "user_id": user_id,
@@ -160,29 +165,30 @@ def set_request_context(
             "client_ip": client_ip,
         }
     )
+    _request_ctx.set(ctx)
     return request_id
 
 
 def get_request_context() -> Dict[str, Any]:
     """Get the current request context."""
-    return getattr(_context, "data", {}).copy()
+    return dict(_request_ctx.get() or {})
 
 
 def clear_request_context() -> None:
     """Clear the current request context."""
-    _context.data = {}
+    _request_ctx.set({})
 
 
 def set_log_context(**kwargs) -> None:
     """Set additional context fields for all subsequent log records."""
-    if not hasattr(_context, "data"):
-        _context.data = {}
-    _context.data.update(kwargs)
+    ctx = dict(_request_ctx.get() or {})
+    ctx.update(kwargs)
+    _request_ctx.set(ctx)
 
 
 def clear_log_context() -> None:
     """Clear all context fields."""
-    _context.data = {}
+    _request_ctx.set({})
 
 
 def get_logger(name: str) -> logging.Logger:

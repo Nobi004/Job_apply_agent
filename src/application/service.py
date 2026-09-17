@@ -22,9 +22,14 @@ class ApplicationService:
     def __init__(
         self,
         session,
-        candidate_id: int = 1,
+        candidate_id: int | None = None,
         user_id: int = 1,
     ):
+        import warnings
+
+        if candidate_id is None:
+            # Tests use single-user DB; prod callers must pass explicit IDs.
+            warnings.warn("ApplicationService candidate_id not provided", UserWarning, stacklevel=2)
         self._session = session
         self._candidate_id = candidate_id
         self._user_id = user_id
@@ -41,7 +46,7 @@ class ApplicationService:
 
         Checks for duplicate by job_id before creating.
         """
-        existing = self._repo.get_by_job_id(job_id)
+        existing = self._repo.get_by_job_id(job_id, user_id=user_id or self._user_id)
         if existing:
             logger.info("Application already exists for job %d (status: %s)", job_id, existing.status.value)
             return existing
@@ -78,7 +83,7 @@ class ApplicationService:
         Creates the package via PackageAssembler, persists documents,
         and transitions to WAITING_FOR_REVIEW.
         """
-        app = self._repo.get_by_id(application_id)
+        app = self._repo.get_by_id(application_id, user_id=self._user_id)
         if not app:
             raise ValueError(f"Application {application_id} not found")
 
@@ -87,7 +92,21 @@ class ApplicationService:
             from ..repositories.candidate_repo import CandidateRepository
 
             cand_repo = CandidateRepository(self._session)
-            profile, skills = cand_repo.build_scoring_profile(self._candidate_id)
+            cid = self._candidate_id
+            if cid is None:
+                # Resolve candidate from user when not explicitly passed (tests/single-user).
+                try:
+                    from ..models.candidate import CandidateProfile
+
+                    row = (
+                        self._session.query(CandidateProfile)
+                        .filter(CandidateProfile.user_id == self._user_id)
+                        .first()
+                    )
+                    cid = row.id if row else self._user_id
+                except Exception:
+                    cid = self._user_id
+            profile, skills = cand_repo.build_scoring_profile(cid)
             if candidate_profile is None:
                 candidate_profile = profile
             if candidate_skills is None:
@@ -97,7 +116,20 @@ class ApplicationService:
             from ..repositories.candidate_repo import CandidateRepository
 
             cand_repo = CandidateRepository(self._session)
-            prefs = cand_repo.get_preferences(self._candidate_id)
+            cid2 = self._candidate_id
+            if cid2 is None:
+                try:
+                    from ..models.candidate import CandidateProfile
+
+                    row = (
+                        self._session.query(CandidateProfile)
+                        .filter(CandidateProfile.user_id == self._user_id)
+                        .first()
+                    )
+                    cid2 = row.id if row else self._user_id
+                except Exception:
+                    cid2 = self._user_id
+            prefs = cand_repo.get_preferences(cid2)
             preferences = {}
             if prefs:
                 preferences = {
@@ -255,12 +287,12 @@ class ApplicationService:
         return app
 
     def get_application(self, application_id: int) -> Optional[Application]:
-        """Get application by ID."""
-        return self._repo.get_by_id(application_id)
+        """Get application by ID (user-scoped)."""
+        return self._repo.get_by_id(application_id, user_id=self._user_id)
 
     def get_package_data(self, application_id: int) -> Optional[Dict[str, Any]]:
-        """Get package data for an application."""
-        app = self._repo.get_by_id(application_id)
+        """Get package data for an application (user-scoped)."""
+        app = self._repo.get_by_id(application_id, user_id=self._user_id)
         if not app:
             return None
 
@@ -302,7 +334,7 @@ class ApplicationService:
         self,
         status: Optional[ApplicationStatus] = None,
     ) -> List[Application]:
-        """List applications, optionally filtered by status."""
+        """List applications, optionally filtered by status (user-scoped)."""
         if status:
-            return self._repo.get_by_status(status)
-        return self._repo.get_all()
+            return self._repo.get_by_status(status, user_id=self._user_id)
+        return self._repo.get_all(user_id=self._user_id)

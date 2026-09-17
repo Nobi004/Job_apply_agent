@@ -100,11 +100,14 @@ def get_db_session() -> Generator[Session, None, None]:
     - Rolls back on exception
     - Always closes session
     """
+    import logging
+
     session = create_session()
     try:
         yield session
         session.commit()
-    except Exception:
+    except Exception as e:
+        logging.getLogger("careeros.db").warning("DB session rollback: %s", e)
         session.rollback()
         raise
     finally:
@@ -116,11 +119,14 @@ def get_db() -> Generator[Session, None, None]:
 
     Yields a session and ensures cleanup after the request.
     """
+    import logging
+
     session = create_session()
     try:
         yield session
         session.commit()
-    except Exception:
+    except Exception as e:
+        logging.getLogger("careeros.db").warning("DB session rollback: %s", e)
         session.rollback()
         raise
     finally:

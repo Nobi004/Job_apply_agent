@@ -13,6 +13,7 @@ from ..models.auth_session import EmailOTP
 OTP_TTL_MIN = 10
 OTP_MAX_ATTEMPTS = 5
 RESEND_COOLDOWN_S = 60
+OTP_MAX_ISSUES_PER_DAY = 20
 
 
 class CooldownActive(Exception):
@@ -50,7 +51,7 @@ def _live_row(db, user_id: int, purpose: str):
 
 
 def issue_otp(db, user_id: int, purpose: str) -> str:
-    """Create an OTP, enforcing the resend cooldown. Returns plaintext once."""
+    """Create an OTP, enforcing cooldown + daily cap. Returns plaintext once."""
     if _live_row(db, user_id, purpose) is not None:
         existing = _live_row(db, user_id, purpose)
         assert existing is not None
@@ -60,6 +61,18 @@ def issue_otp(db, user_id: int, purpose: str) -> str:
                 created = created.replace(tzinfo=timezone.utc)
             if (_now() - created).total_seconds() < RESEND_COOLDOWN_S:
                 raise CooldownActive("OTP sent too recently")
+    day_ago = _now() - timedelta(hours=24)
+    issued = (
+        db.query(EmailOTP)
+        .filter(
+            EmailOTP.user_id == user_id,
+            EmailOTP.purpose == purpose,
+            EmailOTP.created_at >= day_ago,
+        )
+        .count()
+    )
+    if issued >= OTP_MAX_ISSUES_PER_DAY:
+        raise CooldownActive("Daily OTP limit reached. Try again tomorrow.")
     code = f"{secrets.randbelow(1_000_000):06d}"
     db.add(
         EmailOTP(
