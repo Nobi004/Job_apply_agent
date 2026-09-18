@@ -36,13 +36,6 @@ def _payload_hash(target: dict, payload: dict) -> str:
     return hashlib.sha256(raw.encode()).hexdigest()
 
 
-def _bootstrap_defaults():
-    return (
-        os.getenv("ADMIN_BOOTSTRAP_EMAIL", "owner@example.com"),
-        os.getenv("ADMIN_BOOTSTRAP_PASSWORD", "OwnerPass1234!x"),
-    )
-
-
 def get_staff(authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="Staff session required")
@@ -68,19 +61,12 @@ class StaffLogin(BaseModel):
 
 @router.post("/auth/login")
 def staff_login(data: StaffLogin, request: Request, response: Response, db: Session = Depends(get_db)):
+    """Staff login. No provisioning here: staff are enrolled only via the
+    audited CLI (scripts/provision_staff.py). Unknown emails always 401."""
     email = data.email.strip().lower()
     principal = db.query(AdminPrincipal).filter(AdminPrincipal.email == email).first()
     if principal is None:
-        # Controlled bootstrap: first staff claim OR env-pinned owner.
-        count = db.query(AdminPrincipal).count()
-        boot_email, boot_pass = _bootstrap_defaults()
-        if count == 0 and email == boot_email and data.password == boot_pass:
-            principal = AdminPrincipal(email=email, hashed_password=hash_password(data.password), roles="owner")
-            db.add(principal)
-            db.commit()
-            db.refresh(principal)
-        else:
-            raise HTTPException(status_code=401, detail="Invalid staff credentials")
+        raise HTTPException(status_code=401, detail="Invalid staff credentials")
     if not principal.is_active or not verify_password(data.password, principal.hashed_password):
         raise HTTPException(status_code=401, detail="Invalid staff credentials")
     if getattr(principal, "totp_enabled", False):

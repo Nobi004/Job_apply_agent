@@ -2,6 +2,7 @@
 from fastapi.testclient import TestClient
 
 from src.api.main import app
+from .helpers import provision_owner
 from src.db import get_engine
 from src.models.base import Base
 
@@ -15,6 +16,7 @@ def _client():
 
 def test_idle_timeout_field_exists_and_recovery_codes_issued():
     c = _client()
+    provision_owner()
     r = c.post("/api/admin/v1/auth/login", json={"email": "owner@example.com", "password": "OwnerPass1234!x"})
     assert r.status_code == 200
     t = r.json()["access_token"]
