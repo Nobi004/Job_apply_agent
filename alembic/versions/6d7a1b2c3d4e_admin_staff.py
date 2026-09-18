@@ -1,7 +1,9 @@
 """admin staff principals + sessions
 
 Revision ID: 6d7a1b2c3d4e
-Revises: 59bda3d505e9
+Revises: e4a8157b381f (auth sessions head; the previously referenced
+59bda3d505e9 was never created, so the chain is rebased onto the true
+prior head without rewriting any applied history)
 """
 from typing import Sequence, Union
 
@@ -10,7 +12,7 @@ import sqlalchemy as sa
 
 
 revision: str = '6d7a1b2c3d4e'
-down_revision: Union[str, None] = '59bda3d505e9'
+down_revision: Union[str, None] = 'e4a8157b381f'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
