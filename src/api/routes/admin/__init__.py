@@ -1,4 +1,5 @@
 """Admin API v1 — sprint reads + durable commands/approvals + usage ledger."""
+
 from __future__ import annotations
 
 import hashlib
@@ -186,7 +187,12 @@ class StepUp(BaseModel):
 
 
 @router.post("/auth/step-up")
-def step_up(data: StepUp, authorization: str | None = Header(default=None), staff=Depends(get_staff), db: Session = Depends(get_db)):
+def step_up(
+    data: StepUp,
+    authorization: str | None = Header(default=None),
+    staff=Depends(get_staff),
+    db: Session = Depends(get_db),
+):
     import hashlib as _hl
 
     from ....admin.sessions import _hash
@@ -214,7 +220,11 @@ def step_up(data: StepUp, authorization: str | None = Header(default=None), staf
         if not ok:
             raise HTTPException(status_code=401, detail="Step-up MFA required")
     if authorization and authorization.startswith("Bearer "):
-        row = db.query(AdminSession).filter(AdminSession.token_hash == _hash(authorization.replace("Bearer ", ""))).first()
+        row = (
+            db.query(AdminSession)
+            .filter(AdminSession.token_hash == _hash(authorization.replace("Bearer ", "")))
+            .first()
+        )
         if row:
             row.step_up_at = datetime.now(timezone.utc)
             db.commit()
@@ -226,13 +236,23 @@ class RevealIn(BaseModel):
 
 
 @router.post("/users/{user_id}/reveal")
-def reveal_user(user_id: int, data: RevealIn, authorization: str | None = Header(default=None), staff=Depends(get_staff), db: Session = Depends(get_db)):
+def reveal_user(
+    user_id: int,
+    data: RevealIn,
+    authorization: str | None = Header(default=None),
+    staff=Depends(get_staff),
+    db: Session = Depends(get_db),
+):
     from ....admin.sessions import _hash
 
     _need(staff, "users.read_contact")
     fresh = False
     if authorization and authorization.startswith("Bearer "):
-        row = db.query(AdminSession).filter(AdminSession.token_hash == _hash(authorization.replace("Bearer ", ""))).first()
+        row = (
+            db.query(AdminSession)
+            .filter(AdminSession.token_hash == _hash(authorization.replace("Bearer ", "")))
+            .first()
+        )
         if row and row.step_up_at:
             ts = row.step_up_at
             if ts.tzinfo is None:
@@ -365,7 +385,13 @@ def admin_audit_events(
     q = db.query(AuditLog).order_by(AuditLog.id.desc()).limit(limit)
     rows = q.all()
     items = [
-        {"id": a.id, "user_id": a.user_id, "action": a.action, "ip": a.ip_address, "at": str(getattr(a, "created_at", ""))}
+        {
+            "id": a.id,
+            "user_id": a.user_id,
+            "action": a.action,
+            "ip": a.ip_address,
+            "at": str(getattr(a, "created_at", "")),
+        }
         for a in rows
         if actor is None or str(a.user_id) == actor or a.action == actor
     ]
@@ -501,7 +527,12 @@ def decide_command(command_id: int, data: DecisionIn, staff=Depends(get_staff), 
     if cmd.status not in ("pending",):
         raise HTTPException(status_code=409, detail="Command not pending")
     db.add(
-        ApprovalDecision(command_id=cmd.id, approver_id=staff.id, decision="approve" if data.approve else "reject", reason=data.reason)
+        ApprovalDecision(
+            command_id=cmd.id,
+            approver_id=staff.id,
+            decision="approve" if data.approve else "reject",
+            reason=data.reason,
+        )
     )
     cmd.status = "approved" if data.approve else "rejected"
     db.commit()
@@ -544,7 +575,12 @@ def admin_app_trace(app_id: int, staff=Depends(get_staff), db: Session = Depends
     app = db.query(Application).filter(Application.id == app_id).first()
     if not app:
         raise HTTPException(status_code=404, detail="Application not found")
-    events = db.query(ApplicationEvent).filter(ApplicationEvent.application_id == app_id).order_by(ApplicationEvent.id.asc()).all()
+    events = (
+        db.query(ApplicationEvent)
+        .filter(ApplicationEvent.application_id == app_id)
+        .order_by(ApplicationEvent.id.asc())
+        .all()
+    )
     docs = db.query(ApplicationDocument).filter(ApplicationDocument.application_id == app_id).all()
     return {
         "id": app.id,
@@ -684,7 +720,9 @@ def create_case(data: CaseIn, staff=Depends(get_staff), db: Session = Depends(ge
     from ....models.admin_cases import SupportCase
 
     _need(staff, "users.read_basic")
-    case = SupportCase(user_id=data.user_id, category=data.category, severity=data.severity, summary=data.summary, assignee_id=staff.id)
+    case = SupportCase(
+        user_id=data.user_id, category=data.category, severity=data.severity, summary=data.summary, assignee_id=staff.id
+    )
     db.add(case)
     db.commit()
     db.refresh(case)
@@ -716,7 +754,12 @@ def add_case_event(case_id: int, data: CaseEventIn, staff=Depends(get_staff), db
     case = db.query(SupportCase).filter(SupportCase.id == case_id).first()
     if not case:
         raise HTTPException(status_code=404, detail="Case not found")
-    ev = CaseEvent(case_id=case.id, actor_id=staff.id, kind=data.kind if data.kind in ("note", "customer-visible", "action") else "note", body=data.body)
+    ev = CaseEvent(
+        case_id=case.id,
+        actor_id=staff.id,
+        kind=data.kind if data.kind in ("note", "customer-visible", "action") else "note",
+        body=data.body,
+    )
     db.add(ev)
     db.commit()
     return {"id": ev.id}
@@ -738,7 +781,11 @@ def compensate_from_case(case_id: int, data: CaseCompensate, staff=Depends(get_s
         raise HTTPException(status_code=404, detail="Case not found")
     key = data.operation_key or f"case:{case_id}:compensate:{data.meter}"
     phash = _payload_hash({"user_id": case.user_id}, {"meter": data.meter, "units": data.units})
-    existing = db.query(AdminCommand).filter(AdminCommand.idempotency_key == key, AdminCommand.requester_id == staff.id).first()
+    existing = (
+        db.query(AdminCommand)
+        .filter(AdminCommand.idempotency_key == key, AdminCommand.requester_id == staff.id)
+        .first()
+    )
     if existing:
         if existing.payload_hash != phash:
             raise HTTPException(status_code=409, detail="Idempotency conflict")
@@ -816,7 +863,12 @@ def list_incidents(staff=Depends(get_staff), db: Session = Depends(get_db)):
     from ....models.admin_cases import Incident
 
     _need(staff, "platform.emergency_stop")
-    return {"items": [{"id": i.id, "title": i.title, "status": i.status} for i in db.query(Incident).order_by(Incident.id.desc()).limit(100).all()]}
+    return {
+        "items": [
+            {"id": i.id, "title": i.title, "status": i.status}
+            for i in db.query(Incident).order_by(Incident.id.desc()).limit(100).all()
+        ]
+    }
 
 
 @router.get("/metrics")
@@ -995,7 +1047,12 @@ def create_experiment(data: ExperimentIn, staff=Depends(get_staff), db: Session 
     _need(staff, "analytics.read")
     if "submit" in data.name.lower() or "autonomous" in data.name.lower():
         raise HTTPException(status_code=422, detail="No unreviewed autonomous-submission experiments")
-    row = Experiment(name=data.name, primary_metric=data.primary_metric, variants_json=json.dumps(data.variants[:4] or ["a", "b"]), status="running")
+    row = Experiment(
+        name=data.name,
+        primary_metric=data.primary_metric,
+        variants_json=json.dumps(data.variants[:4] or ["a", "b"]),
+        status="running",
+    )
     db.add(row)
     db.commit()
     db.refresh(row)
@@ -1016,7 +1073,11 @@ def expose_experiment(experiment_id: int, data: ExposeIn, staff=Depends(get_staf
     exp = db.query(Experiment).filter(Experiment.id == experiment_id).first()
     if not exp:
         raise HTTPException(status_code=404, detail="Experiment not found")
-    existing = db.query(ExperimentExposure).filter(ExperimentExposure.experiment_id == exp.id, ExperimentExposure.unit == data.unit).first()
+    existing = (
+        db.query(ExperimentExposure)
+        .filter(ExperimentExposure.experiment_id == exp.id, ExperimentExposure.unit == data.unit)
+        .first()
+    )
     if existing:
         return {"variant": existing.variant, "deduplicated": True}
     variants = json.loads(exp.variants_json or '["a", "b"]')
@@ -1090,7 +1151,9 @@ def publish_flag(data: FlagIn, staff=Depends(get_staff), db: Session = Depends(g
     _need(staff, "config.release")
     latest = db.query(FlagVersion).filter(FlagVersion.flag == data.flag).order_by(FlagVersion.version.desc()).first()
     v = (latest.version + 1) if latest else 1
-    row = FlagVersion(flag=data.flag, version=v, value_json=json.dumps(data.value), owner=data.owner or f"staff:{staff.id}")
+    row = FlagVersion(
+        flag=data.flag, version=v, value_json=json.dumps(data.value), owner=data.owner or f"staff:{staff.id}"
+    )
     db.add(row)
     db.commit()
     return {"flag": data.flag, "version": v}
@@ -1111,7 +1174,13 @@ def outbox_publish(data: OutboxIn, staff=Depends(get_staff), db: Session = Depen
     existing = db.query(OutboxEvent).filter(OutboxEvent.event_id == data.event_id).first()
     if existing:
         return {"event_id": existing.event_id, "deduplicated": True}
-    row = OutboxEvent(event_id=data.event_id, event_name=data.event_name, schema_version=data.schema_version, payload_json=json.dumps(data.payload), status="pending")
+    row = OutboxEvent(
+        event_id=data.event_id,
+        event_name=data.event_name,
+        schema_version=data.schema_version,
+        payload_json=json.dumps(data.payload),
+        status="pending",
+    )
     db.add(row)
     db.commit()
     return {"event_id": row.event_id, "deduplicated": False}

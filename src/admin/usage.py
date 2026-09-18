@@ -1,4 +1,5 @@
 """Usage ledger service — reserve/consume/release exactly once."""
+
 from __future__ import annotations
 
 from sqlalchemy.exc import IntegrityError
@@ -17,7 +18,13 @@ def reserve(db, *, user_id: int, meter: str, operation_key: str, units: int = 1)
         return db.query(UsageOperation).filter(UsageOperation.operation_key == operation_key).first(), False
     db.add(
         UsageLedgerEntry(
-            operation_id=op.id, user_id=user_id, meter=meter, delta=-units, entry_type="reserve", reason="reserve", actor="system"
+            operation_id=op.id,
+            user_id=user_id,
+            meter=meter,
+            delta=-units,
+            entry_type="reserve",
+            reason="reserve",
+            actor="system",
         )
     )
     db.commit()
@@ -31,7 +38,13 @@ def consume(db, operation_key: str):
     op.status = "consumed"
     db.add(
         UsageLedgerEntry(
-            operation_id=op.id, user_id=op.user_id, meter=op.meter, delta=0, entry_type="consume", reason="consumed", actor="system"
+            operation_id=op.id,
+            user_id=op.user_id,
+            meter=op.meter,
+            delta=0,
+            entry_type="consume",
+            reason="consumed",
+            actor="system",
         )
     )
     db.commit()
@@ -45,7 +58,13 @@ def release(db, operation_key: str):
     op.status = "released"
     db.add(
         UsageLedgerEntry(
-            operation_id=op.id, user_id=op.user_id, meter=op.meter, delta=op.units, entry_type="release", reason="released", actor="system"
+            operation_id=op.id,
+            user_id=op.user_id,
+            meter=op.meter,
+            delta=op.units,
+            entry_type="release",
+            reason="released",
+            actor="system",
         )
     )
     db.commit()

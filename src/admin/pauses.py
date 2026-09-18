@@ -1,4 +1,5 @@
 """Kill switches — in-memory for sprint (durable table in Phase 3)."""
+
 from __future__ import annotations
 
 _pauses: dict[str, dict] = {}

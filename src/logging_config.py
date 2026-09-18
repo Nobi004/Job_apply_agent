@@ -8,8 +8,8 @@ Enhanced with:
 - Thread-local context for async safety
 """
 
-import json
 import contextvars
+import json
 import logging
 import logging.handlers
 import sys
@@ -18,9 +18,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 
 # Context-var storage for request context (async-safe; falls back to thread-local shape)
-_request_ctx: contextvars.ContextVar[Dict[str, Any]] = contextvars.ContextVar(
-    "careeros_request_ctx", default={}
-)
+_request_ctx: contextvars.ContextVar[Dict[str, Any]] = contextvars.ContextVar("careeros_request_ctx", default={})
 
 
 class JSONFormatter(logging.Formatter):

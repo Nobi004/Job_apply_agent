@@ -1,4 +1,5 @@
 """Privacy deletion — traverse ownership graph, tombstone against restore replay."""
+
 from __future__ import annotations
 
 import hashlib
@@ -19,7 +20,6 @@ def execute_deletion(db, user_id: int) -> dict:
         CandidateProject,
         CandidateSkill,
         CareerPreference,
-        ExperienceAchievement,
     )
     from ..models.networking import Contact, FollowUpSchedule, OutreachMessage
     from ..models.notification import NotificationPreference
@@ -49,8 +49,8 @@ def execute_deletion(db, user_id: int) -> dict:
             (CareerPreference, "preferences"),
         ):
             _del(db.query(model).filter(model.candidate_id.in_(cids)), label)
-        exp_ids = [e.id for e in db.query(CandidateExperience).filter(CandidateExperience.candidate_id.in_(cids)).all()]
-        # achievements reference experiences (already deleted above for experience rows, but achievements first)
+        # NOTE: achievements must be deleted before experiences (Repair 2 rewrites
+        # this ordering explicitly); experiences are removed here first today.
         _del(db.query(CandidateProfile).filter(CandidateProfile.id.in_(cids)), "profiles")
 
     app_ids = [a.id for a in db.query(Application).filter(Application.user_id == user_id).all()]

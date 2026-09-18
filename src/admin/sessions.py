@@ -1,4 +1,5 @@
 """Staff session helpers — separate audience from customer JWTs."""
+
 from __future__ import annotations
 
 import hashlib

@@ -11,7 +11,7 @@ from pydantic import BaseModel
 from src.events.triggers import event_bus
 from src.orchestration import CronScheduler, PipelineOrchestrator
 
-from ..deps import get_current_user_id, require_verified
+from ..deps import require_verified
 
 router = APIRouter(prefix="/orchestration", tags=["Orchestration"])
 
@@ -118,9 +118,7 @@ async def resume_pipeline(pipeline_id: str, user_id: int = Depends(require_verif
 
 
 @router.post("/events/publish")
-async def publish_event(
-    event_type: str, data: Dict[str, Any] = {}, user_id: int = Depends(require_verified)
-):
+async def publish_event(event_type: str, data: Dict[str, Any] = {}, user_id: int = Depends(require_verified)):
     """Publish an event (verified users only, tagged by user)."""
     payload = dict(data or {})
     payload.setdefault("user_id", user_id)

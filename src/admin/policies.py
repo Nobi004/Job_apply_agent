@@ -1,4 +1,5 @@
 """Admin policy engine — role/resource/field checks outside the UI."""
+
 from __future__ import annotations
 
 ROLE_PERMS: dict[str, set[str]] = {

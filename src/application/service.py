@@ -99,9 +99,7 @@ class ApplicationService:
                     from ..models.candidate import CandidateProfile
 
                     row = (
-                        self._session.query(CandidateProfile)
-                        .filter(CandidateProfile.user_id == self._user_id)
-                        .first()
+                        self._session.query(CandidateProfile).filter(CandidateProfile.user_id == self._user_id).first()
                     )
                     cid = row.id if row else self._user_id
                 except Exception:
@@ -122,9 +120,7 @@ class ApplicationService:
                     from ..models.candidate import CandidateProfile
 
                     row = (
-                        self._session.query(CandidateProfile)
-                        .filter(CandidateProfile.user_id == self._user_id)
-                        .first()
+                        self._session.query(CandidateProfile).filter(CandidateProfile.user_id == self._user_id).first()
                     )
                     cid2 = row.id if row else self._user_id
                 except Exception:
