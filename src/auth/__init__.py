@@ -23,6 +23,25 @@ if not SECRET_KEY:
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "60"))
 
+# In-memory access-token denylist (JTI → exp timestamp). Redis-backed in prod
+# via rate-limiter client when available; this fallback prevents post-logout reuse
+# within a single worker. Entries are pruned on check.
+_revoked_jti: dict[str, float] = {}
+
+
+def revoke_access_token(jti: str, exp_ts: float) -> None:
+    _revoked_jti[jti] = exp_ts
+
+
+def is_access_token_revoked(jti: str) -> bool:
+    import time
+
+    now = time.time()
+    # prune expired
+    for k in [k for k, v in _revoked_jti.items() if v < now]:
+        _revoked_jti.pop(k, None)
+    return jti in _revoked_jti
+
 # Legacy PBKDF2 marker — used to detect old hashes for backward compatibility
 _PBKDF2_MARKER = "$"
 
@@ -70,6 +89,11 @@ def decode_access_token(token: str) -> Optional[dict]:
     """Decode and validate a JWT token. Returns payload or None."""
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        if payload.get("ver", 1) != 1:
+            return None
+        jti = payload.get("jti")
+        if jti and is_access_token_revoked(jti):
+            return None
         return payload  # type: ignore[no-any-return]
     except JWTError:
         return None

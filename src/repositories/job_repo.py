@@ -70,7 +70,6 @@ class JobRepository:
         try:
             self.session.add(job)
             self.session.flush()
-            self.session.commit()
             return job.id  # type: ignore[return-value]
         except IntegrityError:
             self.session.rollback()
@@ -111,14 +110,18 @@ class JobRepository:
         result = self.session.execute(select(Application.job_id).where(Application.user_id == user_id))
         return {row[0] for row in result.all()}
 
-    def get_pending(self, min_score: float = 50, user_id: Optional[int] = None) -> List[Job]:
+    def get_pending(self, min_score: float = 50, user_id: Optional[int] = None, limit: int = 200) -> List[Job]:
         """Get jobs with score >= min_score, optionally excluding those user applied to."""
         query = select(Job).where(Job.total_score >= min_score)
         if user_id is not None:
+            # Chunk NOT IN to avoid unbounded IN clause on large histories.
             applied_ids = self.get_user_applied_job_ids(user_id)
             if applied_ids:
-                query = query.where(Job.id.notin_(applied_ids))
-        result = self.session.execute(query.order_by(Job.total_score.desc()))
+                ids = list(applied_ids)
+                for i in range(0, len(ids), 500):
+                    chunk = ids[i : i + 500]
+                    query = query.where(Job.id.notin_(chunk))
+        result = self.session.execute(query.order_by(Job.total_score.desc()).limit(limit))
         return list(result.scalars().all())
 
     def get_stats(self, user_id: Optional[int] = None) -> Dict[str, int]:
@@ -138,14 +141,21 @@ class JobRepository:
             "pending": total - applied,
         }
 
-    def get_by_source(self, source: str) -> List[Job]:
-        """Get all jobs from a specific source."""
-        result = self.session.execute(select(Job).where(Job.source == source).order_by(Job.created_at.desc()))
+    def get_by_source(self, source: str, limit: int = 100) -> List[Job]:
+        """Get jobs from a specific source (capped)."""
+        result = self.session.execute(
+            select(Job).where(Job.source == source).order_by(Job.created_at.desc()).limit(limit)
+        )
         return list(result.scalars().all())
 
-    def mark_applied(self, job_id: int) -> None:
-        """Mark a job as applied by creating or updating an Application record."""
-        existing = self.session.execute(select(Application).where(Application.job_id == job_id)).scalar_one_or_none()
+    def mark_applied(self, job_id: int, user_id: int) -> None:
+        """Mark a job as applied by creating or updating an Application record (user-scoped)."""
+        existing = self.session.execute(
+            select(Application).where(
+                Application.job_id == job_id,
+                Application.user_id == user_id,
+            )
+        ).scalar_one_or_none()
 
         if existing:
             if existing.status != ApplicationStatus.APPLIED:
@@ -158,17 +168,27 @@ class JobRepository:
         else:
             app = Application(
                 job_id=job_id,
-                user_id=1,
+                user_id=user_id,
                 status=ApplicationStatus.APPLIED,
                 applied_at=datetime.now(timezone.utc),
             )
             self.session.add(app)
 
-    def to_dict(self, job: Job, user_id: Optional[int] = None) -> Dict[str, Any]:
+    def to_dicts(self, jobs: List[Job], user_id: Optional[int] = None) -> List[Dict[str, Any]]:
+        """Batch-convert jobs (single applied-ids query — avoids N+1)."""
+        applied_ids: Optional[set] = None
+        if user_id is not None:
+            applied_ids = self.get_user_applied_job_ids(user_id)
+        return [self.to_dict(j, user_id=user_id, _applied_ids=applied_ids) for j in jobs]
+
+    def to_dict(self, job: Job, user_id: Optional[int] = None, _applied_ids: Optional[set] = None) -> Dict[str, Any]:
         """Convert Job model to dict. Annotates with applied status if user_id provided."""
         applied = False
         if user_id is not None:
-            applied = self.has_user_applied(job.id, user_id)  # type: ignore[arg-type]
+            if _applied_ids is not None:
+                applied = job.id in _applied_ids
+            else:
+                applied = self.has_user_applied(job.id, user_id)  # type: ignore[arg-type]
         return {
             "id": job.id,
             "title": job.title,

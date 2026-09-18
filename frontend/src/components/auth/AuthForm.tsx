@@ -75,7 +75,7 @@ export default function AuthForm({ mode, onSubmit, error }: AuthFormProps) {
         onChange={(e) => setPassword(e.target.value)}
         icon={<Lock size={16} />}
         required
-        minLength={8}
+        minLength={12}
       />
 
       {error && (

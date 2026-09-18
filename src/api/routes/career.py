@@ -19,7 +19,7 @@ def get_analytics(
     db: Session = Depends(get_db),
 ):
     """Get career analytics for current user."""
-    analytics = CareerAnalytics(db)
+    analytics = CareerAnalytics(db, user_id=user_id)
     return analytics.get_overview()
 
 
@@ -42,7 +42,7 @@ def get_recommendations(
     from ...repositories.job_repo import JobRepository
 
     job_repo = JobRepository(db)
-    jobs = job_repo.get_pending(min_score=0)
+    jobs = job_repo.get_pending(min_score=0, user_id=user_id)
     engine = JobRecommendationEngine(db)
     return engine.rank_jobs(jobs)  # type: ignore[arg-type]
 

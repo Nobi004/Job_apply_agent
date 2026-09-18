@@ -175,6 +175,13 @@ services:
       context: .
       dockerfile: Dockerfile
     command: python -m src.main --bot
+    # Bot serves no HTTP — disable inherited web HEALTHCHECK (was curl :8000/health).
+    healthcheck:
+      test: ["CMD-SHELL", "ps aux | grep -q '[s]rc.main' || exit 1"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
     environment:
       - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN:?TELEGRAM_BOT_TOKEN must be set}
       - TELEGRAM_BOT_USERNAME=${TELEGRAM_BOT_USERNAME:-}
@@ -222,6 +229,13 @@ services:
       context: .
       dockerfile: Dockerfile
     command: python -m src.worker.scheduler
+    # Scheduler serves no HTTP — disable inherited web HEALTHCHECK.
+    healthcheck:
+      test: ["CMD-SHELL", "ps aux | grep -q '[s]cheduler' || exit 1"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
     environment:
       - ENVIRONMENT=production
       - DATABASE_URL=postgresql://careeros:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}@postgres:5432/careeros

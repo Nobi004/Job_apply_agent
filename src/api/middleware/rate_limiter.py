@@ -23,7 +23,11 @@ class RateLimiter:
         self._memory_store: dict = {}
 
     def _get_client_ip(self, forwarded: Optional[str], client_host: Optional[str]) -> str:
-        if forwarded:
+        import os
+
+        # Only trust X-Forwarded-For behind an explicit trusted proxy (prevents
+        # IP spoofing to evade rate limits + poison audit logs).
+        if forwarded and os.getenv("TRUST_PROXY", "false").lower() == "true":
             return forwarded.split(",")[0].strip()
         return client_host or "unknown"
 

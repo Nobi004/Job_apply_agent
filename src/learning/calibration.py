@@ -63,15 +63,22 @@ class CalibrationEngine:
     4. Persist learned weights for use by InterviewProbabilityPredictor
     """
 
-    def __init__(self, session: Session):
+    def __init__(self, session: Session, user_id=None):
         self._session = session
+        self._user_id = user_id
         self._weights = self._load_weights()
 
+    def _weights_file(self) -> Path:
+        if self._user_id is not None:
+            return WEIGHTS_DIR / f"learned_weights_{self._user_id}.json"
+        return WEIGHTS_FILE
+
     def _load_weights(self) -> Dict[str, Any]:
-        """Load weights from file or use defaults."""
-        if WEIGHTS_FILE.exists():
+        """Load weights from file or use defaults (per-user when scoped)."""
+        path = self._weights_file()
+        if path.exists():
             try:
-                with open(WEIGHTS_FILE) as f:
+                with open(path) as f:
                     data = json.load(f)
                     defaults = copy.deepcopy(DEFAULT_WEIGHTS)
                     defaults.update(data)
@@ -81,9 +88,10 @@ class CalibrationEngine:
         return copy.deepcopy(DEFAULT_WEIGHTS)
 
     def _save_weights(self) -> None:
-        """Persist weights to file."""
-        WEIGHTS_DIR.mkdir(parents=True, exist_ok=True)
-        with open(WEIGHTS_FILE, "w") as f:
+        """Persist weights to file (per-user when scoped)."""
+        path = self._weights_file()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with open(path, "w") as f:
             json.dump(self._weights, f, indent=2)
 
     def get_weights(self) -> Dict[str, Any]:
@@ -96,7 +104,10 @@ class CalibrationEngine:
         Analyzes outcomes to update source_weights and timing_weights.
         Returns calibration report.
         """
-        outcomes = self._session.execute(select(Outcome)).scalars().all()
+        q = select(Outcome)
+        if self._user_id is not None:
+            q = q.where(Outcome.user_id == self._user_id)
+        outcomes = self._session.execute(q).scalars().all()
 
         if len(outcomes) < min_samples:
             return {
@@ -168,6 +179,22 @@ class CalibrationEngine:
         Uses feedback ratings to adjust which match signals matter most.
         """
         feedbacks = self._session.execute(select(MatchFeedback).where(MatchFeedback.rating.isnot(None))).scalars().all()
+        if self._user_id is not None:
+            feedbacks = [fb for fb in feedbacks if getattr(fb, "user_id", None) in (None, self._user_id)]
+            # Prefer DB-level when user_id present: re-query scoped
+            try:
+                feedbacks = (
+                    self._session.execute(
+                        select(MatchFeedback).where(
+                            MatchFeedback.rating.isnot(None),
+                            MatchFeedback.user_id == self._user_id,
+                        )
+                    )
+                    .scalars()
+                    .all()
+                )
+            except Exception:
+                pass
 
         if len(feedbacks) < min_samples:
             return {

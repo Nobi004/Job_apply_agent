@@ -24,7 +24,7 @@ def list_jobs(
     """List all jobs with pagination. Annotates with user's applied status."""
     total = repo.count_all()
     jobs = repo.get_all(page=page, limit=limit)
-    items = [JobResponse(**repo.to_dict(j, user_id=user_id)) for j in jobs]
+    items = [JobResponse(**d) for d in repo.to_dicts(jobs, user_id=user_id)]
     return JobListResponse(items=items, total=total, page=page, limit=limit)
 
 
@@ -44,9 +44,10 @@ def get_job(
 @router.get("/source/{source}")
 def get_jobs_by_source(
     source: str,
+    limit: int = Query(100, ge=1, le=200),
     user_id: int = Depends(get_current_user_id),
     repo: JobRepository = Depends(get_repo),
 ):
-    """Get jobs filtered by source."""
-    jobs = repo.get_by_source(source)
-    return [JobResponse(**repo.to_dict(j, user_id=user_id)) for j in jobs]
+    """Get jobs filtered by source (capped, batch applied-status)."""
+    jobs = repo.get_by_source(source, limit=limit)
+    return [JobResponse(**d) for d in repo.to_dicts(jobs, user_id=user_id)]

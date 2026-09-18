@@ -149,7 +149,17 @@ def create_followup(
     user_id: int = Depends(get_current_user_id),
     db: Session = Depends(get_db),
 ):
-    """Create a follow-up schedule for current user."""
+    """Create a follow-up schedule for current user (contact must be owned)."""
+    if data.contact_id:
+        from ...models.networking import Contact
+
+        owned = (
+            db.query(Contact)
+            .filter(Contact.id == data.contact_id, Contact.user_id == user_id)
+            .first()
+        )
+        if not owned:
+            raise HTTPException(status_code=404, detail="Contact not found")
     engine = FollowUpEngine()
     from ...networking.followup import FollowUpPriority
 

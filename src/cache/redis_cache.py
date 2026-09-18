@@ -72,8 +72,8 @@ class RedisCache:
             try:
                 self._client.delete(key)
                 return
-            except Exception:
-                pass
+            except Exception as e:
+                logger.warning("Redis delete failed, falling back to memory: %s", e)
         self._memory_cache.pop(key, None)
 
     def exists(self, key: str) -> bool:
@@ -81,8 +81,8 @@ class RedisCache:
         if self._connected and self._client:
             try:
                 return bool(self._client.exists(key))
-            except Exception:
-                pass
+            except Exception as e:
+                logger.warning("Redis exists failed, falling back to memory: %s", e)
         return key in self._memory_cache
 
     def incr(self, key: str, amount: int = 1) -> int:
@@ -90,8 +90,8 @@ class RedisCache:
         if self._connected and self._client:
             try:
                 return self._client.incr(key, amount)
-            except Exception:
-                pass
+            except Exception as e:
+                logger.warning("Redis incr failed, falling back to memory: %s", e)
         current = self._memory_cache.get(key, {"value": 0, "expires": 0})
         if isinstance(current, dict):
             current = current.get("value", 0)
@@ -104,8 +104,8 @@ class RedisCache:
         if self._connected and self._client:
             try:
                 return self._client.keys(pattern)
-            except Exception:
-                pass
+            except Exception as e:
+                logger.warning("Redis keys failed, falling back to memory: %s", e)
         import fnmatch
 
         return [k for k in self._memory_cache.keys() if fnmatch.fnmatch(k, pattern)]
@@ -116,8 +116,8 @@ class RedisCache:
             try:
                 self._client.flushdb()
                 return
-            except Exception:
-                pass
+            except Exception as e:
+                logger.warning("Redis clear failed, falling back to memory: %s", e)
         self._memory_cache.clear()
 
     def health_check(self) -> dict:
