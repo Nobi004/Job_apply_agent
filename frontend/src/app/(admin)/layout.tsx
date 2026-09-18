@@ -1,11 +1,14 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { clearAdminToken, getAdminToken } from "@/lib/admin";
+import { getAdminToken, staffLogout, staffStepUp } from "@/lib/admin";
 import { useEffect, useState } from "react";
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [ready, setReady] = useState(false);
+  const [stepUpOpen, setStepUpOpen] = useState(false);
+  const [stepPassword, setStepPassword] = useState("");
+  const [stepError, setStepError] = useState("");
   useEffect(() => {
     const publicPaths = ["/admin/login"];
     if (!getAdminToken() && !publicPaths.includes(window.location.pathname)) {
@@ -19,16 +22,49 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     <div className="min-h-screen">
       <header className="px-6 py-3 flex items-center justify-between border-b border-amber-400/30 bg-amber-400/10">
         <span className="text-sm font-semibold text-amber-200">ADMIN · staff session · masked by default</span>
-        <button
-          className="text-xs text-white/60 hover:text-white"
-          onClick={() => {
-            clearAdminToken();
-            router.replace("/admin/login");
+        <div className="flex items-center gap-3">
+          <button className="text-xs text-white/60 hover:text-white" onClick={() => setStepUpOpen((v) => !v)}>
+            Step up
+          </button>
+          <button
+            className="text-xs text-white/60 hover:text-white"
+            onClick={async () => {
+              await staffLogout();
+              router.replace("/admin/login");
+            }}
+          >
+            Sign out
+          </button>
+        </div>
+      </header>
+      {stepUpOpen && (
+        <form
+          className="px-6 py-3 flex items-center gap-2 bg-white/5"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setStepError("");
+            try {
+              await staffStepUp(stepPassword);
+              setStepPassword("");
+              setStepUpOpen(false);
+            } catch {
+              setStepError("Step-up failed");
+            }
           }}
         >
-          Sign out
-        </button>
-      </header>
+          <input
+            type="password"
+            className="px-3 py-1 rounded bg-white/10 text-white text-sm"
+            placeholder="Confirm password for sensitive reveals"
+            value={stepPassword}
+            onChange={(e) => setStepPassword(e.target.value)}
+          />
+          <button className="text-xs px-3 py-1 rounded bg-amber-400/80 font-semibold" type="submit">
+            Verify
+          </button>
+          {stepError && <span className="text-xs text-red-400">{stepError}</span>}
+        </form>
+      )}
       <nav className="px-6 py-2 flex gap-4 text-sm text-white/60">
         <a href="/admin/users">Users</a>
         <a href="/admin/audit">Audit</a>

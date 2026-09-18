@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from ....admin.policies import can, mask_email
 from ....admin.sessions import mint_session, revoke_session, verify_session_token
-from ....auth import hash_password, verify_password
+from ....auth import verify_password
 from ....models.admin import AdminPrincipal, AdminSession
 from ....models.admin_ops import AdminCommand, ApprovalDecision, UsageLedgerEntry, UsageOperation
 from ....models.application import Application
@@ -46,6 +46,28 @@ def get_staff(authorization: str | None = Header(default=None), db: Session = De
     if not principal or not principal.is_active:
         raise HTTPException(status_code=401, detail="Staff session required")
     return principal
+
+
+def get_staff_session(authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
+    """Resolve (principal, session row) through the single verified sid path."""
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Staff session required")
+    row = verify_session_token(db, authorization.replace("Bearer ", ""))
+    if not row:
+        raise HTTPException(status_code=401, detail="Staff session required")
+    principal = db.query(AdminPrincipal).filter(AdminPrincipal.id == row.principal_id).first()
+    if not principal or not principal.is_active:
+        raise HTTPException(status_code=401, detail="Staff session required")
+    return principal, row
+
+
+def _step_up_fresh(row) -> bool:
+    ts = getattr(row, "step_up_at", None)
+    if not ts:
+        return False
+    if ts.tzinfo is None:
+        ts = ts.replace(tzinfo=timezone.utc)
+    return (datetime.now(timezone.utc) - ts).total_seconds() < 300
 
 
 def _need(principal, perm: str):
@@ -100,17 +122,24 @@ class MfaEnable(BaseModel):
 
 
 @router.post("/auth/mfa/setup")
-def mfa_setup(staff=Depends(get_staff), db: Session = Depends(get_db)):
+def mfa_setup(
+    session=Depends(get_staff_session),
+    db: Session = Depends(get_db),
+):
+    """Start MFA enrollment/replacement. Requires fresh step-up; the active
+    factor keeps working until the pending secret is verified via enable."""
     import hashlib as _hl
     import secrets as _secrets
 
     from ....admin.totp import new_secret, otpauth_url
     from ....models.admin import AdminRecoveryCode
 
+    staff, row = session
+    if not _step_up_fresh(row):
+        raise HTTPException(status_code=428, detail="Step-up authentication required")
     principal = db.query(AdminPrincipal).filter(AdminPrincipal.id == staff.id).first()
     secret = new_secret()
-    principal.totp_secret = secret  # type: ignore[assignment]
-    principal.totp_enabled = False  # type: ignore[assignment]
+    principal.pending_totp_secret = secret  # type: ignore[assignment]
     db.query(AdminRecoveryCode).filter(AdminRecoveryCode.principal_id == principal.id).delete()
     codes: list[str] = []
     for _ in range(10):
@@ -122,13 +151,24 @@ def mfa_setup(staff=Depends(get_staff), db: Session = Depends(get_db)):
 
 
 @router.post("/auth/mfa/enable")
-def mfa_enable(data: MfaEnable, staff=Depends(get_staff), db: Session = Depends(get_db)):
+def mfa_enable(data: MfaEnable, session=Depends(get_staff_session), db: Session = Depends(get_db)):
+    """Verify the pending secret; only then does it become the active factor."""
     from ....admin.totp import verify as verify_totp
 
+    staff, current = session
     principal = db.query(AdminPrincipal).filter(AdminPrincipal.id == staff.id).first()
-    if not verify_totp(principal.totp_secret or "", data.code or ""):
+    pending = getattr(principal, "pending_totp_secret", "") or ""
+    if not pending or not verify_totp(pending, data.code or ""):
         raise HTTPException(status_code=400, detail="Invalid code")
+    principal.totp_secret = pending  # type: ignore[assignment]
+    principal.pending_totp_secret = ""  # type: ignore[assignment]
     principal.totp_enabled = True  # type: ignore[assignment]
+    # Rotate: revoke every other session; the enrolling session stays valid.
+    db.query(AdminSession).filter(
+        AdminSession.principal_id == principal.id,
+        AdminSession.id != current.id,
+        AdminSession.revoked_at.is_(None),
+    ).update({AdminSession.revoked_at: datetime.now(timezone.utc)}, synchronize_session=False)
     db.commit()
     return {"detail": "MFA enabled"}
 
@@ -162,6 +202,12 @@ def mfa_recover(data: MfaRecover, db: Session = Depends(get_db)):
     row.used_at = datetime.now(timezone.utc)
     principal.totp_enabled = False  # type: ignore[assignment]
     principal.totp_secret = ""  # type: ignore[assignment]
+    principal.pending_totp_secret = ""  # type: ignore[assignment]
+    # Recovery may indicate compromise: revoke every staff session.
+    db.query(AdminSession).filter(
+        AdminSession.principal_id == principal.id,
+        AdminSession.revoked_at.is_(None),
+    ).update({AdminSession.revoked_at: datetime.now(timezone.utc)}, synchronize_session=False)
     db.commit()
     return {"detail": "MFA reset; re-enroll a new device"}
 
@@ -173,24 +219,22 @@ class StepUp(BaseModel):
 
 
 @router.post("/auth/step-up")
-def step_up(
-    data: StepUp,
-    authorization: str | None = Header(default=None),
-    staff=Depends(get_staff),
-    db: Session = Depends(get_db),
-):
+def step_up(data: StepUp, session=Depends(get_staff_session), db: Session = Depends(get_db)):
+    """Re-authenticate the current session. Password is always required; an
+    MFA/recovery second factor is additionally required when enrolled.
+    Updates step_up_at on the verified session row itself."""
     import hashlib as _hl
 
-    from ....admin.sessions import _hash
     from ....admin.totp import verify as verify_totp
     from ....models.admin import AdminRecoveryCode
 
-    if data.password and not verify_password(data.password, staff.hashed_password):
+    staff, row = session
+    if not data.password or not verify_password(data.password, staff.hashed_password):
         raise HTTPException(status_code=401, detail="Step-up failed")
     if getattr(staff, "totp_enabled", False):
         ok = verify_totp(staff.totp_secret or "", data.totp_code or "")
         if not ok and data.recovery_code:
-            row = (
+            recovery = (
                 db.query(AdminRecoveryCode)
                 .filter(
                     AdminRecoveryCode.principal_id == staff.id,
@@ -199,21 +243,14 @@ def step_up(
                 )
                 .first()
             )
-            if row:
-                row.used_at = datetime.now(timezone.utc)
+            if recovery:
+                recovery.used_at = datetime.now(timezone.utc)
                 db.commit()
                 ok = True
         if not ok:
             raise HTTPException(status_code=401, detail="Step-up MFA required")
-    if authorization and authorization.startswith("Bearer "):
-        row = (
-            db.query(AdminSession)
-            .filter(AdminSession.token_hash == _hash(authorization.replace("Bearer ", "")))
-            .first()
-        )
-        if row:
-            row.step_up_at = datetime.now(timezone.utc)
-            db.commit()
+    row.step_up_at = datetime.now(timezone.utc)
+    db.commit()
     return {"detail": "Stepped up"}
 
 
@@ -222,29 +259,10 @@ class RevealIn(BaseModel):
 
 
 @router.post("/users/{user_id}/reveal")
-def reveal_user(
-    user_id: int,
-    data: RevealIn,
-    authorization: str | None = Header(default=None),
-    staff=Depends(get_staff),
-    db: Session = Depends(get_db),
-):
-    from ....admin.sessions import _hash
-
+def reveal_user(user_id: int, data: RevealIn, session=Depends(get_staff_session), db: Session = Depends(get_db)):
+    staff, row = session
     _need(staff, "users.read_contact")
-    fresh = False
-    if authorization and authorization.startswith("Bearer "):
-        row = (
-            db.query(AdminSession)
-            .filter(AdminSession.token_hash == _hash(authorization.replace("Bearer ", "")))
-            .first()
-        )
-        if row and row.step_up_at:
-            ts = row.step_up_at
-            if ts.tzinfo is None:
-                ts = ts.replace(tzinfo=timezone.utc)
-            fresh = (datetime.now(timezone.utc) - ts).total_seconds() < 300
-    if not fresh:
+    if not _step_up_fresh(row):
         raise HTTPException(status_code=428, detail="Step-up authentication required")
     u = db.query(User).filter(User.id == user_id).first()
     if not u:

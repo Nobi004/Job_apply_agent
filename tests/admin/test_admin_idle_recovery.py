@@ -20,7 +20,9 @@ def test_idle_timeout_field_exists_and_recovery_codes_issued():
     r = c.post("/api/admin/v1/auth/login", json={"email": "owner@example.com", "password": "OwnerPass1234!x"})
     assert r.status_code == 200
     t = r.json()["access_token"]
-    s = c.post("/api/admin/v1/auth/mfa/setup", headers={"Authorization": f"Bearer {t}"})
+    h = {"Authorization": f"Bearer {t}"}
+    c.post("/api/admin/v1/auth/step-up", json={"password": "OwnerPass1234!x"}, headers=h)
+    s = c.post("/api/admin/v1/auth/mfa/setup", headers=h)
     assert s.status_code == 200
     assert "recovery_codes" in s.json()
     assert len(s.json()["recovery_codes"]) >= 8

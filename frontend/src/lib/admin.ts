@@ -30,10 +30,22 @@ async function adminFetch<T>(path: string, options: RequestInit = {}): Promise<T
   return res.json();
 }
 
-export const staffLogin = (email: string, password: string) =>
+export const staffLogin = (email: string, password: string, totp_code?: string) =>
   adminFetch<{ access_token: string }>("/admin/v1/auth/login", {
     method: "POST",
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({ email, password, totp_code: totp_code || "" }),
+  });
+export async function staffLogout(): Promise<void> {
+  try {
+    await adminFetch("/admin/v1/auth/logout", { method: "POST" });
+  } finally {
+    clearAdminToken();
+  }
+}
+export const staffStepUp = (password: string, totp_code?: string) =>
+  adminFetch("/admin/v1/auth/step-up", {
+    method: "POST",
+    body: JSON.stringify({ password, totp_code: totp_code || "" }),
   });
 export const adminUsers = (cursor = 0) => adminFetch<{ items: unknown[]; next_cursor: number | null }>(`/admin/v1/users?cursor=${cursor}`);
 export const adminOverview = (id: number) => adminFetch(`/admin/v1/users/${id}/overview`);
