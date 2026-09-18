@@ -18,6 +18,12 @@ _IDEMPOTENT_METHODS = {"POST", "PUT", "PATCH"}
 # Paths to exclude from idempotency (auth endpoints, health checks)
 _EXCLUDED_PATHS = {"/health", "/version", "/metrics", "/docs", "/redoc"}
 
+# Privileged surfaces must never be response-cached: staff sessions would
+# survive revocation via replay, and auth/MFA bodies contain secrets.
+# Domain-command idempotency (actor + key, validated server-side) remains
+# the mechanism for privileged retries.
+_EXCLUDED_PREFIXES = ("/api/admin/", "/auth/")
+
 
 class IdempotencyMiddleware(BaseHTTPMiddleware):
     """HTTP idempotency key middleware.
@@ -57,6 +63,10 @@ class IdempotencyMiddleware(BaseHTTPMiddleware):
         if request.url.path in _EXCLUDED_PATHS:
             return await call_next(request)  # type: ignore[no-any-return]
 
+        # Privileged surfaces bypass response caching entirely (auth runs inside).
+        if request.url.path.startswith(_EXCLUDED_PREFIXES):
+            return await call_next(request)  # type: ignore[no-any-return]
+
         # Check for idempotency key
         idempotency_key = request.headers.get("Idempotency-Key")
         if not idempotency_key:
@@ -86,6 +96,7 @@ class IdempotencyMiddleware(BaseHTTPMiddleware):
 
             # Process the request
             response = await call_next(request)
+            handler_ran = True
 
             # Only cache successful responses (2xx)
             if 200 <= response.status_code < 300:
@@ -117,5 +128,11 @@ class IdempotencyMiddleware(BaseHTTPMiddleware):
 
         except Exception as e:
             logger.warning("Idempotency middleware error: %s", e)
+            if "handler_ran" in locals():
+                # The handler already executed: re-invoking would duplicate the
+                # side effect. Fail closed so the caller reconciles by key.
+                from fastapi.responses import JSONResponse
+
+                return JSONResponse(status_code=503, content={"detail": "Result uncertain; retry with the same Idempotency-Key"})
             # Fail open — process the request normally
             return await call_next(request)  # type: ignore[no-any-return]
