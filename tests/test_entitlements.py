@@ -30,6 +30,7 @@ def test_unverified_user_denied_with_reason():
 def test_quota_exhaustion_disables_with_reason():
     import os
 
+    _saved_billing = os.environ.get("BILLING_ENABLED")
     os.environ["BILLING_ENABLED"] = "true"
     try:
         from src.config import get_settings
@@ -58,7 +59,10 @@ def test_quota_exhaustion_disables_with_reason():
         finally:
             db.close()
     finally:
-        os.environ.pop("BILLING_ENABLED", None)
+        if _saved_billing is None:
+            os.environ.pop("BILLING_ENABLED", None)
+        else:
+            os.environ["BILLING_ENABLED"] = _saved_billing
         try:
             from src.config import get_settings
 

@@ -17,6 +17,7 @@ def _client():
 
 
 def test_production_bootstrap_defaults_create_nothing():
+    _saved = os.environ.get("ENVIRONMENT")
     os.environ["ENVIRONMENT"] = "production"
     os.environ.pop("ADMIN_BOOTSTRAP_EMAIL", None)
     os.environ.pop("ADMIN_BOOTSTRAP_PASSWORD", None)
@@ -39,7 +40,10 @@ def test_production_bootstrap_defaults_create_nothing():
         finally:
             db.close()
     finally:
-        os.environ.pop("ENVIRONMENT", None)
+        if _saved is None:
+            os.environ.pop("ENVIRONMENT", None)
+        else:
+            os.environ["ENVIRONMENT"] = _saved
         try:
             from src.config import get_settings
 

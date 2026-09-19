@@ -17,6 +17,7 @@ from src.models.user import Subscription, User
 @pytest.fixture(autouse=True)
 def _billing_enabled():
     """Legacy billing tests exercise the mock-Stripe flow — force flag on."""
+    saved = os.environ.get("BILLING_ENABLED")
     os.environ["BILLING_ENABLED"] = "true"
     try:
         from src.config import get_settings
@@ -25,7 +26,10 @@ def _billing_enabled():
     except Exception:
         pass
     yield
-    os.environ.pop("BILLING_ENABLED", None)
+    if saved is None:
+        os.environ.pop("BILLING_ENABLED", None)
+    else:
+        os.environ["BILLING_ENABLED"] = saved
     try:
         from src.config import get_settings
 
