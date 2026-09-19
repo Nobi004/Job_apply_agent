@@ -92,6 +92,11 @@ def test_register_verify_then_login(client):
 
     db = create_session()
     user = db.query(User).filter_by(email="v@example.com").first()
+    # Register already issued an OTP; clear it so the test controls the code.
+    from src.models.auth_session import EmailOTP
+
+    db.query(EmailOTP).filter_by(user_id=user.id, purpose="verify").delete()
+    db.commit()
     code = issue_otp(db, user.id, "verify")
     db.close()
     assert client.post("/auth/verify", json={"code": code}, headers=auth_header(token)).status_code == 200
