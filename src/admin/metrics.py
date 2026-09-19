@@ -8,6 +8,9 @@ constant. Definitions follow the master plan metric catalog.
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from typing import Any, Optional
+
+from sqlalchemy.orm import Session
 
 REGISTRY = [
     {"id": "activation", "version": "v2", "name": "Activation (verified + profile + save in 7d)", "grain": "user"},
@@ -36,11 +39,11 @@ INTERVIEW_STATES = {"interview", "technical", "final", "offer", "accepted"}
 SUBMITTED_STATES = {"submitted", "verified", "screening"} | INTERVIEW_STATES
 
 
-def _utcnow():
+def _utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def _aware(value):
+def _aware(value: Optional[datetime]) -> Optional[datetime]:
     if value is None:
         return None
     if getattr(value, "tzinfo", None) is None:
@@ -48,15 +51,15 @@ def _aware(value):
     return value
 
 
-def _ok(numerator, denominator, coverage, **extra):
+def _ok(numerator: int, denominator: int, coverage: int, **extra: Any) -> dict[str, Any]:
     return {"status": "ok", "numerator": numerator, "denominator": denominator, "coverage": coverage, **extra}
 
 
-def _unavailable(reason):
+def _unavailable(reason: str) -> dict[str, Any]:
     return {"status": "unavailable", "reason": reason, "numerator": 0, "denominator": 0, "coverage": 0}
 
 
-def compute(db, metric_id: str) -> dict:
+def compute(db: Session, metric_id: str) -> dict[str, Any]:
     from ..models.application import Application
     from ..models.candidate import CandidateProfile
     from ..models.outcome import Outcome
@@ -69,24 +72,24 @@ def compute(db, metric_id: str) -> dict:
         # Fully observed cohort: signed up 7..14 days ago. Activated =
         # verified within 7d of signup + profile + saved job within 7d.
         lo, hi = now - timedelta(days=14), now - timedelta(days=7)
-        cohort = [u for u in db.query(User).all() if lo <= (_aware(u.created_at) or now) <= hi]
+        cohort = [u for u in db.query(User).all() if lo <= (_aware(u.created_at) or now) <= hi]  # type: ignore[arg-type]
         if not cohort:
             return _unavailable("no fully-observed signup cohort")
         num = 0
         for u in cohort:
             if not u.email_verified_at:
                 continue
-            if (_aware(u.email_verified_at) - _aware(u.created_at)).days > 7:
+            if (_aware(u.email_verified_at) - _aware(u.created_at)).days > 7:  # type: ignore[arg-type, operator]
                 continue
             if not db.query(CandidateProfile).filter(CandidateProfile.user_id == u.id).first():
                 continue
-            deadline = _aware(u.created_at) + timedelta(days=7)
+            deadline = _aware(u.created_at) + timedelta(days=7)  # type: ignore[arg-type, operator]
             saved = (
                 db.query(UserJobState)
                 .filter(UserJobState.user_id == u.id, UserJobState.saved == True)  # noqa: E712
                 .all()
             )
-            if any((_aware(s.created_at) or now) <= deadline for s in saved):
+            if any((_aware(s.created_at) or now) <= deadline for s in saved):  # type: ignore[arg-type, operator]
                 num += 1
         return _ok(num, len(cohort), 100)
 
@@ -96,9 +99,9 @@ def compute(db, metric_id: str) -> dict:
         active: set[int] = set()
         for s in db.query(UserJobState).filter(UserJobState.updated_at >= since).all():
             if s.saved or s.opened:
-                active.add(s.user_id)
+                active.add(s.user_id)  # type: ignore[arg-type]
         for a in db.query(Application).filter(Application.created_at >= since).all():
-            active.add(a.user_id)
+            active.add(a.user_id)  # type: ignore[arg-type]
         return _ok(len(active), len(active), 100)
 
     if metric_id == "empty_search_rate":
@@ -115,7 +118,7 @@ def compute(db, metric_id: str) -> dict:
         # via coverage, never counted as rejections. Outcomes have no
         # evidence levels yet, so one combined series is reported.
         cutoff = now - timedelta(days=30)
-        apps = [a for a in db.query(Application).all() if (_aware(a.created_at) or now) <= cutoff]
+        apps = [a for a in db.query(Application).all() if (_aware(a.created_at) or now) <= cutoff]  # type: ignore[arg-type]
         submitted = [
             a for a in apps if a.applied_at is not None or str(getattr(a.status, "value", a.status)) in SUBMITTED_STATES
         ]
@@ -137,18 +140,18 @@ def compute(db, metric_id: str) -> dict:
         seekers: set[int] = set()
         for s in db.query(UserJobState).filter(UserJobState.updated_at >= month_start).all():
             if s.saved or s.opened:
-                seekers.add(s.user_id)
+                seekers.add(s.user_id)  # type: ignore[arg-type]
         for a in db.query(Application).filter(Application.created_at >= month_start).all():
-            seekers.add(a.user_id)
+            seekers.add(a.user_id)  # type: ignore[arg-type]
         if not seekers:
             return _unavailable("no active seekers this month")
         seen: set[tuple] = set()
         for a in db.query(Application).filter(Application.created_at >= month_start).all():
             if str(getattr(a.status, "value", a.status)) in INTERVIEW_STATES and a.user_id in seekers:
                 seen.add((a.user_id, a.id))
-        known = db.query(Outcome).count()
+        known = db.query(Outcome).count()  # type: ignore[assignment]
         total_apps = db.query(Application).filter(Application.created_at >= month_start).count()
-        coverage = int(100 * min(1.0, known / total_apps)) if total_apps else 0
+        coverage = int(100 * min(1.0, known / total_apps)) if total_apps else 0  # type: ignore[operator]
         return _ok(len(seen), len(seekers), coverage, evidence="combined (no evidence levels yet)")
 
     raise KeyError(metric_id)
