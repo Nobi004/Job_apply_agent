@@ -133,6 +133,8 @@ class IdempotencyMiddleware(BaseHTTPMiddleware):
                 # side effect. Fail closed so the caller reconciles by key.
                 from fastapi.responses import JSONResponse
 
-                return JSONResponse(status_code=503, content={"detail": "Result uncertain; retry with the same Idempotency-Key"})
+                return JSONResponse(
+                    status_code=503, content={"detail": "Result uncertain; retry with the same Idempotency-Key"}
+                )
             # Fail open — process the request normally
             return await call_next(request)  # type: ignore[no-any-return]

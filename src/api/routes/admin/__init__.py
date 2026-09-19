@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, R
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from ....admin.audit import audit_event
 from ....admin.policies import can, mask_email, principal_perms
 from ....admin.sessions import mint_session, revoke_session, verify_session_token
 from ....auth import verify_password
@@ -114,6 +115,17 @@ def staff_login(data: StaffLogin, request: Request, response: Response, db: Sess
 @router.post("/auth/logout")
 def staff_logout(authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
     if authorization and authorization.startswith("Bearer "):
+        row = verify_session_token(db, authorization.replace("Bearer ", ""))
+        if row:
+            audit_event(
+                db,
+                staff_id=row.principal_id,
+                subject_user_id=None,
+                action="admin.logout",
+                resource="staff-session",
+                resource_id=str(row.id),
+                result="revoked",
+            )
         revoke_session(db, authorization.replace("Bearer ", ""))
     return {"detail": "Logged out"}
 
@@ -147,6 +159,15 @@ def mfa_setup(
         code = f"{_secrets.randbelow(1_000_000_000):09d}"[:8]
         codes.append(code)
         db.add(AdminRecoveryCode(principal_id=principal.id, code_hash=_hl.sha256(code.encode()).hexdigest()))
+    audit_event(
+        db,
+        staff_id=staff.id,
+        subject_user_id=None,
+        action="admin.mfa_setup",
+        resource="staff",
+        resource_id=str(staff.id),
+        result="pending-secret",
+    )
     db.commit()
     return {"secret": secret, "otpauth_url": otpauth_url(secret, principal.email), "recovery_codes": codes}
 
@@ -164,6 +185,15 @@ def mfa_enable(data: MfaEnable, session=Depends(get_staff_session), db: Session 
     principal.totp_secret = pending  # type: ignore[assignment]
     principal.pending_totp_secret = ""  # type: ignore[assignment]
     principal.totp_enabled = True  # type: ignore[assignment]
+    audit_event(
+        db,
+        staff_id=staff.id,
+        subject_user_id=None,
+        action="admin.mfa_enabled",
+        resource="staff",
+        resource_id=str(staff.id),
+        result="totp",
+    )
     # Rotate: revoke every other session; the enrolling session stays valid.
     db.query(AdminSession).filter(
         AdminSession.principal_id == principal.id,
@@ -204,6 +234,15 @@ def mfa_recover(data: MfaRecover, db: Session = Depends(get_db)):
     principal.totp_enabled = False  # type: ignore[assignment]
     principal.totp_secret = ""  # type: ignore[assignment]
     principal.pending_totp_secret = ""  # type: ignore[assignment]
+    audit_event(
+        db,
+        staff_id=principal.id,
+        subject_user_id=None,
+        action="admin.mfa_recovered",
+        resource="staff",
+        resource_id=str(principal.id),
+        result="sessions-revoked",
+    )
     # Recovery may indicate compromise: revoke every staff session.
     db.query(AdminSession).filter(
         AdminSession.principal_id == principal.id,
@@ -251,6 +290,15 @@ def step_up(data: StepUp, session=Depends(get_staff_session), db: Session = Depe
         if not ok:
             raise HTTPException(status_code=401, detail="Step-up MFA required")
     row.step_up_at = datetime.now(timezone.utc)
+    audit_event(
+        db,
+        staff_id=staff.id,
+        subject_user_id=None,
+        action="admin.step_up",
+        resource="staff-session",
+        resource_id=str(row.id),
+        result="ok",
+    )
     db.commit()
     return {"detail": "Stepped up"}
 
@@ -271,7 +319,16 @@ def reveal_user(user_id: int, data: RevealIn, session=Depends(get_staff_session)
     out: dict = {}
     if "email" in data.fields:
         out["email"] = u.email
-    db.add(AuditLog(user_id=user_id, action="admin.reveal", resource=f"staff:{staff.id}", ip_address=""))
+    audit_event(
+        db,
+        staff_id=staff.id,
+        subject_user_id=user_id,
+        action="admin.reveal",
+        resource="user",
+        resource_id=str(user_id),
+        reason=",".join(data.fields),
+        result="ok",
+    )
     db.commit()
     return out
 
@@ -283,6 +340,15 @@ def revoke_staff_session(session_id: int, staff=Depends(get_staff), db: Session 
     if not row:
         raise HTTPException(status_code=404, detail="Session not found")
     row.revoked_at = datetime.now(timezone.utc)
+    audit_event(
+        db,
+        staff_id=staff.id,
+        subject_user_id=None,
+        action="admin.session_revoked",
+        resource="staff-session",
+        resource_id=str(session_id),
+        result="revoked",
+    )
     db.commit()
     return {"detail": "Session revoked"}
 
@@ -468,7 +534,11 @@ def _validate_compensate(db: Session, target: dict, payload: dict, expected_vers
     if user_id <= 0 or not db.query(User).filter(User.id == user_id).first():
         raise HTTPException(status_code=422, detail="Unknown target user")
     if expected_version:
-        current = db.query(UsageLedgerEntry).filter(UsageLedgerEntry.user_id == user_id, UsageLedgerEntry.meter == meter).count()
+        current = (
+            db.query(UsageLedgerEntry)
+            .filter(UsageLedgerEntry.user_id == user_id, UsageLedgerEntry.meter == meter)
+            .count()
+        )
         if expected_version != current:
             raise HTTPException(status_code=409, detail="Stale expected_version; refresh the preview")
     return units
@@ -548,6 +618,16 @@ def create_command(data: CommandIn, staff=Depends(get_staff), db: Session = Depe
             result = _execute_command(db, cmd, staff)
             cmd.status = "executed"
             cmd.result_json = json.dumps(result)
+            audit_event(
+                db,
+                staff_id=staff.id,
+                subject_user_id=int((json.loads(cmd.target_json) or {}).get("user_id", 0)) or None,
+                action="admin.command_created",
+                resource="command",
+                resource_id=str(cmd.id),
+                reason=cmd.reason_code,
+                result=cmd.status,
+            )
             db.commit()
         except HTTPException:
             cmd.status = "failed"
@@ -557,6 +637,18 @@ def create_command(data: CommandIn, staff=Depends(get_staff), db: Session = Depe
             cmd.status = "failed"
             cmd.result_json = json.dumps({"error": str(e)})
             db.commit()
+    else:
+        audit_event(
+            db,
+            staff_id=staff.id,
+            subject_user_id=int((json.loads(cmd.target_json) or {}).get("user_id", 0)) or None,
+            action="admin.command_created",
+            resource="command",
+            resource_id=str(cmd.id),
+            reason=cmd.reason_code,
+            result=cmd.status,
+        )
+        db.commit()
     return {"id": cmd.id, "status": cmd.status}
 
 
@@ -617,15 +709,28 @@ def decide_command(command_id: int, data: DecisionIn, staff=Depends(get_staff), 
     db.commit()
     if not _claim_status(db, cmd.id, "approved", "executing"):
         raise HTTPException(status_code=409, detail="Command already claimed")
-        try:
-            result = _execute_command(db, cmd, staff)
-            cmd.status = "executed"
-            cmd.result_json = json.dumps(result)
-            db.commit()
-        except Exception as e:
-            cmd.status = "failed"
-            cmd.result_json = json.dumps({"error": str(e)})
-            db.commit()
+    try:
+        result = _execute_command(db, cmd, staff)
+        cmd.status = "executed"
+        cmd.result_json = json.dumps(result)
+        audit_event(
+            db,
+            staff_id=staff.id,
+            subject_user_id=int((json.loads(cmd.target_json) or {}).get("user_id", 0)) or None,
+            action="admin.command_decided",
+            resource="command",
+            resource_id=str(cmd.id),
+            result=cmd.status,
+        )
+        db.commit()
+    except HTTPException:
+        cmd.status = "failed"
+        db.commit()
+        raise
+    except Exception as e:
+        cmd.status = "failed"
+        cmd.result_json = json.dumps({"error": str(e)})
+        db.commit()
     return {"id": cmd.id, "status": cmd.status}
 
 
@@ -691,6 +796,16 @@ def set_platform_pause(data: PauseIn, staff=Depends(get_staff), db: Session = De
     row.reason = data.reason  # type: ignore[assignment]
     row.actor = f"staff:{staff.id}"  # type: ignore[assignment]
     row.updated_at = datetime.now(timezone.utc)  # type: ignore[assignment]
+    audit_event(
+        db,
+        staff_id=staff.id,
+        subject_user_id=None,
+        action="admin.pause",
+        resource="platform-pause",
+        resource_id=data.scope,
+        reason=data.reason,
+        result="paused" if data.paused else "resumed",
+    )
     db.commit()
     mem_set(data.scope, data.paused, data.reason, actor=f"staff:{staff.id}")
     return {"scope": data.scope, "paused": data.paused}
@@ -753,6 +868,17 @@ def create_export(data: ExportIn, staff=Depends(get_staff), db: Session = Depend
     db.add(job)
     db.commit()
     db.refresh(job)
+    audit_event(
+        db,
+        staff_id=staff.id,
+        subject_user_id=None,
+        action="admin.export_created",
+        resource="export",
+        resource_id=str(job.id),
+        reason=data.report,
+        result=f"rows={job.row_count}",
+    )
+    db.commit()
     return {"id": job.id, "status": job.status, "row_count": job.row_count, "checksum": job.checksum}
 
 
@@ -781,7 +907,15 @@ def export_download(job_id: int, staff=Depends(get_staff), db: Session = Depends
             exp = exp.replace(tzinfo=timezone.utc)
         if exp < datetime.now(timezone.utc):
             raise HTTPException(status_code=410, detail="Export expired")
-    db.add(AuditLog(user_id=0, action="admin.export_download", resource=f"export:{job.id}", ip_address=""))
+    audit_event(
+        db,
+        staff_id=staff.id,
+        subject_user_id=None,
+        action="admin.export_download",
+        resource="export",
+        resource_id=str(job.id),
+        result="ok",
+    )
     db.commit()
     return {"report": job.report, "format": job.format, "content": job.content, "checksum": job.checksum}
 
@@ -804,6 +938,17 @@ def create_case(data: CaseIn, staff=Depends(get_staff), db: Session = Depends(ge
     db.add(case)
     db.commit()
     db.refresh(case)
+    audit_event(
+        db,
+        staff_id=staff.id,
+        subject_user_id=data.user_id,
+        action="admin.case_created",
+        resource="case",
+        resource_id=str(case.id),
+        reason=data.category,
+        result=case.status,
+    )
+    db.commit()
     return {"id": case.id, "status": case.status}
 
 
@@ -839,6 +984,18 @@ def add_case_event(case_id: int, data: CaseEventIn, staff=Depends(get_staff), db
         body=data.body,
     )
     db.add(ev)
+    db.commit()
+    db.refresh(ev)
+    audit_event(
+        db,
+        staff_id=staff.id,
+        subject_user_id=case.user_id,
+        action="admin.case_event",
+        resource="case",
+        resource_id=str(case.id),
+        reason=data.kind,
+        result=f"event={ev.id}",
+    )
     db.commit()
     return {"id": ev.id}
 
@@ -902,6 +1059,28 @@ def compensate_from_case(case_id: int, data: CaseCompensate, staff=Depends(get_s
             raise
         cmd.status = "executed"
         cmd.result_json = json.dumps(result)
+        audit_event(
+            db,
+            staff_id=staff.id,
+            subject_user_id=case.user_id,
+            action="admin.command_created",
+            resource="command",
+            resource_id=str(cmd.id),
+            reason="CASE_COMPENSATION",
+            result=cmd.status,
+        )
+        db.commit()
+    else:
+        audit_event(
+            db,
+            staff_id=staff.id,
+            subject_user_id=case.user_id,
+            action="admin.command_created",
+            resource="command",
+            resource_id=str(cmd.id),
+            reason="CASE_COMPENSATION",
+            result=cmd.status,
+        )
         db.commit()
     return {"id": cmd.id, "status": cmd.status}
 
@@ -925,6 +1104,16 @@ def create_data_request(data: DataRequestIn, staff=Depends(get_staff), db: Sessi
     try:
         result = execute_deletion(db, data.user_id)
         req.status = "completed"
+        audit_event(
+            db,
+            staff_id=staff.id,
+            subject_user_id=data.user_id,
+            action="admin.data_request",
+            resource="data-request",
+            resource_id=str(req.id),
+            reason=data.type,
+            result=req.status,
+        )
         db.commit()
     except Exception as e:
         req.status = "failed"
@@ -947,6 +1136,17 @@ def create_incident(data: IncidentIn, staff=Depends(get_staff), db: Session = De
     db.add(inc)
     db.commit()
     db.refresh(inc)
+    audit_event(
+        db,
+        staff_id=staff.id,
+        subject_user_id=None,
+        action="admin.incident_created",
+        resource="incident",
+        resource_id=str(inc.id),
+        reason=data.severity,
+        result=inc.status,
+    )
+    db.commit()
     return {"id": inc.id, "status": inc.status}
 
 
@@ -1247,6 +1447,16 @@ def publish_flag(data: FlagIn, staff=Depends(get_staff), db: Session = Depends(g
         flag=data.flag, version=v, value_json=json.dumps(data.value), owner=data.owner or f"staff:{staff.id}"
     )
     db.add(row)
+    db.commit()
+    audit_event(
+        db,
+        staff_id=staff.id,
+        subject_user_id=None,
+        action="admin.flag_published",
+        resource="flag",
+        resource_id=f"{data.flag}:v{v}",
+        result="ok",
+    )
     db.commit()
     return {"flag": data.flag, "version": v}
 
