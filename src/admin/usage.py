@@ -7,8 +7,38 @@ from sqlalchemy.exc import IntegrityError
 from ..models.admin_ops import UsageLedgerEntry, UsageOperation
 
 
-def reserve(db, *, user_id: int, meter: str, operation_key: str, units: int = 1):
-    """Atomically reserve quota. Second caller with same key gets existing (no double debit)."""
+class QuotaExceeded(Exception):
+    """Allowance exhausted for this account/meter."""
+
+
+def _live_units(db, *, user_id: int, meter: str) -> int:
+    rows = (
+        db.query(UsageOperation)
+        .filter(
+            UsageOperation.user_id == user_id,
+            UsageOperation.meter == meter,
+            UsageOperation.status.in_(("reserved", "consumed")),
+        )
+        .all()
+    )
+    return sum(int(r.units or 0) for r in rows)
+
+
+def reserve(db, *, user_id: int, meter: str, operation_key: str, units: int = 1, allowance: int | None = None):
+    """Atomically reserve quota. Second caller with same key gets existing (no double debit).
+
+    When allowance is given, the live-units check runs inside the same
+    transaction window as the insert; the unique operation key guarantees at
+    most one winner per key, and SQLite serializes writers (PostgreSQL
+    deployments should run this at REPEATABLE READ or higher).
+    """
+    # Idempotent replay first: the same logical operation never double-debits,
+    # even when the allowance is now exhausted.
+    existing = db.query(UsageOperation).filter(UsageOperation.operation_key == operation_key).first()
+    if existing:
+        return existing, False
+    if allowance is not None and _live_units(db, user_id=user_id, meter=meter) + units > allowance:
+        raise QuotaExceeded(f"allowance {allowance} exhausted for {meter}")
     op = UsageOperation(user_id=user_id, meter=meter, operation_key=operation_key, status="reserved", units=units)
     db.add(op)
     try:

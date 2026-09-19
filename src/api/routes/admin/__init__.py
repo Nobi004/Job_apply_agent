@@ -404,26 +404,14 @@ def admin_user_overview(user_id: int, staff=Depends(get_staff), db: Session = De
 
 @router.get("/users/{user_id}/effective-access")
 def admin_effective_access(user_id: int, staff=Depends(get_staff), db: Session = Depends(get_db)):
+    """Same evaluator the customer execution paths use — never a parallel copy."""
+    from ....entitlements import evaluate
+
     _need(staff, "users.read_basic")
-    u = db.query(User).filter(User.id == user_id).first()
-    if not u:
+    if not db.query(User).filter(User.id == user_id).first():
         raise HTTPException(status_code=404, detail="User not found")
-    billing_off = os.getenv("BILLING_ENABLED", "false").lower() != "true"
-    reasons: list[str] = []
-    if not u.is_active:
-        reasons.append("ACCOUNT_RESTRICTED")
-    if not u.email_verified_at:
-        reasons.append("EMAIL_UNVERIFIED")
-    feature = {
-        "feature": "Tailored resume generation",
-        "visible": True,
-        "enabled": not reasons and True,
-        "reasons": reasons,
-        "base_grant": "free" if billing_off else "plan",
-        "allowance": 9999 if billing_off else 20,
-        "policy_version": "entitlements.v1",
-    }
-    return {"user_id": user_id, "features": [feature], "billing_mode": "free" if billing_off else "metered"}
+    features = [evaluate(db, user_id, "resume.generated"), evaluate(db, user_id, "cover_letter.generated")]
+    return {"user_id": user_id, "features": features}
 
 
 @router.get("/search-runs/{run_id}")

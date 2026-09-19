@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -363,13 +363,21 @@ def outcome_analytics(
 @router.post("/{app_id}/generate-resume", response_model=ApplicationResponse)
 def generate_resume(
     app_id: int,
+    request: Request,
     user_id: int = Depends(get_current_user_id),
     repo: ApplicationRepository = Depends(get_repo),
 ):
     """Generate a tailored resume for an application using the Node.js pipeline."""
+    import uuid as _uuid
+
+    from ...entitlements import guard, settle_failure, settle_success
+
     app = repo.get_by_id(app_id, user_id=user_id)
     if not app:
         raise HTTPException(status_code=404, detail="Application not found")
+
+    op_key = request.headers.get("Idempotency-Key") or f"gen:{app_id}:resume.generated:{_uuid.uuid4().hex[:12]}"
+    guard(repo.session, user_id, "resume.generated", f"resume:{op_key}")
 
     job = app.job
     if not job:
@@ -401,17 +409,24 @@ def generate_resume(
                 truth_level="GENERATED",
             )
             repo.session.commit()
+            settle_success(repo.session, f"resume:{op_key}")
             return _app_response(app)
         else:
+            settle_failure(repo.session, f"resume:{op_key}")
             raise HTTPException(status_code=500, detail="Resume generation failed — output file not found")
 
     except FileNotFoundError:
+        settle_failure(repo.session, f"resume:{op_key}")
         raise HTTPException(
             status_code=503,
             detail="Resume generation unavailable — Node.js not found. Install Node.js to enable this feature.",
         )
     except Exception as e:
         logger.exception("Resume generation failed for application %d", app_id)
+        try:
+            settle_failure(repo.session, f"resume:{op_key}")
+        except Exception:
+            pass
         try:
             from ...monitoring.sentry_setup import capture_exception
 
@@ -424,6 +439,7 @@ def generate_resume(
 @router.post("/{app_id}/generate-cover-letter", response_model=ApplicationResponse)
 def generate_cover_letter(
     app_id: int,
+    request: Request,
     engine: str = Query("template", description="Engine: 'template' or 'evidence'"),
     user_id: int = Depends(get_current_user_id),
     repo: ApplicationRepository = Depends(get_repo),
@@ -433,9 +449,16 @@ def generate_cover_letter(
     engine='template' uses the template-based CoverLetterGenerator.
     engine='evidence' uses the evidence-backed CoverLetterEvidenceEngine.
     """
+    import uuid as _uuid
+
+    from ...entitlements import guard, settle_failure, settle_success
+
     app = repo.get_by_id(app_id, user_id=user_id)
     if not app:
         raise HTTPException(status_code=404, detail="Application not found")
+
+    op_key = request.headers.get("Idempotency-Key") or f"gen:{app_id}:cover_letter.generated:{_uuid.uuid4().hex[:12]}"
+    guard(repo.session, user_id, "cover_letter.generated", f"cover:{op_key}")
 
     job = app.job
     if not job:
@@ -486,14 +509,20 @@ def generate_cover_letter(
                 truth_level="GENERATED",
             )
             repo.session.commit()
+            settle_success(repo.session, f"cover:{op_key}")
             return _app_response(app)
         else:
+            settle_failure(repo.session, f"cover:{op_key}")
             raise HTTPException(status_code=500, detail="Cover letter generation failed")
 
     except HTTPException:
         raise
     except Exception as e:
         logger.exception("Cover letter generation failed for application %d", app_id)
+        try:
+            settle_failure(repo.session, f"cover:{op_key}")
+        except Exception:
+            pass
         try:
             from ...monitoring.sentry_setup import capture_exception
 

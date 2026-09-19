@@ -1,0 +1,118 @@
+"""Shared entitlement evaluation — one code path for customer guards and admin.
+
+Evaluation order: restrictions, verification, plan/quota. Every result
+carries the policy version, allowance/consumption/remaining, and denial
+reasons so admin explanations always match customer behavior.
+"""
+
+from __future__ import annotations
+
+import os
+from datetime import datetime, timezone
+
+POLICY_VERSION = "entitlements.v1"
+FREE_ALLOWANCE = 9999
+METERED_ALLOWANCE = 20
+KNOWN_METERS = {"resume.generated", "cover_letter.generated", "ats.scan_completed", "search.completed"}
+
+
+def guard(db, user_id: int, feature: str, operation_key: str):
+    """Reserve one unit or raise 429 with the denial reason.
+
+    Called by customer execution paths BEFORE side effects. Records
+    internal cost even while pricing is disabled (free mode).
+    """
+    from fastapi import HTTPException
+
+    from ..admin.usage import QuotaExceeded, reserve
+
+    decision = evaluate(db, user_id, feature)
+    if not decision["enabled"]:
+        raise HTTPException(
+            status_code=429, detail={"message": "Quota or access check failed", "reasons": decision["reasons"]}
+        )
+    try:
+        op, _created = reserve(
+            db, user_id=user_id, meter=feature, operation_key=operation_key, units=1, allowance=decision["allowance"]
+        )
+    except QuotaExceeded:
+        raise HTTPException(status_code=429, detail={"message": "Quota exhausted", "reasons": ["QUOTA_EXHAUSTED"]})
+    return op
+
+
+def settle_success(db, operation_key: str) -> None:
+    from ..admin.usage import consume
+
+    consume(db, operation_key)
+
+
+def settle_failure(db, operation_key: str) -> None:
+    from ..admin.usage import release
+
+    release(db, operation_key)
+
+
+def _free_mode() -> bool:
+    if os.getenv("ENVIRONMENT", "development") == "production":
+        return True
+    try:
+        from ..config import get_settings
+
+        return not bool(get_settings().billing_enabled)
+    except Exception:
+        return os.getenv("BILLING_ENABLED", "false").lower() != "true"
+
+
+def _consumed(db, user_id: int, meter: str) -> int:
+    from ..models.admin_ops import UsageOperation
+
+    rows = (
+        db.query(UsageOperation)
+        .filter(
+            UsageOperation.user_id == user_id,
+            UsageOperation.meter == meter,
+            UsageOperation.status.in_(("reserved", "consumed")),
+        )
+        .all()
+    )
+    return sum(int(r.units or 0) for r in rows)
+
+
+def evaluate(db, user_id: int, feature: str) -> dict:
+    """Evaluate one feature for one user. Never raises for unknown users."""
+    from ..models.user import User
+
+    now = datetime.now(timezone.utc).isoformat()
+    base = {
+        "feature": feature,
+        "visible": feature in KNOWN_METERS,
+        "enabled": False,
+        "reasons": [],
+        "policy_version": POLICY_VERSION,
+        "evaluated_at": now,
+    }
+    if feature not in KNOWN_METERS:
+        base["reasons"].append("NOT_IN_PLAN")
+        return base
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user or not user.is_active:
+        base["reasons"].append("ACCOUNT_RESTRICTED")
+        return base
+    reasons: list[str] = []
+    if not user.email_verified_at:
+        reasons.append("EMAIL_UNVERIFIED")
+    free = _free_mode()
+    allowance = FREE_ALLOWANCE if free else METERED_ALLOWANCE
+    consumed = 0 if reasons else _consumed(db, user_id, feature)
+    remaining = max(0, allowance - consumed)
+    if not reasons and remaining <= 0:
+        reasons.append("QUOTA_EXHAUSTED")
+    return {
+        **base,
+        "enabled": not reasons,
+        "reasons": reasons,
+        "base_grant": "free" if free else "plan",
+        "allowance": allowance,
+        "consumed": consumed,
+        "remaining": remaining,
+    }
