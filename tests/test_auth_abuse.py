@@ -56,7 +56,7 @@ def test_otp_brute_force_capped(client):
     _real_auth()
     token = _fresh_user(client, "brute@example.com", "bruteuser")
     headers = _auth_header(token)
-    assert client.post("/auth/resend", headers=headers).status_code == 200
+    # Register already issued the verification OTP; exercise the attempt cap.
     for _ in range(5):
         assert client.post("/auth/verify", json={"code": "000000"}, headers=headers).status_code == 400
     assert client.post("/auth/verify", json={"code": "000000"}, headers=headers).status_code == 429
@@ -66,7 +66,7 @@ def test_resend_cooldown(client):
     _real_auth()
     token = _fresh_user(client, "cool@example.com", "cooluser")
     headers = _auth_header(token)
-    assert client.post("/auth/resend", headers=headers).status_code == 200
+    # Register issues an OTP, so an immediate resend hits the cooldown.
     r = client.post("/auth/resend", headers=headers)
     assert r.status_code == 429
     assert "Retry-After" in r.headers
