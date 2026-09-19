@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 
 from .base import Base
 
@@ -15,6 +15,7 @@ def _utcnow():
 
 class AdminCommand(Base):
     __tablename__ = "admin_commands"
+    __table_args__ = (UniqueConstraint("requester_id", "idempotency_key", name="uq_admin_command_requester_key"),)
 
     id = Column(Integer, primary_key=True)
     command_type = Column(String(100), nullable=False, index=True)

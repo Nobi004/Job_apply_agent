@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, R
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from ....admin.policies import can, mask_email
+from ....admin.policies import can, mask_email, principal_perms
 from ....admin.sessions import mint_session, revoke_session, verify_session_token
 from ....auth import verify_password
 from ....models.admin import AdminPrincipal, AdminSession
@@ -25,10 +25,11 @@ router = APIRouter(prefix="/api/admin/v1", tags=["admin"])
 
 COMMAND_PERMS = {
     "usage.compensate": "usage.compensate",
-    "staff.revoke": "staff.revoke",
-    "support.tag": "users.read_basic",
 }
 AUTO_APPROVE_CAP = {"usage.compensate": 5}
+MAX_COMPENSATE_UNITS = 100
+APPROVAL_TTL_HOURS = 24
+COMPENSABLE_METERS = {"resume.generated", "cover_letter.generated", "ats.scan_completed", "search.completed"}
 
 
 def _payload_hash(target: dict, payload: dict) -> str:
@@ -413,20 +414,26 @@ class CommandIn(BaseModel):
 
 
 def _execute_command(db: Session, cmd: AdminCommand, staff) -> dict:
-    """Execute approved/auto-approved commands. Returns result dict."""
+    """Execute approved/auto-approved commands. Only implemented types run;
+    anything else fails explicitly (never a fake success)."""
     if cmd.command_type == "usage.compensate":
         units = int((json.loads(cmd.payload_json) or {}).get("units", 1))
         target = json.loads(cmd.target_json) or {}
         user_id = int(target.get("user_id", 0))
+        meter = str((json.loads(cmd.payload_json) or {}).get("meter", "resume.generated"))
         op = UsageOperation(
             user_id=user_id,
-            meter=str((json.loads(cmd.payload_json) or {}).get("meter", "resume.generated")),
+            meter=meter,
             operation_key=f"compensate:{cmd.idempotency_key}",
             status="compensated",
             units=units,
         )
         db.add(op)
-        db.flush()
+        try:
+            db.flush()
+        except Exception:
+            db.rollback()
+            raise HTTPException(status_code=409, detail="Compensation already applied for this key")
         db.add(
             UsageLedgerEntry(
                 operation_id=op.id,
@@ -440,17 +447,50 @@ def _execute_command(db: Session, cmd: AdminCommand, staff) -> dict:
         )
         db.commit()
         return {"compensated_units": units, "user_id": user_id}
-    if cmd.command_type == "support.tag":
-        return {"tagged": True}
-    return {"executed": True}
+    raise HTTPException(status_code=501, detail=f"Command type has no execution handler: {cmd.command_type}")
+
+
+def _validate_compensate(db: Session, target: dict, payload: dict, expected_version: int) -> int:
+    """Typed validation for usage.compensate. Returns units. Raises 422/409."""
+    try:
+        units = int((payload or {}).get("units", 1))
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=422, detail="units must be an integer")
+    if units < 1 or units > MAX_COMPENSATE_UNITS:
+        raise HTTPException(status_code=422, detail=f"units must be 1..{MAX_COMPENSATE_UNITS}")
+    meter = str((payload or {}).get("meter", "resume.generated"))
+    if meter not in COMPENSABLE_METERS:
+        raise HTTPException(status_code=422, detail=f"Unknown meter: {meter}")
+    try:
+        user_id = int((target or {}).get("user_id", 0))
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=422, detail="target.user_id must be an integer")
+    if user_id <= 0 or not db.query(User).filter(User.id == user_id).first():
+        raise HTTPException(status_code=422, detail="Unknown target user")
+    if expected_version:
+        current = db.query(UsageLedgerEntry).filter(UsageLedgerEntry.user_id == user_id, UsageLedgerEntry.meter == meter).count()
+        if expected_version != current:
+            raise HTTPException(status_code=409, detail="Stale expected_version; refresh the preview")
+    return units
+
+
+def _claim_status(db: Session, cmd_id: int, from_status: str, to_status: str) -> bool:
+    """Atomic status transition. True iff this caller won the claim."""
+    updated = (
+        db.query(AdminCommand)
+        .filter(AdminCommand.id == cmd_id, AdminCommand.status == from_status)
+        .update({AdminCommand.status: to_status}, synchronize_session=False)
+    )
+    db.commit()
+    return updated == 1
 
 
 @router.post("/commands/preview")
-def preview_command(data: CommandIn, staff=Depends(get_staff)):
+def preview_command(data: CommandIn, staff=Depends(get_staff), db: Session = Depends(get_db)):
     if data.command_type not in COMMAND_PERMS:
         raise HTTPException(status_code=422, detail="Unknown command type")
     _need(staff, COMMAND_PERMS[data.command_type])
-    units = int((data.payload or {}).get("units", 1))
+    units = _validate_compensate(db, data.target, data.payload, data.expected_version)
     approval_required = units > AUTO_APPROVE_CAP.get(data.command_type, 0)
     return {
         "command_type": data.command_type,
@@ -462,21 +502,13 @@ def preview_command(data: CommandIn, staff=Depends(get_staff)):
 
 @router.post("/commands", status_code=202)
 def create_command(data: CommandIn, staff=Depends(get_staff), db: Session = Depends(get_db)):
+    from sqlalchemy.exc import IntegrityError
+
     if data.command_type not in COMMAND_PERMS:
         raise HTTPException(status_code=422, detail="Unknown command type")
     _need(staff, COMMAND_PERMS[data.command_type])
+    units = _validate_compensate(db, data.target, data.payload, data.expected_version)
     phash = _payload_hash(data.target, data.payload)
-    existing = (
-        db.query(AdminCommand)
-        .filter(AdminCommand.idempotency_key == data.idempotency_key, AdminCommand.requester_id == staff.id)
-        .first()
-    )
-    if existing:
-        if existing.payload_hash != phash:
-            raise HTTPException(status_code=409, detail="Idempotency conflict: payload changed")
-        return {"id": existing.id, "status": existing.status}
-    units = int((data.payload or {}).get("units", 1))
-    approval_required = units > AUTO_APPROVE_CAP.get(data.command_type, 0)
     cmd = AdminCommand(
         command_type=data.command_type,
         target_json=json.dumps(data.target),
@@ -487,19 +519,40 @@ def create_command(data: CommandIn, staff=Depends(get_staff), db: Session = Depe
         expected_version=data.expected_version,
         idempotency_key=data.idempotency_key,
         requester_id=staff.id,
-        status="pending" if approval_required else "approved",
+        status="pending" if units > AUTO_APPROVE_CAP.get(data.command_type, 0) else "approved",
     )
     db.add(cmd)
-    db.commit()
-    db.refresh(cmd)
-    if not approval_required:
-        cmd.status = "executing"
+    try:
         db.commit()
+    except IntegrityError:
+        db.rollback()
+        existing = (
+            db.query(AdminCommand)
+            .filter(AdminCommand.idempotency_key == data.idempotency_key, AdminCommand.requester_id == staff.id)
+            .first()
+        )
+        if existing and existing.payload_hash != phash:
+            raise HTTPException(status_code=409, detail="Idempotency conflict: payload changed")
+        if existing:
+            # Replaying a finished command returns its recorded outcome;
+            # only in-flight duplicates conflict.
+            if existing.status in ("executed", "failed", "rejected"):
+                return {"id": existing.id, "status": existing.status}
+            raise HTTPException(status_code=409, detail="Command already in flight")
+        raise HTTPException(status_code=409, detail="Duplicate command")
+    db.refresh(cmd)
+    if cmd.status == "approved":
+        if not _claim_status(db, cmd.id, "approved", "executing"):
+            raise HTTPException(status_code=409, detail="Command already claimed")
         try:
             result = _execute_command(db, cmd, staff)
             cmd.status = "executed"
             cmd.result_json = json.dumps(result)
             db.commit()
+        except HTTPException:
+            cmd.status = "failed"
+            db.commit()
+            raise
         except Exception as e:
             cmd.status = "failed"
             cmd.result_json = json.dumps({"error": str(e)})
@@ -512,6 +565,8 @@ def get_command(command_id: int, staff=Depends(get_staff), db: Session = Depends
     cmd = db.query(AdminCommand).filter(AdminCommand.id == command_id).first()
     if not cmd:
         raise HTTPException(status_code=404, detail="Command not found")
+    if cmd.requester_id != staff.id:
+        _need(staff, "commands.read")
     return {"id": cmd.id, "type": cmd.command_type, "status": cmd.status, "result": json.loads(cmd.result_json or "{}")}
 
 
@@ -528,21 +583,40 @@ def decide_command(command_id: int, data: DecisionIn, staff=Depends(get_staff), 
         raise HTTPException(status_code=404, detail="Command not found")
     if cmd.requester_id == staff.id:
         raise HTTPException(status_code=403, detail="Cannot approve own command")
-    if cmd.status not in ("pending",):
-        raise HTTPException(status_code=409, detail="Command not pending")
-    db.add(
-        ApprovalDecision(
-            command_id=cmd.id,
-            approver_id=staff.id,
-            decision="approve" if data.approve else "reject",
-            reason=data.reason,
-        )
-    )
-    cmd.status = "approved" if data.approve else "rejected"
-    db.commit()
-    if data.approve:
-        cmd.status = "executing"
+    # Revalidate the requester at decision time: a deactivated/demoted
+    # requester cannot obtain execution through a later approval.
+    requester = db.query(AdminPrincipal).filter(AdminPrincipal.id == cmd.requester_id).first()
+    if (
+        not requester
+        or not requester.is_active
+        or COMMAND_PERMS.get(cmd.command_type) not in principal_perms(requester.roles or "")
+    ):
+        cmd.status = "rejected"
+        cmd.result_json = json.dumps({"error": "Requester no longer authorized"})
         db.commit()
+        raise HTTPException(status_code=403, detail="Requester no longer authorized")
+    # Approval expires 24h after creation; changing payload/target would
+    # change the stored hash, which is revalidated by the claim below.
+    created = cmd.created_at
+    if created is not None:
+        if getattr(created, "tzinfo", None) is None:
+            created = created.replace(tzinfo=timezone.utc)
+        if (datetime.now(timezone.utc) - created).total_seconds() > APPROVAL_TTL_HOURS * 3600:
+            cmd.status = "rejected"
+            db.commit()
+            raise HTTPException(status_code=409, detail="Approval expired; re-preview the command")
+    if not data.approve:
+        if not _claim_status(db, cmd.id, "pending", "rejected"):
+            raise HTTPException(status_code=409, detail="Command not pending")
+        db.add(ApprovalDecision(command_id=cmd.id, approver_id=staff.id, decision="reject", reason=data.reason))
+        db.commit()
+        return {"id": cmd.id, "status": "rejected"}
+    if not _claim_status(db, cmd.id, "pending", "approved"):
+        raise HTTPException(status_code=409, detail="Command not pending (already decided)")
+    db.add(ApprovalDecision(command_id=cmd.id, approver_id=staff.id, decision="approve", reason=data.reason))
+    db.commit()
+    if not _claim_status(db, cmd.id, "approved", "executing"):
+        raise HTTPException(status_code=409, detail="Command already claimed")
         try:
             result = _execute_command(db, cmd, staff)
             cmd.status = "executed"
@@ -777,41 +851,55 @@ class CaseCompensate(BaseModel):
 
 @router.post("/cases/{case_id}/compensate", status_code=202)
 def compensate_from_case(case_id: int, data: CaseCompensate, staff=Depends(get_staff), db: Session = Depends(get_db)):
+    from sqlalchemy.exc import IntegrityError
+
     from ....models.admin_cases import SupportCase
 
     _need(staff, "usage.compensate")
     case = db.query(SupportCase).filter(SupportCase.id == case_id).first()
     if not case:
         raise HTTPException(status_code=404, detail="Case not found")
+    target = {"user_id": case.user_id}
+    payload = {"meter": data.meter, "units": data.units}
+    units = _validate_compensate(db, target, payload, 0)
     key = data.operation_key or f"case:{case_id}:compensate:{data.meter}"
-    phash = _payload_hash({"user_id": case.user_id}, {"meter": data.meter, "units": data.units})
-    existing = (
-        db.query(AdminCommand)
-        .filter(AdminCommand.idempotency_key == key, AdminCommand.requester_id == staff.id)
-        .first()
-    )
-    if existing:
-        if existing.payload_hash != phash:
-            raise HTTPException(status_code=409, detail="Idempotency conflict")
-        return {"id": existing.id, "status": existing.status}
+    phash = _payload_hash(target, payload)
     cmd = AdminCommand(
         command_type="usage.compensate",
-        target_json=json.dumps({"user_id": case.user_id}),
-        payload_json=json.dumps({"meter": data.meter, "units": data.units}),
+        target_json=json.dumps(target),
+        payload_json=json.dumps(payload),
         payload_hash=phash,
         reason_code="CASE_COMPENSATION",
         case_id=str(case_id),
         idempotency_key=key,
         requester_id=staff.id,
-        status="approved" if data.units <= AUTO_APPROVE_CAP.get("usage.compensate", 0) else "pending",
+        status="pending" if units > AUTO_APPROVE_CAP["usage.compensate"] else "approved",
     )
     db.add(cmd)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        existing = (
+            db.query(AdminCommand)
+            .filter(AdminCommand.idempotency_key == key, AdminCommand.requester_id == staff.id)
+            .first()
+        )
+        if existing and existing.payload_hash != phash:
+            raise HTTPException(status_code=409, detail="Idempotency conflict")
+        if existing:
+            return {"id": existing.id, "status": existing.status}
+        raise HTTPException(status_code=409, detail="Duplicate command")
     db.refresh(cmd)
     if cmd.status == "approved":
-        cmd.status = "executing"
-        db.commit()
-        result = _execute_command(db, cmd, staff)
+        if not _claim_status(db, cmd.id, "approved", "executing"):
+            raise HTTPException(status_code=409, detail="Command already claimed")
+        try:
+            result = _execute_command(db, cmd, staff)
+        except HTTPException:
+            cmd.status = "failed"
+            db.commit()
+            raise
         cmd.status = "executed"
         cmd.result_json = json.dumps(result)
         db.commit()
