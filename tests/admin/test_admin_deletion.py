@@ -11,6 +11,7 @@ from src.models.admin_cases import ExportJob
 from src.models.application import Application, ApplicationDocument, ApplicationStatus
 from src.models.base import Base
 from src.models.candidate import CandidateExperience, CandidateProfile, ExperienceAchievement
+from src.models.job import Job
 from src.models.user import User
 
 from .helpers import provision_owner
@@ -38,7 +39,10 @@ def _seed(tmp_path):
         db.add(ExperienceAchievement(experience_id=e.id, description="did things"))
         doc_file = tmp_path / "resume.pdf"
         doc_file.write_bytes(b"%PDF-fake")
-        app_row = Application(job_id=1, user_id=u.id, status=ApplicationStatus.PREPARED, resume_path=str(doc_file))
+        db.add(Job(title="T", company_name="C", url="http://x/y", source="test"))
+        db.flush()
+        job = db.query(Job).filter(Job.url == "http://x/y").first()
+        app_row = Application(job_id=job.id, user_id=u.id, status=ApplicationStatus.PREPARED, resume_path=str(doc_file))
         db.add(app_row)
         db.flush()
         db.add(ApplicationDocument(application_id=app_row.id, doc_type="resume", file_path=str(doc_file)))
@@ -95,9 +99,11 @@ def test_restore_replay_removes_full_graph(tmp_path):
     h = {"Authorization": f"Bearer {t}"}
     c.post("/api/admin/v1/data-requests", json={"user_id": uid, "type": "deletion"}, headers=h)
     # Simulate backup restore resurrecting identity + candidate rows.
+    # Parent rows flush first (same ordering production registration uses).
     db = create_session()
     try:
         db.add(User(id=uid, email="gone@example.com", username="goneuser", hashed_password="x"))
+        db.flush()
         db.add(CandidateProfile(user_id=uid, name="Gone", email="gone@example.com"))
         db.commit()
     finally:

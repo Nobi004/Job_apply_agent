@@ -24,15 +24,10 @@ def _token(c):
 
 
 def test_export_download_under_fk_enforcement():
-    import sqlalchemy as sa
-
+    # FKs are enforced on every connection by src/db.py (matches PostgreSQL).
     c = _client()
     t = _token(c)
     h = {"Authorization": f"Bearer {t}"}
-    # Enforce FKs like PostgreSQL does.
-    engine = get_engine()
-    with engine.connect() as conn:
-        conn.execute(sa.text("PRAGMA foreign_keys=ON"))
     created = c.post("/api/admin/v1/exports", json={"report": "users", "format": "csv"}, headers=h)
     assert created.status_code == 202, created.text
     dl = c.get(f"/api/admin/v1/exports/{created.json()['id']}/download", headers=h)

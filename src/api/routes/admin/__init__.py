@@ -784,18 +784,12 @@ class PauseIn(BaseModel):
 
 @router.post("/platform/pauses")
 def set_platform_pause(data: PauseIn, staff=Depends(get_staff), db: Session = Depends(get_db)):
-    _need(staff, "platform.emergency_stop")
-    from ....admin.pauses import set_pause as mem_set
-    from ....models.admin_cases import PauseState
+    from ....admin.pauses import SUPPORTED_SCOPES, set_pause_db
 
-    row = db.query(PauseState).filter(PauseState.scope == data.scope).first()
-    if not row:
-        row = PauseState(scope=data.scope)
-        db.add(row)
-    row.paused = 1 if data.paused else 0  # type: ignore[assignment]
-    row.reason = data.reason  # type: ignore[assignment]
-    row.actor = f"staff:{staff.id}"  # type: ignore[assignment]
-    row.updated_at = datetime.now(timezone.utc)  # type: ignore[assignment]
+    _need(staff, "platform.emergency_stop")
+    if data.scope not in SUPPORTED_SCOPES:
+        raise HTTPException(status_code=422, detail=f"Unknown pause scope. Supported: {sorted(SUPPORTED_SCOPES)}")
+    set_pause_db(db, data.scope, data.paused, data.reason, actor=f"staff:{staff.id}")
     audit_event(
         db,
         staff_id=staff.id,
@@ -807,7 +801,6 @@ def set_platform_pause(data: PauseIn, staff=Depends(get_staff), db: Session = De
         result="paused" if data.paused else "resumed",
     )
     db.commit()
-    mem_set(data.scope, data.paused, data.reason, actor=f"staff:{staff.id}")
     return {"scope": data.scope, "paused": data.paused}
 
 

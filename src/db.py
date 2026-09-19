@@ -67,6 +67,17 @@ def get_engine():
             kwargs["pool_pre_ping"] = True
 
         _engine = create_engine(url, **kwargs)
+        if url.startswith("sqlite"):
+            # Enforce foreign keys on every connection so SQLite behaves like
+            # PostgreSQL (deterministic relational invariants, no pool-state leaks).
+            from sqlalchemy import event
+
+            @event.listens_for(_engine, "connect")
+            def _sqlite_on_connect(dbapi_conn, _record):
+                cursor = dbapi_conn.cursor()
+                cursor.execute("PRAGMA foreign_keys=ON")
+                cursor.close()
+
         logger.info("Database engine created for: %s", url.split("@")[-1] if "@" in url else url)
 
     return _engine

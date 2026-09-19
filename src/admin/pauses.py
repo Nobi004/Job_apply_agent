@@ -1,6 +1,17 @@
-"""Kill switches — in-memory for sprint (durable table in Phase 3)."""
+"""Kill switches — durable PauseState rows with in-memory fallback.
+
+Workers in separate processes MUST read through is_paused_db (database),
+never the in-process mirror alone.
+"""
 
 from __future__ import annotations
+
+SUPPORTED_SCOPES = frozenset({"submissions", "outreach", "generation", "ingestion"})
+
+
+class PauseActive(Exception):
+    """Raised when a governed side effect is attempted while paused."""
+
 
 _pauses: dict[str, dict] = {}
 
@@ -16,3 +27,44 @@ def is_paused(scope: str) -> bool:
 
 def all_pauses() -> dict:
     return dict(_pauses)
+
+
+def is_paused_db(db, scope: str) -> bool:
+    """Durable check: PauseState row wins; falls back to process memory."""
+    try:
+        from ..models.admin_cases import PauseState
+
+        row = db.query(PauseState).filter(PauseState.scope == scope).first()
+        if row is not None:
+            return bool(row.paused)
+    except Exception:
+        pass
+    return is_paused(scope)
+
+
+def require_unpaused(db, scope: str) -> None:
+    if scope not in SUPPORTED_SCOPES:
+        raise ValueError(f"Unknown pause scope: {scope}")
+    if is_paused_db(db, scope):
+        raise PauseActive(f"paused:{scope}")
+
+
+def set_pause_db(db, scope: str, paused: bool, reason: str = "", actor: str = "") -> dict:
+    """Write-through: durable row first, then process mirror."""
+    from datetime import datetime, timezone
+
+    from ..models.admin_cases import PauseState
+
+    if scope not in SUPPORTED_SCOPES:
+        raise ValueError(f"Unknown pause scope: {scope}")
+    row = db.query(PauseState).filter(PauseState.scope == scope).first()
+    if not row:
+        row = PauseState(scope=scope)
+        db.add(row)
+    row.paused = 1 if paused else 0
+    row.reason = reason
+    row.actor = actor
+    row.updated_at = datetime.now(timezone.utc)
+    db.commit()
+    set_pause(scope, paused, reason, actor=actor)
+    return {"scope": scope, "paused": paused}

@@ -53,12 +53,17 @@ class Subscription(Base):
 
 
 class AuditLog(Base):
-    """Audit trail for API actions."""
+    """Audit trail for API actions.
+
+    user_id is the optional customer subject as a plain integer, deliberately
+    WITHOUT a foreign key: audit rows must survive subject deletion and must
+    never fail the action they record. Staff attribution lives in details.
+    """
 
     __tablename__ = "audit_logs"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    user_id = Column(Integer, nullable=True, index=True)
     action = Column(String(100), nullable=False, index=True)
     resource = Column(String(100), nullable=False)
     resource_id = Column(String(100), nullable=True)

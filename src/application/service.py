@@ -83,6 +83,9 @@ class ApplicationService:
         Creates the package via PackageAssembler, persists documents,
         and transitions to WAITING_FOR_REVIEW.
         """
+        from ..admin.pauses import require_unpaused
+
+        require_unpaused(self._session, "generation")
         app = self._repo.get_by_id(application_id, user_id=self._user_id)
         if not app:
             raise ValueError(f"Application {application_id} not found")
@@ -216,6 +219,9 @@ class ApplicationService:
         notes: str = "",
     ) -> Application:
         """Mark application as submitted."""
+        from ..admin.pauses import require_unpaused
+
+        require_unpaused(self._session, "submissions")
         app = self._repo.transition(
             application_id,
             ApplicationStatus.SUBMITTED,
