@@ -224,7 +224,7 @@ def register(data: UserCreate, request: Request, response: Response, db: Session
     try:
         from ...auth.otp import issue_otp as _issue
 
-        code = _issue(db, user.id)  # type: ignore[arg-type]
+        code = _issue(db, user.id, "verify")  # type: ignore[arg-type]
     except Exception:
         logger.exception("OTP issue failed on register")
         code = None
