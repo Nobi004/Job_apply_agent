@@ -30,16 +30,21 @@ def all_pauses() -> dict:
 
 
 def is_paused_db(db, scope: str) -> bool:
-    """Durable check: PauseState row wins; falls back to process memory."""
+    """Durable check: the PauseState row is authoritative.
+
+    Absence of a row means "not paused". Process memory is consulted only
+    when the database itself cannot be read — a missing row must never
+    inherit a stale in-process value (e.g. after a schema reset).
+    """
     try:
         from ..models.admin_cases import PauseState
 
         row = db.query(PauseState).filter(PauseState.scope == scope).first()
-        if row is not None:
-            return bool(row.paused)
     except Exception:
-        pass
-    return is_paused(scope)
+        return is_paused(scope)
+    if row is None:
+        return False
+    return bool(row.paused)
 
 
 def require_unpaused(db, scope: str) -> None:

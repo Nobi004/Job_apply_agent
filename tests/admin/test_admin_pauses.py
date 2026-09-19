@@ -63,13 +63,18 @@ def test_pause_blocks_search_in_fresh_session():
         assert "paused" in (run.error_message or "").lower()
     finally:
         db.close()
+        # Hygiene: leave no pause behind for later tests in the process.
+        c.post(
+            "/api/admin/v1/platform/pauses",
+            json={"scope": "ingestion", "paused": False},
+            headers=h,
+        )
 
 
 def test_pause_blocks_submission():
     from src.admin.pauses import PauseActive, set_pause_db
     from src.application.service import ApplicationService
 
-    c = _client()
     db = create_session()
     try:
         u = User(email="p@example.com", username="pauseuser", hashed_password=hash_password("Password1234!x"))
