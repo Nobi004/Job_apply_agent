@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 from datetime import datetime, timezone
+from typing import Any, Dict, List
 
 POLICY_VERSION = "entitlements.v1"
 FREE_ALLOWANCE = 9999
@@ -78,12 +79,12 @@ def _consumed(db, user_id: int, meter: str) -> int:
     return sum(int(r.units or 0) for r in rows)
 
 
-def evaluate(db, user_id: int, feature: str) -> dict:
+def evaluate(db, user_id: int, feature: str) -> Dict[str, Any]:
     """Evaluate one feature for one user. Never raises for unknown users."""
     from ..models.user import User
 
     now = datetime.now(timezone.utc).isoformat()
-    base = {
+    base: Dict[str, Any] = {
         "feature": feature,
         "visible": feature in KNOWN_METERS,
         "enabled": False,
@@ -91,6 +92,7 @@ def evaluate(db, user_id: int, feature: str) -> dict:
         "policy_version": POLICY_VERSION,
         "evaluated_at": now,
     }
+    reasons: List[str] = []
     if feature not in KNOWN_METERS:
         base["reasons"].append("NOT_IN_PLAN")
         return base
@@ -98,7 +100,6 @@ def evaluate(db, user_id: int, feature: str) -> dict:
     if not user or not user.is_active:
         base["reasons"].append("ACCOUNT_RESTRICTED")
         return base
-    reasons: list[str] = []
     if not user.email_verified_at:
         reasons.append("EMAIL_UNVERIFIED")
     free = _free_mode()
