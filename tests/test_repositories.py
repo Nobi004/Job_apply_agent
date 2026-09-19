@@ -9,13 +9,21 @@ from src.models.application import ApplicationStatus
 @pytest.fixture
 def db_session():
     """Create a fresh database session for each test."""
+    from src.auth import hash_password
     from src.models.base import Base
     from src.db import get_engine
+    from src.models.job import Job
+    from src.models.user import User
     engine = get_engine()
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
 
     session = create_session()
+    # FK-valid parents (enforced on SQLite like production PostgreSQL).
+    session.add(User(id=1, email="fix@example.com", username="fixuser", hashed_password=hash_password("Password1234!x")))
+    session.flush()
+    session.add(Job(id=1, title="T", company_name="C", url="http://fix/1", source="test"))
+    session.commit()
     yield session
     session.close()
 
@@ -87,7 +95,8 @@ class TestJobRepository:
         db_session.commit()
 
         jobs = repo.get_all()
-        assert len(jobs) == 2
+        # Fixture seeds one FK-parent job (id=1) alongside the two created here.
+        assert len(jobs) == 3
 
     def test_get_pending(self, db_session):
         repo = JobRepository(db_session)
@@ -141,10 +150,11 @@ class TestJobRepository:
         db_session.commit()
 
         stats = repo.get_stats()
-        assert stats["total_jobs"] == 2
+        # Fixture seeds one FK-parent job (score 0): total 3, matched 1.
+        assert stats["total_jobs"] == 3
         assert stats["matched"] == 1
         assert stats["applied"] == 0
-        assert stats["pending"] == 2
+        assert stats["pending"] == 3
 
     def test_to_dict(self, db_session):
         repo = JobRepository(db_session)
