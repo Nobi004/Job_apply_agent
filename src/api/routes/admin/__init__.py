@@ -1103,7 +1103,7 @@ def create_data_request(data: DataRequestIn, staff=Depends(get_staff), db: Sessi
     db.commit()
     try:
         result = execute_deletion(db, data.user_id)
-        req.status = "completed"
+        req.status = result.get("status", "failed")
         audit_event(
             db,
             staff_id=staff.id,
@@ -1119,6 +1119,8 @@ def create_data_request(data: DataRequestIn, staff=Depends(get_staff), db: Sessi
         req.status = "failed"
         db.commit()
         raise HTTPException(status_code=500, detail=f"Deletion failed: {e}")
+    if req.status != "completed":
+        raise HTTPException(status_code=500, detail=f"Deletion incomplete: {result.get('failed')}")
     return {"id": req.id, "status": req.status, "result": result}
 
 
@@ -1416,18 +1418,20 @@ def run_retention(staff=Depends(get_staff), db: Session = Depends(get_db)):
 
 @router.post("/privacy/replay")
 def replay_tombstones(staff=Depends(get_staff), db: Session = Depends(get_db)):
-    from ....models.admin_cases import DeletionTombstone
-    from ....models.user import User
+    from ....privacy.deletion import replay_tombstones as run_replay
 
     _need(staff, "privacy.fulfill")
-    removed = 0
-    for t in db.query(DeletionTombstone).all():
-        u = db.query(User).filter(User.id == t.user_id).first()
-        if u:
-            db.delete(u)
-            removed += 1
+    result = run_replay(db)
+    audit_event(
+        db,
+        staff_id=staff.id,
+        subject_user_id=None,
+        action="admin.restore_replay",
+        resource="privacy",
+        result=f"removed={result['removed']}",
+    )
     db.commit()
-    return {"removed": removed}
+    return result
 
 
 class FlagIn(BaseModel):
