@@ -39,12 +39,28 @@ def test_activation_counts_only_true_activation():
     try:
         now = datetime.now(timezone.utc)
         active = _user(db, "act@example.com", days_ago=10)
-        db.add(CandidateProfile(user_id=active.id, name="A", email="act@example.com"))
+        # Profile completed within 7d of signup (v3 checks profile timing).
+        db.add(
+            CandidateProfile(
+                user_id=active.id,
+                name="A",
+                email="act@example.com",
+                created_at=now - timedelta(days=8),
+            )
+        )
         db.add(Job(title="T", company_name="C", url="http://a/1", source="t"))
         db.commit()
         job = db.query(Job).first()
-        # Saved within 7 days of signup.
-        db.add(UserJobState(user_id=active.id, job_id=job.id, saved=True, created_at=now - timedelta(days=8)))
+        # Saved within 7 days of signup (save-action time = updated_at).
+        db.add(
+            UserJobState(
+                user_id=active.id,
+                job_id=job.id,
+                saved=True,
+                created_at=now - timedelta(days=8),
+                updated_at=now - timedelta(days=8),
+            )
+        )
         # Inactive user: verified but never saved.
         _user(db, "idle@example.com", days_ago=10)
         db.commit()
