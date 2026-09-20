@@ -153,11 +153,7 @@ def create_followup(
     if data.contact_id:
         from ...models.networking import Contact
 
-        owned = (
-            db.query(Contact)
-            .filter(Contact.id == data.contact_id, Contact.user_id == user_id)
-            .first()
-        )
+        owned = db.query(Contact).filter(Contact.id == data.contact_id, Contact.user_id == user_id).first()
         if not owned:
             raise HTTPException(status_code=404, detail="Contact not found")
     engine = FollowUpEngine()

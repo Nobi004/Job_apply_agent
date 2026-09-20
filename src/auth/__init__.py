@@ -42,6 +42,7 @@ def is_access_token_revoked(jti: str) -> bool:
         _revoked_jti.pop(k, None)
     return jti in _revoked_jti
 
+
 # Legacy PBKDF2 marker — used to detect old hashes for backward compatibility
 _PBKDF2_MARKER = "$"
 

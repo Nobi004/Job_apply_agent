@@ -14,7 +14,6 @@ Usage:
 """
 
 import asyncio
-import logging
 import os
 import sys
 from typing import Dict

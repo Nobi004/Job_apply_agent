@@ -1,4 +1,5 @@
 """Admin policy engine — role/resource/field checks outside the UI."""
+
 from __future__ import annotations
 
 ROLE_PERMS: dict[str, set[str]] = {
@@ -11,6 +12,7 @@ ROLE_PERMS: dict[str, set[str]] = {
         "usage.compensate",
         "usage.read",
         "commands.approve",
+        "commands.read",
         "applications.inspect",
         "exports.aggregate",
         "platform.emergency_stop",
@@ -22,7 +24,7 @@ ROLE_PERMS: dict[str, set[str]] = {
         "cohorts.read",
     },
     "support": {"users.read_basic", "search_runs.inspect", "usage.read"},
-    "support_lead": {"users.read_basic", "search_runs.inspect", "usage.read", "usage.compensate"},
+    "support_lead": {"users.read_basic", "search_runs.inspect", "usage.read", "usage.compensate", "commands.read"},
     "auditor": {"audit.read"},
 }
 

@@ -230,9 +230,8 @@ def metrics(user=Depends(get_current_user)):
     }
     # Prefer real Prometheus exposition if prometheus_client is installed.
     try:
-        from prometheus_client import CONTENT_TYPE_LATEST, REGISTRY, generate_latest  # type: ignore
-
         from fastapi.responses import Response as _Resp
+        from prometheus_client import CONTENT_TYPE_LATEST, REGISTRY, generate_latest  # type: ignore
 
         # Registering app metrics is out of scope here; exposition proves wiring.
         # Fall through to JSON unless caller explicitly wants Prometheus text.

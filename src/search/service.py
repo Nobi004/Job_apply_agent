@@ -39,6 +39,8 @@ class PersonalizedSearchService:
 
     async def run_for_user(self, user_id: int) -> SearchRun:
         """Run the complete personalized search pipeline for a user."""
+        from ..admin.pauses import is_paused_db
+
         metrics.increment("search.runs.started", tags={"user_id": str(user_id)})
         search_run = SearchRun(
             user_id=user_id,
@@ -47,6 +49,14 @@ class PersonalizedSearchService:
         )
         self.session.add(search_run)
         self.session.flush()
+
+        if is_paused_db(self.session, "ingestion"):
+            search_run.status = "cancelled"
+            search_run.error_message = "paused:ingestion — source ingestion halted by operator"
+            search_run.completed_at = datetime.now(timezone.utc)
+            self.session.commit()
+            logger.warning("Search run %s cancelled: ingestion paused", search_run.id)
+            return search_run
 
         set_log_context(search_run_id=search_run.id, user_id=user_id)
 

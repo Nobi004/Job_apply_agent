@@ -1,4 +1,5 @@
 """TOTP (RFC 6238, SHA1, 30s) — no new dependencies."""
+
 from __future__ import annotations
 
 import base64

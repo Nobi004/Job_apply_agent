@@ -263,13 +263,22 @@ class TestInterviewPrepEngine:
 @pytest.fixture
 def db_session():
     """Create a fresh database session for follow-up DB tests."""
+    from src.auth import hash_password
     from src.models.base import Base
     from src.db import get_engine
+    from src.models.networking import Contact
+    from src.models.user import User
     engine = get_engine()
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
 
     session = create_session()
+    # FK-valid parents (enforced on SQLite like production PostgreSQL).
+    session.add(User(id=1, email="fix@example.com", username="fixuser", hashed_password=hash_password("Password1234!x")))
+    session.flush()
+    session.add(Contact(id=1, user_id=1, name="John", company_name="Google"))
+    session.add(Contact(id=2, user_id=1, name="Jane", company_name="Meta"))
+    session.commit()
     yield session
     session.close()
 

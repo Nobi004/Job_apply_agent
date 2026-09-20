@@ -213,9 +213,7 @@ class NetworkingCRM:
         if self._user_id is not None:
             q = q.filter(Contact.user_id == self._user_id)
             # OutreachMessage has no user_id — join via Contact
-            mq = mq.join(Contact, OutreachMessage.contact_id == Contact.id).filter(
-                Contact.user_id == self._user_id
-            )
+            mq = mq.join(Contact, OutreachMessage.contact_id == Contact.id).filter(Contact.user_id == self._user_id)
         total_contacts = q.count()
 
         by_role = {}

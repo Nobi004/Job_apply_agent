@@ -1,5 +1,7 @@
 """Free-mode billing tests (TDD RED)."""
 import os
+from contextlib import contextmanager
+from datetime import datetime, timezone
 
 from fastapi.testclient import TestClient
 
@@ -9,7 +11,33 @@ from src.auth import hash_password
 from src.db import create_session, get_engine
 from src.models.base import Base
 from src.models.user import Subscription, User
-from datetime import datetime, timezone
+
+
+@contextmanager
+def _env(**overrides):
+    """Temporarily set env vars, restoring exact prior state afterward."""
+    saved = {k: os.environ.get(k) for k in overrides}
+    os.environ.update(overrides)
+    try:
+        from src.config import get_settings
+
+        get_settings.cache_clear()
+    except Exception:
+        pass
+    try:
+        yield
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        try:
+            from src.config import get_settings
+
+            get_settings.cache_clear()
+        except Exception:
+            pass
 
 
 def _make_client():
@@ -42,73 +70,36 @@ def _make_client():
 
 
 def test_free_mode_subscription_unlimited():
-    os.environ["BILLING_ENABLED"] = "false"
-    # Clear settings cache so new env is picked up
-    try:
-        from src.config import get_settings
-        get_settings.cache_clear()
-    except Exception:
-        pass
-    c, _ = _make_client()
-    try:
-        r = c.get("/billing/subscription")
-        assert r.status_code == 200
-        data = r.json()
-        assert data["plan"] == "free"
-        assert data["max_applications_per_month"] == 9999
-    finally:
-        app.dependency_overrides.clear()
-        os.environ.pop("BILLING_ENABLED", None)
+    with _env(BILLING_ENABLED="false"):
+        c, _ = _make_client()
         try:
-            from src.config import get_settings
-            get_settings.cache_clear()
-        except Exception:
-            pass
+            r = c.get("/billing/subscription")
+            assert r.status_code == 200
+            data = r.json()
+            assert data["plan"] == "free"
+            assert data["max_applications_per_month"] == 9999
+        finally:
+            app.dependency_overrides.clear()
 
 
 def test_production_forces_free_mode_even_when_flag_on():
     """Live safety: mock billing can never run in production (master plan 10.1)."""
-    os.environ["BILLING_ENABLED"] = "true"
-    os.environ["ENVIRONMENT"] = "production"
-    try:
-        from src.config import get_settings
-        get_settings.cache_clear()
-    except Exception:
-        pass
-    c, _ = _make_client()
-    try:
-        r = c.get("/billing/subscription")
-        assert r.status_code == 200
-        assert r.json()["max_applications_per_month"] == 9999
-        assert c.post("/billing/subscribe?plan=pro").status_code == 410
-    finally:
-        app.dependency_overrides.clear()
-        os.environ.pop("BILLING_ENABLED", None)
-        os.environ.pop("ENVIRONMENT", None)
+    with _env(BILLING_ENABLED="true", ENVIRONMENT="production"):
+        c, _ = _make_client()
         try:
-            from src.config import get_settings
-            get_settings.cache_clear()
-        except Exception:
-            pass
-    os.environ["BILLING_ENABLED"] = "false"
+            r = c.get("/billing/subscription")
+            assert r.status_code == 200
+            assert r.json()["max_applications_per_month"] == 9999
+            assert c.post("/billing/subscribe?plan=pro").status_code == 410
+        finally:
+            app.dependency_overrides.clear()
 
 
 def test_free_mode_subscribe_blocked():
-    os.environ["BILLING_ENABLED"] = "false"
-    try:
-        from src.config import get_settings
-        get_settings.cache_clear()
-    except Exception:
-        pass
-    c, _ = _make_client()
-    try:
-        r = c.post("/billing/subscribe?plan=pro")
-        assert r.status_code == 410
-    finally:
-        app.dependency_overrides.clear()
-        os.environ.pop("BILLING_ENABLED", None)
+    with _env(BILLING_ENABLED="false"):
+        c, _ = _make_client()
         try:
-            from src.config import get_settings
-            get_settings.cache_clear()
-        except Exception:
-            pass
+            r = c.post("/billing/subscribe?plan=pro")
+            assert r.status_code == 410
+        finally:
+            app.dependency_overrides.clear()

@@ -17,10 +17,21 @@ def _script():
 
 
 def test_auth_migration_single_head_after_e7f8a9b0c1d2():
-    heads = _script().get_heads()
+    script = _script()
+    heads = script.get_heads()
     assert len(heads) == 1
-    rev = _script().get_revision(heads[0])
-    assert rev.down_revision == "e7f8a9b0c1d2"
+    # The lineage from the head back through the auth-sessions migration must
+    # be linear (no branches), whatever the current head is.
+    seen = set()
+    rev_id = heads[0]
+    while rev_id is not None:
+        assert rev_id not in seen, f"cycle at {rev_id}"
+        seen.add(rev_id)
+        rev = script.get_revision(rev_id)
+        parents = rev.down_revision if isinstance(rev.down_revision, tuple) else (rev.down_revision,)
+        assert len([p for p in parents if p is not None]) <= 1, f"branch at {rev_id}"
+        rev_id = next((p for p in parents if p is not None), None)
+    assert "e7f8a9b0c1d2" in seen
 
 
 def test_auth_tables_created_on_fresh_sqlite(tmp_path):

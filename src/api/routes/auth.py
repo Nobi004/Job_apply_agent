@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy.orm import Session
 
-from ...auth import create_access_token, hash_password, verify_password
+from ...auth import hash_password, verify_password
 from ...auth.otp import CooldownActive
 from ...auth.tokens import (
     InvalidToken,
@@ -177,9 +177,7 @@ def _is_password_breached(password: str) -> bool:
 
 
 @router.post("/register", response_model=TokenResponse, status_code=201)
-def register(
-    data: UserCreate, request: Request, response: Response, db: Session = Depends(get_db)
-):
+def register(data: UserCreate, request: Request, response: Response, db: Session = Depends(get_db)):
     """Register a new user account (sets session cookies + issues verify OTP)."""
     client_ip = request.client.host if request.client else "unknown"
     key = f"login_attempts:{client_ip}"
@@ -226,7 +224,7 @@ def register(
     try:
         from ...auth.otp import issue_otp as _issue
 
-        code = _issue(db, user.id)  # type: ignore[arg-type]
+        code = _issue(db, user.id, "verify")  # type: ignore[arg-type]
     except Exception:
         logger.exception("OTP issue failed on register")
         code = None

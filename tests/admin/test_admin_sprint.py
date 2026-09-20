@@ -2,6 +2,7 @@
 from fastapi.testclient import TestClient
 
 from src.api.main import app
+from .helpers import provision_owner
 from src.db import create_session, get_engine
 from src.models.base import Base
 
@@ -24,7 +25,8 @@ def test_customer_token_cannot_call_admin_users():
 
 def test_staff_login_then_masked_directory():
     c = _client()
-    # Bootstrap staff login (seeded owner) must succeed and list masked users.
+    # Explicit synthetic fixture (no bootstrap loophole); then masked directory.
+    provision_owner()
     r = c.post(
         "/api/admin/v1/auth/login",
         json={"email": "owner@example.com", "password": "OwnerPass1234!x"},

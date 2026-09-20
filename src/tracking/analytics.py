@@ -90,15 +90,12 @@ class TrackingAnalytics:
     def get_event_timeline(self, application_id: int) -> List[Dict[str, Any]]:
         """Get event timeline for an application (ownership-checked)."""
         if self._user_id is not None:
-            owner = (
-                self._session.execute(
-                    select(Application.id).where(
-                        Application.id == application_id,
-                        Application.user_id == self._user_id,
-                    )
+            owner = self._session.execute(
+                select(Application.id).where(
+                    Application.id == application_id,
+                    Application.user_id == self._user_id,
                 )
-                .scalar_one_or_none()
-            )
+            ).scalar_one_or_none()
             if owner is None:
                 return []
         events = (

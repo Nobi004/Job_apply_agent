@@ -173,14 +173,12 @@ class CareerAnalytics:
     def get_application_quality_correlation(self, days: int = 90) -> Dict:
         """Check if higher quality scores correlate with interviews."""
         cutoff = datetime.now(timezone.utc) - timedelta(days=days)
-        apps = (
-            self._scope(
-                self.session.query(Application).filter(
-                    Application.created_at >= cutoff,
-                    Application.quality_score.isnot(None),
-                )
-            ).all()
-        )
+        apps = self._scope(
+            self.session.query(Application).filter(
+                Application.created_at >= cutoff,
+                Application.quality_score.isnot(None),
+            )
+        ).all()
 
         if not apps:
             return {"correlation": "insufficient_data"}

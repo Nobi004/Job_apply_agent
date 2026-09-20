@@ -3,19 +3,28 @@ import os
 os.environ["TESTING"] = "1"
 
 import pytest
-from src.db import init_models, create_session
-from src.models.application import Application, ApplicationStatus
 from src.application.service import ApplicationService
+from src.db import create_session
+from src.models.application import ApplicationStatus
 
 
 @pytest.fixture
 def db_session():
-    from src.models.base import Base
+    from src.auth import hash_password
     from src.db import get_engine
+    from src.models.base import Base
+    from src.models.job import Job
+    from src.models.user import User
     engine = get_engine()
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     session = create_session()
+    # FK-valid parents (enforced on SQLite like production PostgreSQL).
+    session.add(User(id=1, email="fix@example.com", username="fixuser", hashed_password=hash_password("Password1234!x")))
+    session.flush()
+    for jid in (1, 2, 3, 4, 5, 6, 7, 10, 11, 20, 21, 30):
+        session.add(Job(id=jid, title="T", company_name="C", url=f"http://fix/{jid}", source="test"))
+    session.commit()
     yield session
     session.close()
 
