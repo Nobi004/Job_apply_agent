@@ -433,27 +433,50 @@ def admin_search_run(run_id: int, staff=Depends(get_staff), db: Session = Depend
     }
 
 
+def _audit_details(row) -> dict:
+    try:
+        return json.loads(row.details or "{}")
+    except Exception:
+        return {}
+
+
 @router.get("/audit-events")
 def admin_audit_events(
     limit: int = Query(50, ge=1, le=200),
     actor: str | None = None,
+    action: str | None = None,
+    subject: int | None = None,
     staff=Depends(get_staff),
     db: Session = Depends(get_db),
 ):
     _need(staff, "audit.read")
-    q = db.query(AuditLog).order_by(AuditLog.id.desc()).limit(limit)
-    rows = q.all()
-    items = [
-        {
+    # Over-fetch past the limit so the actor/subject filters apply BEFORE
+    # pagination instead of slicing the history first and filtering after.
+    rows = db.query(AuditLog).order_by(AuditLog.id.desc()).limit(max(limit * 5, limit)).all()
+    items = []
+    for a in rows:
+        d = _audit_details(a)
+        entry = {
             "id": a.id,
             "user_id": a.user_id,
+            "actor": d.get("actor", ""),
             "action": a.action,
+            "resource": getattr(a, "resource", ""),
+            "resource_id": getattr(a, "resource_id", ""),
+            "reason": d.get("reason", ""),
+            "result": d.get("result", ""),
             "ip": a.ip_address,
             "at": str(getattr(a, "created_at", "")),
         }
-        for a in rows
-        if actor is None or str(a.user_id) == actor or a.action == actor
-    ]
+        if actor is not None and entry["actor"] != actor:
+            continue
+        if action is not None and entry["action"] != action:
+            continue
+        if subject is not None and entry["user_id"] != subject:
+            continue
+        items.append(entry)
+        if len(items) >= limit:
+            break
     return {"items": items, "count": len(items)}
 
 

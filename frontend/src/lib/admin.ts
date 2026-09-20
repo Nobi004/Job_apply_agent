@@ -85,7 +85,26 @@ export const adminAccess = (id: number) =>
   adminFetch<{ user_id: number; features: FeatureAccess[] }>(`/admin/v1/users/${id}/effective-access`);
 export const adminUsage = (id: number) => adminFetch<UsageSummary>(`/admin/v1/users/${id}/usage`);
 export const adminRun = (id: number) => adminFetch(`/admin/v1/search-runs/${id}`);
-export const adminAudit = () => adminFetch<{ items: unknown[] }>("/admin/v1/audit-events");
+export const adminAudit = (params: { limit?: number; actor?: string; action?: string; subject?: number } = {}) => {
+  const q = new URLSearchParams();
+  q.set("limit", String(params.limit ?? 100));
+  if (params.actor) q.set("actor", params.actor);
+  if (params.action) q.set("action", params.action);
+  if (params.subject !== undefined) q.set("subject", String(params.subject));
+  return adminFetch<{ items: AuditEvent[] }>(`/admin/v1/audit-events?${q.toString()}`);
+};
+export interface AuditEvent {
+  id: number;
+  user_id?: number | null;
+  actor: string;
+  action: string;
+  resource?: string;
+  resource_id?: string;
+  reason?: string;
+  result?: string;
+  ip?: string;
+  at?: string;
+}
 export const adminTrace = (id: number) => adminFetch(`/admin/v1/applications/${id}/trace`);
 export const adminPreviewCommand = (body: unknown) =>
   adminFetch("/admin/v1/commands/preview", { method: "POST", body: JSON.stringify(body) });
