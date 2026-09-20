@@ -36,6 +36,7 @@ def test_scheduled_run_delivers_real_report():
     dl = c.get(f"/api/admin/v1/deliveries/{body['delivery_id']}", headers=h)
     assert dl.status_code == 200, dl.text
     payload = dl.json()
-    assert payload["status"] in ("sent", "delivered")
+    # Honest manual-download semantics: never sent/delivered without transport.
+    assert payload["status"] == "ready_for_download", payload
     assert payload["row_count"] >= 1
     assert "email_masked" in payload["preview"]
