@@ -11,8 +11,10 @@ import {
   generateResume,
   generateCoverLetter,
   downloadDocument,
+  listResumes,
   Application,
   Document as AppDocument,
+  ResumeItem,
 } from "@/lib/api";
 import GlassButton from "@/components/ui/GlassButton";
 import GlassBadge from "@/components/ui/GlassBadge";
@@ -47,18 +49,24 @@ export default function ApplicationDetailPage() {
   const [generatingCover, setGeneratingCover] = useState(false);
   const [resumeReady, setResumeReady] = useState(false);
   const [coverReady, setCoverReady] = useState(false);
+  const [resumes, setResumes] = useState<ResumeItem[]>([]);
+  const [selectedResumeId, setSelectedResumeId] = useState<number | null>(null);
 
   useEffect(() => {
     async function load() {
       try {
-        const [appData, docsData] = await Promise.all([
+        const [appData, docsData, resumeList] = await Promise.all([
           getApplication(Number(id)),
           getApplicationDocuments(Number(id)),
+          listResumes().catch(() => [] as ResumeItem[]),
         ]);
         setApp(appData);
         setDocuments(docsData);
         setResumeReady(!!appData.resume_path);
         setCoverReady(!!appData.cover_letter_path);
+        setResumes(resumeList);
+        const primary = resumeList.find((r) => r.is_primary);
+        setSelectedResumeId(primary ? primary.id : null);
       } catch {
         setApp(null);
       } finally {
@@ -88,7 +96,7 @@ export default function ApplicationDetailPage() {
     if (!app) return;
     setGeneratingResume(true);
     try {
-      const updated = await generateResume(app.id);
+      const updated = await generateResume(app.id, selectedResumeId ?? undefined);
       setApp((prev) => (prev ? { ...prev, resume_path: updated.resume_path } : prev));
       setResumeReady(!!updated.resume_path);
     } catch (err: any) {
@@ -102,7 +110,7 @@ export default function ApplicationDetailPage() {
     if (!app) return;
     setGeneratingCover(true);
     try {
-      const updated = await generateCoverLetter(app.id);
+      const updated = await generateCoverLetter(app.id, "template", selectedResumeId ?? undefined);
       setApp((prev) => (prev ? { ...prev, cover_letter_path: updated.cover_letter_path } : prev));
       setCoverReady(!!updated.cover_letter_path);
     } catch (err: any) {
@@ -230,6 +238,30 @@ export default function ApplicationDetailPage() {
         {/* Documents */}
         <div className="glass p-6">
           <h2 className="text-lg font-semibold text-white mb-4">Documents</h2>
+
+          {/* Source resume picker */}
+          {resumes.length > 0 && (
+            <div className="mb-4">
+              <label className="block text-xs text-white/50 mb-1">
+                Source resume for generation
+              </label>
+              <select
+                value={selectedResumeId ?? ""}
+                onChange={(e) =>
+                  setSelectedResumeId(e.target.value ? Number(e.target.value) : null)
+                }
+                className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-white focus:outline-none focus:border-accent-blue/50"
+              >
+                <option value="">Profile data (default)</option>
+                {resumes.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.label || r.original_filename || `Resume ${r.id}`}
+                    {r.is_primary ? " (primary)" : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {/* Generate buttons */}
           <div className="flex flex-wrap gap-2 mb-4">

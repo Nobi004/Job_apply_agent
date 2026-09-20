@@ -49,6 +49,7 @@ def _app_response(app) -> ApplicationResponse:
         updated_at=app.updated_at,
         job_title=app.job.title if app.job else None,
         company_name=app.job.company_name if app.job else None,
+        source_resume_id=app.source_resume_id,
     )
 
 
@@ -77,6 +78,8 @@ def create_application(
     repo: ApplicationRepository = Depends(get_repo),
 ):
     """Create a new application for the current user."""
+    from ...models.resume import Resume
+
     existing = repo.get_by_job_id(data.job_id, user_id=user_id)
     if existing:
         raise HTTPException(status_code=409, detail="Application already exists for this job")
@@ -86,8 +89,51 @@ def create_application(
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
 
+    source_resume_id = None
+    if data.resume_id is not None:
+        resume = repo.session.query(Resume).filter(Resume.id == data.resume_id, Resume.user_id == user_id).first()
+        if resume is None:
+            raise HTTPException(status_code=404, detail="Resume not found")
+        source_resume_id = resume.id
+
     app = repo.create(job_id=data.job_id, user_id=user_id, notes=data.notes or "")
+    if source_resume_id is not None:
+        app.source_resume_id = source_resume_id  # type: ignore[assignment]
+        repo.session.commit()
     return _app_response(app)
+
+
+@router.get("/recommend-resume")
+def recommend_resume(
+    job_id: int,
+    user_id: int = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+):
+    """Score each library resume against a job, return the winner."""
+    from ...ai.features.ats_scanner import ATSScanner
+    from ...models.job import Job
+    from ...models.resume import Resume
+    from ...resume.extraction import extract_text
+
+    job = db.query(Job).filter(Job.id == job_id).first()
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    job_text = f"{job.title}\n{job.company_name}\n{job.description or ''}"
+    resumes = db.query(Resume).filter(Resume.user_id == user_id).all()
+    if not resumes:
+        raise HTTPException(status_code=404, detail="No resumes uploaded")
+    scanner = ATSScanner()
+    best_id, best_score = None, -1.0
+    for resume in resumes:
+        try:
+            with open(resume.storage_path, "rb") as f:
+                text = extract_text(str(resume.original_filename or "resume"), f.read())
+        except OSError:
+            continue
+        score = float(scanner.scan(resume_text=text, job_description=job_text).to_dict().get("overall_score", 0))
+        if score > best_score:
+            best_id, best_score = resume.id, score
+    return {"resume_id": best_id, "score": best_score}
 
 
 @router.get("/{app_id}", response_model=ApplicationResponse)
@@ -373,6 +419,7 @@ def outcome_analytics(
 def generate_resume(
     app_id: int,
     request: Request,
+    resume_id: Optional[int] = None,
     user_id: int = Depends(get_current_user_id),
     repo: ApplicationRepository = Depends(get_repo),
 ):
@@ -381,6 +428,7 @@ def generate_resume(
 
     from ...admin.pauses import PauseActive, require_unpaused_strict
     from ...entitlements import guard, settle_failure, settle_success
+    from ...models.resume import Resume
 
     try:
         require_unpaused_strict(repo.session, "generation")
@@ -390,6 +438,12 @@ def generate_resume(
     app = repo.get_by_id(app_id, user_id=user_id)
     if not app:
         raise HTTPException(status_code=404, detail="Application not found")
+    source_resume_id = app.source_resume_id
+    if resume_id is not None:
+        resume = repo.session.query(Resume).filter(Resume.id == resume_id, Resume.user_id == user_id).first()
+        if resume is None:
+            raise HTTPException(status_code=404, detail="Resume not found")
+        source_resume_id = resume.id
 
     op_key = request.headers.get("Idempotency-Key") or f"gen:{app_id}:resume.generated:{_uuid.uuid4().hex[:12]}"
     guard(repo.session, user_id, "resume.generated", f"resume:{op_key}")
@@ -423,6 +477,7 @@ def generate_resume(
                 file_path=pdf_path,
                 quality_score=0,
                 truth_level="GENERATED",
+                source_resume_id=source_resume_id,  # type: ignore[arg-type]
             )
             repo.session.commit()
             settle_success(repo.session, f"resume:{op_key}")
@@ -457,6 +512,7 @@ def generate_cover_letter(
     app_id: int,
     request: Request,
     engine: str = Query("template", description="Engine: 'template' or 'evidence'"),
+    resume_id: Optional[int] = None,
     user_id: int = Depends(get_current_user_id),
     repo: ApplicationRepository = Depends(get_repo),
 ):
@@ -469,6 +525,7 @@ def generate_cover_letter(
 
     from ...admin.pauses import PauseActive, require_unpaused_strict
     from ...entitlements import guard, settle_failure, settle_success
+    from ...models.resume import Resume
 
     try:
         require_unpaused_strict(repo.session, "generation")
@@ -478,6 +535,12 @@ def generate_cover_letter(
     app = repo.get_by_id(app_id, user_id=user_id)
     if not app:
         raise HTTPException(status_code=404, detail="Application not found")
+    source_resume_id = app.source_resume_id
+    if resume_id is not None:
+        resume = repo.session.query(Resume).filter(Resume.id == resume_id, Resume.user_id == user_id).first()
+        if resume is None:
+            raise HTTPException(status_code=404, detail="Resume not found")
+        source_resume_id = resume.id
 
     op_key = request.headers.get("Idempotency-Key") or f"gen:{app_id}:cover_letter.generated:{_uuid.uuid4().hex[:12]}"
     guard(repo.session, user_id, "cover_letter.generated", f"cover:{op_key}")
@@ -530,6 +593,7 @@ def generate_cover_letter(
                 file_path=str(filepath),
                 quality_score=0,
                 truth_level="GENERATED",
+                source_resume_id=source_resume_id,  # type: ignore[arg-type]
             )
             repo.session.commit()
             settle_success(repo.session, f"cover:{op_key}")

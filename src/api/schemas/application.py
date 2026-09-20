@@ -26,6 +26,7 @@ class ApplicationResponse(BaseModel):
     updated_at: Optional[datetime] = None
     job_title: Optional[str] = None
     company_name: Optional[str] = None
+    source_resume_id: Optional[int] = None
 
 
 class ApplicationCreate(BaseModel):
@@ -33,6 +34,7 @@ class ApplicationCreate(BaseModel):
 
     job_id: int
     notes: Optional[str] = ""
+    resume_id: Optional[int] = None
 
 
 class StatusUpdate(BaseModel):

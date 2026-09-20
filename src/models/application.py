@@ -99,6 +99,7 @@ class Application(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     job_id = Column(Integer, ForeignKey("jobs_v2.id", ondelete="CASCADE"), nullable=False, index=True)
+    source_resume_id = Column(Integer, ForeignKey("resumes.id", ondelete="SET NULL"), nullable=True)
     status: Any = Column(Enum(ApplicationStatus), default=ApplicationStatus.DISCOVERED, index=True)
     version = Column(Integer, default=0, nullable=False)  # Optimistic locking
     resume_path = Column(Text)
@@ -191,6 +192,7 @@ class ApplicationDocument(Base):
     application_id = Column(Integer, ForeignKey("applications_v2.id", ondelete="CASCADE"), nullable=False)
     doc_type = Column(Text, nullable=False)  # resume, cover_letter, recruiter_message
     file_path = Column(Text, nullable=False)
+    source_resume_id = Column(Integer, ForeignKey("resumes.id", ondelete="SET NULL"), nullable=True)
     quality_score = Column(Integer)  # 0-100
     truth_level = Column(Text)  # VERIFIED, INFERRED, GENERATED
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))

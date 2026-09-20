@@ -20,18 +20,26 @@ def test_auth_migration_single_head_after_e7f8a9b0c1d2():
     script = _script()
     heads = script.get_heads()
     assert len(heads) == 1
-    # The lineage from the head back through the auth-sessions migration must
-    # be linear (no branches), whatever the current head is.
-    seen = set()
-    rev_id = heads[0]
-    while rev_id is not None:
-        assert rev_id not in seen, f"cycle at {rev_id}"
+    # Walk the full ancestry (the one sanctioned admin/resume merge head has
+    # two parents; every other revision must have at most one).
+    seen: set[str] = set()
+    merges = 0
+    stack = list(heads)
+    while stack:
+        rev_id = stack.pop()
+        if rev_id is None or rev_id in seen:
+            continue
         seen.add(rev_id)
         rev = script.get_revision(rev_id)
         parents = rev.down_revision if isinstance(rev.down_revision, tuple) else (rev.down_revision,)
-        assert len([p for p in parents if p is not None]) <= 1, f"branch at {rev_id}"
-        rev_id = next((p for p in parents if p is not None), None)
+        live = [p for p in parents if p is not None]
+        if len(live) > 1:
+            merges += 1
+        stack.extend(live)
+    assert merges <= 1, f"more than one merge head ancestor: {seen}"
     assert "e7f8a9b0c1d2" in seen
+    assert "59bda3d505e9" in seen
+    assert "d1e2f3a4b5c6" in seen
 
 
 def test_auth_tables_created_on_fresh_sqlite(tmp_path):
