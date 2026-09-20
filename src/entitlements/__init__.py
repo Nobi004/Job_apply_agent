@@ -27,6 +27,15 @@ def guard(db, user_id: int, feature: str, operation_key: str):
 
     from ..admin.usage import QuotaExceeded, reserve
 
+    from ..models.admin_ops import UsageOperation
+
+    # Idempotent retry first: a prior reservation for this key wins over a
+    # now-exhausted allowance, but a key owned by someone else conflicts.
+    prior = db.query(UsageOperation).filter(UsageOperation.operation_key == operation_key).first()
+    if prior is not None:
+        if int(prior.user_id) != int(user_id) or str(prior.meter) != str(feature):
+            raise HTTPException(status_code=409, detail="Operation key conflict")
+        return prior
     decision = evaluate(db, user_id, feature)
     if not decision["enabled"]:
         raise HTTPException(
@@ -38,6 +47,12 @@ def guard(db, user_id: int, feature: str, operation_key: str):
         )
     except QuotaExceeded:
         raise HTTPException(status_code=429, detail={"message": "Quota exhausted", "reasons": ["QUOTA_EXHAUSTED"]})
+    except Exception as e:
+        from ..admin.usage import KeyConflict as _KeyConflict
+
+        if isinstance(e, _KeyConflict):
+            raise HTTPException(status_code=409, detail="Operation key conflict")
+        raise
     return op
 
 

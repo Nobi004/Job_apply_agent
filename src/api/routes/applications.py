@@ -393,6 +393,7 @@ def generate_resume(
 
     job = app.job
     if not job:
+        settle_failure(repo.session, f"resume:{op_key}")
         raise HTTPException(status_code=404, detail="Job not found for this application")
 
     # Build job dict for ResumeGenerator
@@ -480,6 +481,7 @@ def generate_cover_letter(
 
     job = app.job
     if not job:
+        settle_failure(repo.session, f"cover:{op_key}")
         raise HTTPException(status_code=404, detail="Job not found for this application")
 
     job_dict = {
@@ -534,6 +536,10 @@ def generate_cover_letter(
             raise HTTPException(status_code=500, detail="Cover letter generation failed")
 
     except HTTPException:
+        try:
+            settle_failure(repo.session, f"cover:{op_key}")
+        except Exception:
+            pass
         raise
     except Exception as e:
         logger.exception("Cover letter generation failed for application %d", app_id)
