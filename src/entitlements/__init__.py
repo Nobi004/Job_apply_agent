@@ -65,18 +65,9 @@ def _free_mode() -> bool:
 
 
 def _consumed(db, user_id: int, meter: str) -> int:
-    from ..models.admin_ops import UsageOperation
+    from ..admin.usage import _live_units
 
-    rows = (
-        db.query(UsageOperation)
-        .filter(
-            UsageOperation.user_id == user_id,
-            UsageOperation.meter == meter,
-            UsageOperation.status.in_(("reserved", "consumed")),
-        )
-        .all()
-    )
-    return sum(int(r.units or 0) for r in rows)
+    return _live_units(db, user_id=user_id, meter=meter)
 
 
 def _rollout_excluded(db, feature: str) -> bool:

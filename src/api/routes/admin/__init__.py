@@ -475,31 +475,21 @@ def _execute_command(db: Session, cmd: AdminCommand, staff) -> dict:
         target = json.loads(cmd.target_json) or {}  # type: ignore[arg-type]
         user_id = int(target.get("user_id", 0))
         meter = str((json.loads(cmd.payload_json) or {}).get("meter", "resume.generated"))  # type: ignore[arg-type]
-        op = UsageOperation(
-            user_id=user_id,
-            meter=meter,
-            operation_key=f"compensate:{cmd.idempotency_key}",
-            status="compensated",
-            units=units,
-        )
-        db.add(op)
+        from ....admin.usage import compensate as _compensate
+
         try:
-            db.flush()
-        except Exception:
-            db.rollback()
-            raise HTTPException(status_code=409, detail="Compensation already applied for this key")
-        db.add(
-            UsageLedgerEntry(
-                operation_id=op.id,
+            op, created = _compensate(
+                db,
                 user_id=user_id,
-                meter=op.meter,
-                delta=units,
-                entry_type="compensate",
-                reason=cmd.reason_code,
+                meter=meter,
+                operation_key=f"compensate:{cmd.idempotency_key}",
+                units=units,
                 actor=f"staff:{staff.id}",
             )
-        )
-        db.commit()
+        except Exception:
+            raise HTTPException(status_code=409, detail="Compensation already applied for this key")
+        if not created:
+            raise HTTPException(status_code=409, detail="Compensation already applied for this key")
         return {"compensated_units": units, "user_id": user_id}
     raise HTTPException(status_code=501, detail=f"Command type has no execution handler: {cmd.command_type}")
 

@@ -11,7 +11,21 @@ class QuotaExceeded(Exception):
     """Allowance exhausted for this account/meter."""
 
 
+def _compensated_units(db, *, user_id: int, meter: str) -> int:
+    rows = (
+        db.query(UsageOperation)
+        .filter(
+            UsageOperation.user_id == user_id,
+            UsageOperation.meter == meter,
+            UsageOperation.status == "compensated",
+        )
+        .all()
+    )
+    return sum(int(r.units or 0) for r in rows)
+
+
 def _live_units(db, *, user_id: int, meter: str) -> int:
+    """Single period-scoped balance: debits minus compensation credits."""
     rows = (
         db.query(UsageOperation)
         .filter(
@@ -21,7 +35,8 @@ def _live_units(db, *, user_id: int, meter: str) -> int:
         )
         .all()
     )
-    return sum(int(r.units or 0) for r in rows)
+    debits = sum(int(r.units or 0) for r in rows)
+    return max(0, debits - _compensated_units(db, user_id=user_id, meter=meter))
 
 
 def reserve(db, *, user_id: int, meter: str, operation_key: str, units: int = 1, allowance: int | None = None):
@@ -79,6 +94,35 @@ def consume(db, operation_key: str):
     )
     db.commit()
     return op
+
+
+def compensate(db, *, user_id: int, meter: str, operation_key: str, units: int = 1, actor: str = "system"):
+    """Credit back usable allowance. Idempotent per operation_key (no double credit)."""
+    if units < 1:
+        raise ValueError("units must be >= 1")
+    existing = db.query(UsageOperation).filter(UsageOperation.operation_key == operation_key).first()
+    if existing:
+        return existing, False
+    op = UsageOperation(user_id=user_id, meter=meter, operation_key=operation_key, status="compensated", units=units)
+    db.add(op)
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        return db.query(UsageOperation).filter(UsageOperation.operation_key == operation_key).first(), False
+    db.add(
+        UsageLedgerEntry(
+            operation_id=op.id,
+            user_id=user_id,
+            meter=meter,
+            delta=units,
+            entry_type="compensate",
+            reason="compensation",
+            actor=actor,
+        )
+    )
+    db.commit()
+    return op, True
 
 
 def release(db, operation_key: str):
