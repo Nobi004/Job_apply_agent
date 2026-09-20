@@ -18,6 +18,12 @@ _start_time = time.time()
 APP_VERSION = VERSION
 
 
+@router.get("/livez")
+def liveness_probe():
+    """Liveness probe — process alive. No dependency checks (cheap for orchestrators)."""
+    return {"status": "ok", "version": APP_VERSION}
+
+
 @router.get("/health")
 def health_check(db: Session = Depends(get_db)):
     """Liveness probe — verifies DB connectivity and returns system info."""

@@ -14,16 +14,20 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Resp
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from ...config import get_resumes_dir, get_settings
 from ...models.resume import Resume
 from ...models.user import User
 from ...resume.extraction import EmptyDocument, UnsupportedType, extract_text
 from ...resume.parser import parse_resume_text
+from ...storage.base import build_object_key
 from ..deps import get_db, require_verified
 
 router = APIRouter(prefix="/resumes", tags=["resumes"])
 
 MAX_BYTES = 10 * 1024 * 1024
-DATA_ROOT = Path("data") / "resumes"
+# Absolute, container-correct storage root (resolves under /app/data when
+# WORKDIR=/app; never depends on the process CWD).
+DATA_ROOT = get_resumes_dir()
 
 logger = logging.getLogger(__name__)
 
@@ -109,6 +113,26 @@ def _get_owned(db: Session, user_id: int, resume_id: int) -> Resume:
     return resume
 
 
+def _is_object_key(storage_path: str) -> bool:
+    """R2 keys (users/...) vs legacy local filesystem paths."""
+    return storage_path.startswith("users/")
+
+
+def _delete_stored(storage_path: str) -> None:
+    """Best-effort compensating delete for either backend. Never raises."""
+    try:
+        if _is_object_key(storage_path):
+            from ...storage.factory import get_storage_backend
+
+            get_storage_backend().delete(key=storage_path)
+        else:
+            Path(storage_path).unlink(missing_ok=True)
+    except OSError:
+        logger.warning("stored resume bytes could not be removed: %s", storage_path)
+    except Exception:
+        logger.warning("backend delete failed for: %s", storage_path)
+
+
 @router.post("", response_model=ResumeResponse)
 def upload_resume(
     request: Request,
@@ -138,40 +162,62 @@ def upload_resume(
         return existing
 
     ext = "." + (file.filename or "bin").rsplit(".", 1)[-1].lower()
-    user_dir = DATA_ROOT / str(current_user.id)
-    user_dir.mkdir(parents=True, exist_ok=True)
-    tmp_path = user_dir / f"{uuid.uuid4().hex}{ext}.tmp"
-    final_path = user_dir / f"{uuid.uuid4().hex}{ext}"
-    tmp_path.write_bytes(raw)
-    try:
-        parsed = _parse_best_effort(text)
-        resume = Resume(
-            user_id=current_user.id,
-            label=label,
-            role_tag=role_tag,
-            original_filename=file.filename,
-            mime=file.content_type,
-            storage_path=str(final_path),
-            sha256=digest,
-            parsed_json=parsed,
-            parse_source=parsed.get("parse_source", "local"),
+    parsed = _parse_best_effort(text)
+    base_kwargs = dict(
+        user_id=current_user.id,
+        label=label,
+        role_tag=role_tag,
+        original_filename=file.filename,
+        mime=file.content_type,
+        sha256=digest,
+        parsed_json=parsed,
+        parse_source=parsed.get("parse_source", "local"),
+    )
+
+    if get_settings().storage_backend == "r2":
+        # DEP-007: R2 path — put object first, commit metadata, compensating
+        # delete on DB failure (mirrors the local promote/commit guarantee).
+        from ...storage.factory import get_storage_backend
+
+        backend = get_storage_backend()
+        key = build_object_key(
+            "resumes",
+            current_user.id,  # type: ignore[arg-type]
+            f"{uuid.uuid4().hex}{ext}",
         )
-        db.add(resume)
-        db.flush()
-        promoted = False
+        backend.put(key=key, data=raw, content_type=file.content_type or "application/octet-stream")
         try:
-            os.replace(tmp_path, final_path)
-            promoted = True
+            resume = Resume(storage_path=key, **base_kwargs)  # type: ignore[arg-type]
+            db.add(resume)
             db.commit()
         except Exception:
             db.rollback()
-            tmp_path.unlink(missing_ok=True)
-            if promoted:
-                Path(final_path).unlink(missing_ok=True)
+            _delete_stored(key)
             raise
-    except Exception:
-        tmp_path.unlink(missing_ok=True)
-        raise
+    else:
+        user_dir = DATA_ROOT / str(current_user.id)
+        user_dir.mkdir(parents=True, exist_ok=True)
+        tmp_path = user_dir / f"{uuid.uuid4().hex}{ext}.tmp"
+        final_path = user_dir / f"{uuid.uuid4().hex}{ext}"
+        tmp_path.write_bytes(raw)
+        try:
+            resume = Resume(storage_path=str(final_path), **base_kwargs)  # type: ignore[arg-type]
+            db.add(resume)
+            db.flush()
+            promoted = False
+            try:
+                os.replace(tmp_path, final_path)
+                promoted = True
+                db.commit()
+            except Exception:
+                db.rollback()
+                tmp_path.unlink(missing_ok=True)
+                if promoted:
+                    Path(final_path).unlink(missing_ok=True)
+                raise
+        except Exception:
+            tmp_path.unlink(missing_ok=True)
+            raise
     db.refresh(resume)
     response.status_code = 201
     return resume
@@ -208,10 +254,7 @@ def delete_resume(
     storage = resume.storage_path
     db.delete(resume)
     db.commit()
-    try:
-        Path(storage).unlink(missing_ok=True)
-    except OSError:
-        logger.warning("resume file could not be removed after row delete: %s", storage)
+    _delete_stored(storage)  # type: ignore[arg-type]
     return None
 
 

@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 _IDEMPOTENT_METHODS = {"POST", "PUT", "PATCH"}
 
 # Paths to exclude from idempotency (auth endpoints, health checks)
-_EXCLUDED_PATHS = {"/health", "/version", "/metrics", "/docs", "/redoc"}
+_EXCLUDED_PATHS = {"/health", "/livez", "/ready", "/version", "/metrics", "/docs", "/redoc"}
 
 # Privileged surfaces must never be response-cached: staff sessions would
 # survive revocation via replay, and auth/MFA bodies contain secrets.

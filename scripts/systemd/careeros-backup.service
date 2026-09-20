@@ -1,0 +1,11 @@
+[Unit]
+Description=CareerOS nightly backup (DB + files to R2)
+Wants=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+User=careeros
+Group=docker
+WorkingDirectory=/opt/careeros
+ExecStart=/opt/careeros/scripts/backup_cron.sh --app-dir /opt/careeros

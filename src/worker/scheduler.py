@@ -26,10 +26,22 @@ class StandaloneScheduler:
 
         self.scheduler = AsyncIOScheduler()
         self._running = False
+        self._tick_running = False
         self._interval = int(os.getenv("SCHEDULER_INTERVAL_MINUTES", "5"))
 
     async def _tick(self):
         """Check for due users and run their searches."""
+        if self._tick_running:
+            logger.warning("Scheduler tick already in progress; skipping overlapping tick")
+            return
+        self._tick_running = True
+        try:
+            await self._run_tick()
+        finally:
+            self._tick_running = False
+
+    async def _run_tick(self):
+        """Tick body (overlap-guarded by _tick wrapper above)."""
         from ..db import create_session
         from ..search.service import PersonalizedSearchService
 

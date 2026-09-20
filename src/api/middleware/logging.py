@@ -25,7 +25,7 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
     """Middleware that logs all HTTP requests with structured context."""
 
     # Paths to exclude from logging (e.g., health checks, metrics)
-    EXCLUDE_PATHS = {"/health", "/ready", "/metrics", "/favicon.ico"}
+    EXCLUDE_PATHS = {"/health", "/livez", "/ready", "/metrics", "/favicon.ico"}
 
     async def dispatch(self, request: Request, call_next) -> Response:
         # Generate request ID

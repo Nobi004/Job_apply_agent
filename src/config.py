@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Optional
 
 from dotenv import load_dotenv
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings
 
 BASE_DIR = Path(__file__).parent.parent
@@ -53,9 +53,9 @@ class Settings(BaseSettings):
     # LLM
     llm_provider: str = Field("ollama", alias="LLM_PROVIDER")
     llm_model: str = Field("", alias="LLM_MODEL")
-    llm_api_key: str = Field("", alias="LLM_API_KEY")
     openrouter_api_key: str = Field("", alias="OPENROUTER_API_KEY")
     ollama_base_url: str = Field("http://localhost:11434", alias="OLLAMA_BASE_URL")
+    llm_api_key: str = Field("", alias="LLM_API_KEY")
     llm_max_tokens: int = Field(2000, alias="LLM_MAX_TOKENS")
     llm_temperature: float = Field(0.7, alias="LLM_TEMPERATURE")
     llm_daily_budget: float = Field(5.0, alias="LLM_DAILY_BUDGET")
@@ -79,6 +79,14 @@ class Settings(BaseSettings):
     log_json: bool = Field(False, alias="LOG_JSON")
     log_level: str = Field("INFO", alias="LOG_LEVEL")
     log_file: Optional[str] = Field(None, alias="LOG_FILE")
+
+    # Storage (DEP-007: local dev/tests, R2 prod)
+    storage_backend: str = Field("local", alias="STORAGE_BACKEND")
+    r2_account_id: str = Field("", alias="R2_ACCOUNT_ID")
+    r2_access_key_id: str = Field("", alias="R2_ACCESS_KEY_ID")
+    r2_secret_access_key: str = Field("", alias="R2_SECRET_ACCESS_KEY")
+    r2_bucket_name: str = Field("", alias="R2_BUCKET_NAME")
+    r2_endpoint: str = Field("", alias="R2_ENDPOINT")
 
     # Frontend
     next_public_api_url: str = Field("/api", alias="NEXT_PUBLIC_API_URL")
@@ -126,14 +134,54 @@ class Settings(BaseSettings):
     @field_validator("llm_api_key")
     @classmethod
     def validate_llm_api_key(cls, v: str, info) -> str:
-        """Fail fast if LLM API key is missing for cloud providers in production."""
+        """Fail fast if LLM API key / endpoint is missing for the production provider."""
         env = info.data.get("environment", "development")
         provider = info.data.get("llm_provider", "ollama")
-        cloud_providers = {"openai", "anthropic", "litellm", "openrouter"}
-        if env == "production" and provider in cloud_providers:
-            if not v or v == "":
-                raise ValueError(f"LLM_API_KEY is required in production when using {provider}")
+        if env == "production" and provider in {"openai", "anthropic"} and not v:
+            raise ValueError(f"LLM_API_KEY is required in production when using {provider}")
+        openrouter_key = info.data.get("openrouter_api_key", "")
+        if env == "production" and provider in {"openrouter", "litellm"} and not (v or openrouter_key):
+            raise ValueError(
+                "OPENROUTER_API_KEY (or LLM_API_KEY) is required in production when using openrouter/litellm"
+            )
+        if (
+            env == "production"
+            and provider == "ollama"
+            and info.data.get("ollama_base_url", "") in ("", "http://localhost:11434")
+        ):
+            raise ValueError(
+                "OLLAMA_BASE_URL must point at an explicitly reachable endpoint in production (or switch LLM_PROVIDER to openrouter)"
+            )
         return v
+
+    @field_validator("storage_backend")
+    @classmethod
+    def validate_storage_backend(cls, v: str) -> str:
+        """Normalize + allowlist (cross-field prod check lives in model validator)."""
+        v = (v or "local").lower()
+        if v not in {"local", "r2"}:
+            raise ValueError("STORAGE_BACKEND must be 'local' or 'r2'")
+        return v
+
+    @model_validator(mode="after")
+    def validate_production_storage(self) -> "Settings":
+        """Fail fast if prod storage is misconfigured (DEP-007)."""
+        if self.environment == "production":
+            if self.storage_backend != "r2":
+                raise ValueError("STORAGE_BACKEND must be 'r2' in production")
+            missing = [
+                alias
+                for alias, val in (
+                    ("R2_ACCOUNT_ID", self.r2_account_id),
+                    ("R2_ACCESS_KEY_ID", self.r2_access_key_id),
+                    ("R2_SECRET_ACCESS_KEY", self.r2_secret_access_key),
+                    ("R2_BUCKET_NAME", self.r2_bucket_name),
+                )
+                if not val
+            ]
+            if missing:
+                raise ValueError(f"missing required R2 config in production: {missing}")
+        return self
 
 
 @lru_cache
