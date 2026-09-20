@@ -1314,11 +1314,31 @@ class ScheduleIn(BaseModel):
     cadence: str = "weekly"
 
 
+REPORT_KINDS = ("users", "usage", "audit")
+REPORT_CADENCES = ("once", "daily", "weekly", "monthly")
+
+
 @router.post("/report-schedules", status_code=201)
 def create_schedule(data: ScheduleIn, staff=Depends(get_staff), db: Session = Depends(get_db)):
     from ....models.admin_analytics import ReportSchedule
 
     _need(staff, "reports.schedule")
+    if data.report not in REPORT_KINDS:
+        raise HTTPException(status_code=422, detail="Unknown report")
+    if data.cadence not in REPORT_CADENCES:
+        raise HTTPException(status_code=422, detail="Unknown cadence")
+    dup = (
+        db.query(ReportSchedule)
+        .filter(
+            ReportSchedule.report == data.report,
+            ReportSchedule.cadence == data.cadence,
+            ReportSchedule.owner_id == staff.id,
+            ReportSchedule.status == "active",
+        )
+        .first()
+    )
+    if dup:
+        raise HTTPException(status_code=409, detail="Active schedule already exists for this report/cadence")
     sched = ReportSchedule(report=data.report, cadence=data.cadence, owner_id=staff.id, status="active")
     db.add(sched)
     db.commit()
@@ -1395,9 +1415,10 @@ def run_schedule(schedule_id: int, staff=Depends(get_staff), db: Session = Depen
     )
     db.add(job)
     db.flush()
-    # Transport outcome determines the delivery status: the artifact is
-    # stored and reachable through the authenticated download gateway.
-    delivery = ScheduleDelivery(schedule_id=sched.id, export_job_id=job.id, status="sent")
+    # Honest manual-download semantics: no scheduler or recipient transport
+    # exists, so the run produces an artifact for authenticated download. It
+    # is NEVER labeled sent/delivered/queued — only ready_for_download.
+    delivery = ScheduleDelivery(schedule_id=sched.id, export_job_id=job.id, status="ready_for_download")
     db.add(delivery)
     sched.last_run_at = datetime.now(timezone.utc)  # type: ignore[assignment]
     audit_event(
@@ -1411,9 +1432,13 @@ def run_schedule(schedule_id: int, staff=Depends(get_staff), db: Session = Depen
     )
     db.commit()
     db.refresh(delivery)
-    delivery.status = "delivered"  # type: ignore[assignment]
-    db.commit()
-    return {"id": sched.id, "status": "queued", "delivery_id": delivery.id}
+    db.refresh(job)
+    return {
+        "id": sched.id,
+        "status": "ready_for_download",
+        "delivery_id": delivery.id,
+        "export_job_id": job.id,
+    }
 
 
 @router.get("/deliveries/{delivery_id}")
@@ -1425,6 +1450,22 @@ def get_delivery(delivery_id: int, staff=Depends(get_staff), db: Session = Depen
     delivery = db.query(ScheduleDelivery).filter(ScheduleDelivery.id == delivery_id).first()
     if not delivery:
         raise HTTPException(status_code=404, detail="Delivery not found")
+    # Re-authorize the read: schedule owner, an explicit recipient, or an
+    # approver — never any holder of the generic schedule permission.
+    from ....models.admin_analytics import ReportSchedule
+    from ....models.admin_delivery import ScheduleRecipient as _Recipient
+
+    sched = db.query(ReportSchedule).filter(ReportSchedule.id == delivery.schedule_id).first()
+    if sched is not None:
+        is_owner = sched.owner_id == staff.id
+        is_recipient = (
+            db.query(_Recipient)
+            .filter(_Recipient.schedule_id == sched.id, _Recipient.email == (staff.email or "").lower())
+            .first()
+            is not None
+        )
+        if not (is_owner or is_recipient) and not can(staff, "commands.approve"):
+            raise HTTPException(status_code=403, detail="Not a recipient of this delivery")
     job = db.query(ExportJob).filter(ExportJob.id == delivery.export_job_id).first()
     preview = (job.content or "").splitlines()[:3] if job else []
     return {
@@ -1432,7 +1473,10 @@ def get_delivery(delivery_id: int, staff=Depends(get_staff), db: Session = Depen
         "status": delivery.status,
         "row_count": job.row_count if job else 0,
         "preview": "\n".join(str(line) for line in preview),
-        "transport": "authenticated-download",
+        "transport": "none-manual-download",
+        "retrieval": "authenticated-download",
+        "export_job_id": delivery.export_job_id,
+        "download": f"/api/admin/v1/exports/{delivery.export_job_id}/download" if delivery.export_job_id else None,
     }
 
 
