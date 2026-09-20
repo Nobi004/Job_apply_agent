@@ -467,34 +467,55 @@ class CommandIn(BaseModel):
     idempotency_key: str
 
 
-def _execute_command(db: Session, cmd: AdminCommand, staff) -> dict:
-    """Execute approved/auto-approved commands. Only implemented types run;
-    anything else fails explicitly (never a fake success)."""
+def _ledger_version(db: Session, user_id: int, meter: str) -> int:
+    return (
+        db.query(UsageLedgerEntry)
+        .filter(UsageLedgerEntry.user_id == user_id, UsageLedgerEntry.meter == meter)
+        .count()
+    )
+
+
+def _execute_command_flush(db: Session, cmd: AdminCommand, staff) -> dict:
+    """Stage a DB-local effect with flush only — caller commits atomically
+    with the status transition and audit row. Never commits independently."""
     if cmd.command_type == "usage.compensate":
         units = int((json.loads(cmd.payload_json) or {}).get("units", 1))  # type: ignore[arg-type]
         target = json.loads(cmd.target_json) or {}  # type: ignore[arg-type]
         user_id = int(target.get("user_id", 0))
         meter = str((json.loads(cmd.payload_json) or {}).get("meter", "resume.generated"))  # type: ignore[arg-type]
-        from ....admin.usage import compensate as _compensate
-
+        # Actor-scoped dedup: command uniqueness is (requester, key), so the
+        # effect key carries the requester too.
+        op_key = f"compensate:{cmd.requester_id}:{cmd.idempotency_key}"
+        op = UsageOperation(user_id=user_id, meter=meter, operation_key=op_key, status="compensated", units=units)
+        db.add(op)
         try:
-            op, created = _compensate(
-                db,
-                user_id=user_id,
-                meter=meter,
-                operation_key=f"compensate:{cmd.idempotency_key}",
-                units=units,
-                actor=f"staff:{staff.id}",
-            )
+            db.flush()
         except Exception:
             raise HTTPException(status_code=409, detail="Compensation already applied for this key")
-        if not created:
-            raise HTTPException(status_code=409, detail="Compensation already applied for this key")
+        db.add(
+            UsageLedgerEntry(
+                operation_id=op.id,
+                user_id=user_id,
+                meter=meter,
+                delta=units,
+                entry_type="compensate",
+                reason=cmd.reason_code,  # type: ignore[arg-type]
+                actor=f"staff:{staff.id}",
+            )
+        )
+        db.flush()
         return {"compensated_units": units, "user_id": user_id}
     raise HTTPException(status_code=501, detail=f"Command type has no execution handler: {cmd.command_type}")
 
 
-def _validate_compensate(db: Session, target: dict, payload: dict, expected_version: int) -> int:
+def _execute_command(db: Session, cmd: AdminCommand, staff) -> dict:
+    """Legacy entry point (flush-only since A4). Prefer _execute_command_flush."""
+    return _execute_command_flush(db, cmd, staff)
+
+
+def _validate_compensate(
+    db: Session, target: dict, payload: dict, expected_version: int | None, enforce_version: bool = False
+) -> int:
     """Typed validation for usage.compensate. Returns units. Raises 422/409."""
     try:
         units = int((payload or {}).get("units", 1))
@@ -511,13 +532,15 @@ def _validate_compensate(db: Session, target: dict, payload: dict, expected_vers
         raise HTTPException(status_code=422, detail="target.user_id must be an integer")
     if user_id <= 0 or not db.query(User).filter(User.id == user_id).first():
         raise HTTPException(status_code=422, detail="Unknown target user")
-    if expected_version:
-        current = (
-            db.query(UsageLedgerEntry)
-            .filter(UsageLedgerEntry.user_id == user_id, UsageLedgerEntry.meter == meter)
-            .count()
-        )
-        if expected_version != current:
+    if enforce_version:
+        # Execution always enforces, even when the pinned version is 0
+        # (empty ledger at creation). Version zero is meaningful, not a bypass.
+        current = _ledger_version(db, user_id, meter)
+        if int(expected_version or 0) != current:
+            raise HTTPException(status_code=409, detail="Stale expected_version; refresh the preview")
+    elif expected_version:
+        current = _ledger_version(db, user_id, meter)
+        if int(expected_version) != current:
             raise HTTPException(status_code=409, detail="Stale expected_version; refresh the preview")
     return units
 
@@ -531,6 +554,45 @@ def _claim_status(db: Session, cmd_id: int, from_status: str, to_status: str) ->
     )
     db.commit()
     return updated == 1
+
+
+def _claim_status_flush(db: Session, cmd_id: int, from_status: str, to_status: str) -> bool:
+    """Same predicate claim without committing — for atomic multi-row commits."""
+    updated = (
+        db.query(AdminCommand)
+        .filter(AdminCommand.id == cmd_id, AdminCommand.status == from_status)
+        .update({AdminCommand.status: to_status}, synchronize_session="fetch")
+    )
+    db.flush()
+    return updated == 1
+
+
+def _run_command_atomically(db: Session, cmd: AdminCommand, staff, audit_action: str) -> dict:
+    """Claim→validate→effect→audit→status in ONE commit.
+
+    Audit failure rolls back the staged effect so a failed command never
+    leaves a committed compensation behind. Returns the effect result.
+    """
+    target = json.loads(cmd.target_json or "{}") or {}
+    payload = json.loads(cmd.payload_json or "{}") or {}
+    # Revalidate at execution: stale previews/approvals are rejected.
+    _validate_compensate(db, target, payload, int(cmd.expected_version or 0), enforce_version=True)
+    result = _execute_command_flush(db, cmd, staff)
+    cmd.status = "executed"  # type: ignore[assignment]
+    cmd.result_json = json.dumps(result)  # type: ignore[assignment]
+    db.flush()
+    audit_event(
+        db,
+        staff_id=staff.id,
+        subject_user_id=int(target.get("user_id", 0)) or None,
+        action=audit_action,
+        resource="command",
+        resource_id=str(cmd.id),
+        reason=cmd.reason_code,  # type: ignore[arg-type]
+        result="executed",
+    )
+    db.flush()
+    return result
 
 
 @router.post("/commands/preview")
@@ -557,6 +619,11 @@ def create_command(data: CommandIn, staff=Depends(get_staff), db: Session = Depe
     _need(staff, COMMAND_PERMS[data.command_type])
     units = _validate_compensate(db, data.target, data.payload, data.expected_version)
     phash = _payload_hash(data.target, data.payload)
+    # Version zero is meaningful: pin the current ledger version so later
+    # execution can detect intervening usage instead of bypassing the check.
+    _meter0 = str((data.payload or {}).get("meter", "resume.generated"))
+    _uid0 = int((data.target or {}).get("user_id", 0) or 0)
+    _pinned = data.expected_version or _ledger_version(db, _uid0, _meter0)
     cmd = AdminCommand(
         command_type=data.command_type,
         target_json=json.dumps(data.target),
@@ -564,7 +631,7 @@ def create_command(data: CommandIn, staff=Depends(get_staff), db: Session = Depe
         payload_hash=phash,
         reason_code=data.reason_code,
         case_id=data.case_id,
-        expected_version=data.expected_version,
+        expected_version=_pinned,
         idempotency_key=data.idempotency_key,
         requester_id=staff.id,
         status="pending" if units > AUTO_APPROVE_CAP.get(data.command_type, 0) else "approved",
@@ -592,29 +659,26 @@ def create_command(data: CommandIn, staff=Depends(get_staff), db: Session = Depe
     if cmd.status == "approved":
         if not _claim_status(db, cmd.id, "approved", "executing"):  # type: ignore[arg-type]
             raise HTTPException(status_code=409, detail="Command already claimed")
+        db.refresh(cmd)
         try:
-            result = _execute_command(db, cmd, staff)
-            cmd.status = "executed"  # type: ignore[assignment]
-            cmd.result_json = json.dumps(result)  # type: ignore[assignment]
-            audit_event(
-                db,
-                staff_id=staff.id,
-                subject_user_id=int((json.loads(cmd.target_json) or {}).get("user_id", 0)) or None,  # type: ignore[arg-type]
-                action="admin.command_created",
-                resource="command",
-                resource_id=str(cmd.id),
-                reason=cmd.reason_code,  # type: ignore[arg-type]
-                result=cmd.status,  # type: ignore[arg-type]
-            )
+            _run_command_atomically(db, cmd, staff, "admin.command_created")
             db.commit()
-        except HTTPException:
-            cmd.status = "failed"  # type: ignore[assignment]
-            db.commit()
+        except HTTPException as e:
+            db.rollback()
+            # Re-fetch in a fresh transaction to record a truthful outcome
+            # without resurrecting the rolled-back effect.
+            fresh = db.query(AdminCommand).filter(AdminCommand.id == cmd.id).first()
+            if fresh is not None and fresh.status == "executing":
+                fresh.status = "failed"  # type: ignore[assignment]
+                db.commit()
             raise
         except Exception as e:
-            cmd.status = "failed"  # type: ignore[assignment]
-            cmd.result_json = json.dumps({"error": str(e)})  # type: ignore[assignment]
-            db.commit()
+            db.rollback()
+            fresh = db.query(AdminCommand).filter(AdminCommand.id == cmd.id).first()
+            if fresh is not None and fresh.status == "executing":
+                fresh.status = "failed"  # type: ignore[assignment]
+                fresh.result_json = json.dumps({"error": str(e)})  # type: ignore[assignment]
+                db.commit()
     else:
         audit_event(
             db,
@@ -687,29 +751,32 @@ def decide_command(command_id: int, data: DecisionIn, staff=Depends(get_staff), 
     db.commit()
     if not _claim_status(db, cmd.id, "approved", "executing"):  # type: ignore[arg-type]
         raise HTTPException(status_code=409, detail="Command already claimed")
+    db.refresh(cmd)
     try:
-        result = _execute_command(db, cmd, staff)
-        cmd.status = "executed"  # type: ignore[assignment]
-        cmd.result_json = json.dumps(result)  # type: ignore[assignment]
-        audit_event(
-            db,
-            staff_id=staff.id,
-            subject_user_id=int((json.loads(cmd.target_json) or {}).get("user_id", 0)) or None,  # type: ignore[arg-type]
-            action="admin.command_decided",
-            resource="command",
-            resource_id=str(cmd.id),
-            result=cmd.status,  # type: ignore[arg-type]
-        )
+        _run_command_atomically(db, cmd, staff, "admin.command_decided")
         db.commit()
-    except HTTPException:
-        cmd.status = "failed"  # type: ignore[assignment]
-        db.commit()
+    except HTTPException as e:
+        db.rollback()
+        fresh = db.query(AdminCommand).filter(AdminCommand.id == cmd.id).first()
+        # Stale previews become rejections (explicit re-preview required);
+        # other execution failures stay failed. Neither keeps an effect.
+        if fresh is not None and fresh.status == "executing":
+            if e.status_code == 409:
+                fresh.status = "rejected"  # type: ignore[assignment]
+                fresh.result_json = json.dumps({"error": e.detail})  # type: ignore[assignment]
+            else:
+                fresh.status = "failed"  # type: ignore[assignment]
+            db.commit()
         raise
     except Exception as e:
-        cmd.status = "failed"  # type: ignore[assignment]
-        cmd.result_json = json.dumps({"error": str(e)})  # type: ignore[assignment]
-        db.commit()
-    return {"id": cmd.id, "status": cmd.status}
+        db.rollback()
+        fresh = db.query(AdminCommand).filter(AdminCommand.id == cmd.id).first()
+        if fresh is not None and fresh.status == "executing":
+            fresh.status = "failed"  # type: ignore[assignment]
+            fresh.result_json = json.dumps({"error": str(e)})  # type: ignore[assignment]
+            db.commit()
+    final = db.query(AdminCommand).filter(AdminCommand.id == cmd.id).first()
+    return {"id": cmd.id, "status": final.status if final else cmd.status}
 
 
 @router.get("/users/{user_id}/usage")
