@@ -1,7 +1,8 @@
 """Privacy deletion — traverse ownership graph, tombstone against restore replay.
 
 Ownership policy (delete/anonymize/retain):
-- DELETE: candidate graph, applications+docs+events+interviews, private jobs
+- DELETE: candidate graph, applications+docs+events+interviews, resume-library
+  rows + stored bytes (local paths and R2 object keys), private jobs
   (jobs_v2.user_id set; NULL = global/shared, kept), user_job_states,
   search_runs, outcomes, match_feedback, agent_policies, user_usage,
   outreach_templates, saved_searches, domain_events, usage_operations+ledger,
@@ -51,10 +52,20 @@ def _export_belongs_to(content: str, user_id: int, email: str) -> bool:
     return False
 
 
+def _is_object_key(path: str) -> bool:
+    return (path or "").startswith("users/")
+
+
 def _remove_file(path: str, failures: list) -> bool:
     if not path:
         return True
     try:
+        if _is_object_key(path):
+            # R2/object backend (structured keys like users/<id>/...).
+            from ..storage.factory import get_storage_backend
+
+            get_storage_backend().delete(key=path)
+            return True
         if os.path.isfile(path):
             os.remove(path)
         return True
@@ -65,8 +76,13 @@ def _remove_file(path: str, failures: list) -> bool:
 
 
 def collect_subject_files(db, user_id: int) -> list[str]:
-    """Collect owned on-disk paths BEFORE any metadata is deleted."""
+    """Collect owned stored paths BEFORE any metadata is deleted.
+
+    Covers application packages/documents AND resume-library storage
+    (local paths and R2 object keys alike).
+    """
     from ..models.application import Application, ApplicationDocument
+    from ..models.resume import Resume
 
     paths: list[str] = []
     for app in db.query(Application).filter(Application.user_id == user_id).all():
@@ -79,6 +95,9 @@ def collect_subject_files(db, user_id: int) -> list[str]:
         for doc in db.query(ApplicationDocument).filter(ApplicationDocument.application_id.in_(app_ids)).all():
             if doc.file_path:
                 paths.append(doc.file_path)
+    for resume in db.query(Resume).filter(Resume.user_id == user_id).all():
+        if resume.storage_path:
+            paths.append(resume.storage_path)
     return sorted(set(paths))
 
 
@@ -152,6 +171,13 @@ def execute_deletion(db, user_id: int) -> dict:
         _del(db.query(ApplicationDocument).filter(ApplicationDocument.application_id.in_(app_ids)), "documents")
         _del(db.query(ApplicationEvent).filter(ApplicationEvent.application_id.in_(app_ids)), "app_events")
     _del(db.query(Application).filter(Application.user_id == user_id), "applications")
+
+    # 3b. Resume library rows. Application links use ON DELETE SET NULL so no
+    # dangling references survive; bytes were collected up front (step 1) and
+    # removed post-commit. Explicit sweep — never rely on implicit cascades.
+    from ..models.resume import Resume
+
+    _del(db.query(Resume).filter(Resume.user_id == user_id), "resumes")
 
     # 4. Exports containing subject data: expire and clear content.
     expired = 0
