@@ -67,6 +67,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       )}
       <nav className="px-6 py-2 flex gap-4 text-sm text-white/60">
         <a href="/admin/users">Users</a>
+        <a href="/admin/cases">Cases</a>
+        <a href="/admin/dashboards">Dashboards</a>
         <a href="/admin/audit">Audit</a>
       </nav>
       <main className="p-6">{children}</main>

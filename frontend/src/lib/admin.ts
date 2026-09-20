@@ -48,9 +48,42 @@ export const staffStepUp = (password: string, totp_code?: string) =>
     body: JSON.stringify({ password, totp_code: totp_code || "" }),
   });
 export const adminUsers = (cursor = 0) => adminFetch<{ items: unknown[]; next_cursor: number | null }>(`/admin/v1/users?cursor=${cursor}`);
-export const adminOverview = (id: number) => adminFetch(`/admin/v1/users/${id}/overview`);
-export const adminAccess = (id: number) => adminFetch(`/admin/v1/users/${id}/effective-access`);
-export const adminUsage = (id: number) => adminFetch(`/admin/v1/users/${id}/usage`);
+export interface User360 {
+  id: number;
+  username: string;
+  email_masked: string;
+  is_active: boolean;
+  email_verified: boolean;
+  applications: number;
+  recent_runs: { id: number; status: string }[];
+  redacted: string[];
+}
+export interface FeatureAccess {
+  feature: string;
+  visible: boolean;
+  enabled: boolean;
+  reasons: string[];
+  base_grant?: string;
+  allowance?: number;
+  consumed?: number;
+  remaining?: number;
+  policy_version?: string;
+}
+export interface UsageSummary {
+  user_id: number;
+  balance: Record<string, number>;
+  entries: { meter: string; delta: number; type: string; reason: string }[];
+}
+export interface SupportCase {
+  id: number;
+  user_id: number;
+  category: string;
+  status: string;
+}
+export const adminOverview = (id: number) => adminFetch<User360>(`/admin/v1/users/${id}/overview`);
+export const adminAccess = (id: number) =>
+  adminFetch<{ user_id: number; features: FeatureAccess[] }>(`/admin/v1/users/${id}/effective-access`);
+export const adminUsage = (id: number) => adminFetch<UsageSummary>(`/admin/v1/users/${id}/usage`);
 export const adminRun = (id: number) => adminFetch(`/admin/v1/search-runs/${id}`);
 export const adminAudit = () => adminFetch<{ items: unknown[] }>("/admin/v1/audit-events");
 export const adminTrace = (id: number) => adminFetch(`/admin/v1/applications/${id}/trace`);
@@ -58,3 +91,19 @@ export const adminPreviewCommand = (body: unknown) =>
   adminFetch("/admin/v1/commands/preview", { method: "POST", body: JSON.stringify(body) });
 export const adminCreateCommand = (body: unknown) =>
   adminFetch<{ id: number; status: string }>("/admin/v1/commands", { method: "POST", body: JSON.stringify(body) });
+export const adminCases = () => adminFetch<{ items: SupportCase[] }>("/admin/v1/cases");
+export const adminCreateCase = (user_id: number, category: string, summary: string) =>
+  adminFetch<{ id: number; status: string }>("/admin/v1/cases", {
+    method: "POST",
+    body: JSON.stringify({ user_id, category, summary }),
+  });
+export const adminCompensate = (case_id: number, meter: string, units: number) =>
+  adminFetch<{ id: number; status: string }>(`/admin/v1/cases/${case_id}/compensate`, {
+    method: "POST",
+    body: JSON.stringify({ meter, units }),
+  });
+export const adminReveal = (user_id: number) =>
+  adminFetch<{ email?: string }>(`/admin/v1/users/${user_id}/reveal`, {
+    method: "POST",
+    body: JSON.stringify({ fields: ["email"] }),
+  });
