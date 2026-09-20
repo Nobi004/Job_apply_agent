@@ -25,7 +25,14 @@ def _client():
 def _token(c):
     provision_owner()
     r = c.post("/api/admin/v1/auth/login", json={"email": "owner@example.com", "password": "OwnerPass1234!x"})
-    return r.json()["access_token"]
+    t = r.json()["access_token"]
+    s = c.post(
+        "/api/admin/v1/auth/step-up",
+        json={"password": "OwnerPass1234!x"},
+        headers={"Authorization": f"Bearer {t}"},
+    )
+    assert s.status_code == 200, s.text
+    return t
 
 
 def test_unknown_pause_scope_rejected():

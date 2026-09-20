@@ -611,12 +611,15 @@ def preview_command(data: CommandIn, staff=Depends(get_staff), db: Session = Dep
 
 
 @router.post("/commands", status_code=202)
-def create_command(data: CommandIn, staff=Depends(get_staff), db: Session = Depends(get_db)):
+def create_command(data: CommandIn, staff_session=Depends(get_staff_session), db: Session = Depends(get_db)):
     from sqlalchemy.exc import IntegrityError
 
+    staff, row = staff_session
     if data.command_type not in COMMAND_PERMS:
         raise HTTPException(status_code=422, detail="Unknown command type")
     _need(staff, COMMAND_PERMS[data.command_type])
+    if not _step_up_fresh(row):
+        raise HTTPException(status_code=428, detail="Step-up authentication required")
     units = _validate_compensate(db, data.target, data.payload, data.expected_version)
     phash = _payload_hash(data.target, data.payload)
     # Version zero is meaningful: pin the current ledger version so later
@@ -710,8 +713,13 @@ class DecisionIn(BaseModel):
 
 
 @router.post("/approvals/{command_id}/decisions")
-def decide_command(command_id: int, data: DecisionIn, staff=Depends(get_staff), db: Session = Depends(get_db)):
+def decide_command(
+    command_id: int, data: DecisionIn, staff_session=Depends(get_staff_session), db: Session = Depends(get_db)
+):
+    staff, row = staff_session
     _need(staff, "commands.approve")
+    if not _step_up_fresh(row):
+        raise HTTPException(status_code=428, detail="Step-up authentication required")
     cmd = db.query(AdminCommand).filter(AdminCommand.id == command_id).first()
     if not cmd:
         raise HTTPException(status_code=404, detail="Command not found")
@@ -828,10 +836,13 @@ class PauseIn(BaseModel):
 
 
 @router.post("/platform/pauses")
-def set_platform_pause(data: PauseIn, staff=Depends(get_staff), db: Session = Depends(get_db)):
+def set_platform_pause(data: PauseIn, staff_session=Depends(get_staff_session), db: Session = Depends(get_db)):
     from ....admin.pauses import SUPPORTED_SCOPES, set_pause_db
 
+    staff, row = staff_session
     _need(staff, "platform.emergency_stop")
+    if not _step_up_fresh(row):
+        raise HTTPException(status_code=428, detail="Step-up authentication required")
     if data.scope not in SUPPORTED_SCOPES:
         raise HTTPException(status_code=422, detail=f"Unknown pause scope. Supported: {sorted(SUPPORTED_SCOPES)}")
     set_pause_db(db, data.scope, data.paused, data.reason, actor=f"staff:{staff.id}")
@@ -1134,11 +1145,14 @@ class DataRequestIn(BaseModel):
 
 
 @router.post("/data-requests", status_code=202)
-def create_data_request(data: DataRequestIn, staff=Depends(get_staff), db: Session = Depends(get_db)):
+def create_data_request(data: DataRequestIn, staff_session=Depends(get_staff_session), db: Session = Depends(get_db)):
     from ....models.admin_cases import DataRequest
     from ....privacy.deletion import execute_deletion
 
+    staff, row = staff_session
     _need(staff, "privacy.fulfill")
+    if not _step_up_fresh(row):
+        raise HTTPException(status_code=428, detail="Step-up authentication required")
     if data.type != "deletion":
         raise HTTPException(status_code=422, detail="Only deletion supported in sprint")
     req = DataRequest(user_id=data.user_id, type=data.type, status="executing")

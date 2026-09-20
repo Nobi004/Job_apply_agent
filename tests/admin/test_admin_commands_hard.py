@@ -30,11 +30,21 @@ def _client():
     return TestClient(app)
 
 
+def _stepped(c, token):
+    s = c.post(
+        "/api/admin/v1/auth/step-up",
+        json={"password": "OwnerPass1234!x"},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert s.status_code == 200, s.text
+    return token
+
+
 def _token(c):
     provision_owner()
     r = c.post("/api/admin/v1/auth/login", json={"email": "owner@example.com", "password": "OwnerPass1234!x"})
     assert r.status_code == 200
-    return r.json()["access_token"]
+    return _stepped(c, r.json()["access_token"])
 
 
 def _second_owner(c):
@@ -48,7 +58,14 @@ def _second_owner(c):
         db.close()
     r = c.post("/api/admin/v1/auth/login", json={"email": "owner2@example.com", "password": "OwnerPass1234!x"})
     assert r.status_code == 200
-    return r.json()["access_token"]
+    t2 = r.json()["access_token"]
+    s = c.post(
+        "/api/admin/v1/auth/step-up",
+        json={"password": "OwnerPass1234!x"},
+        headers={"Authorization": f"Bearer {t2}"},
+    )
+    assert s.status_code == 200, s.text
+    return t2
 
 
 def test_negative_units_rejected():

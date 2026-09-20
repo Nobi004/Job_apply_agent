@@ -8,6 +8,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const [ready, setReady] = useState(false);
   const [stepUpOpen, setStepUpOpen] = useState(false);
   const [stepPassword, setStepPassword] = useState("");
+  const [stepTotp, setStepTotp] = useState("");
+  const [stepRecovery, setStepRecovery] = useState("");
   const [stepError, setStepError] = useState("");
   useEffect(() => {
     const publicPaths = ["/admin/login"];
@@ -44,20 +46,35 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             e.preventDefault();
             setStepError("");
             try {
-              await staffStepUp(stepPassword);
+              await staffStepUp(stepPassword, stepTotp, stepRecovery);
               setStepPassword("");
+              setStepTotp("");
+              setStepRecovery("");
               setStepUpOpen(false);
-            } catch {
-              setStepError("Step-up failed");
+            } catch (e) {
+              setStepError(e instanceof Error ? e.message : "Step-up failed");
             }
           }}
         >
           <input
             type="password"
             className="px-3 py-1 rounded bg-white/10 text-white text-sm"
-            placeholder="Confirm password for sensitive reveals"
+            placeholder="Confirm password for sensitive actions"
             value={stepPassword}
             onChange={(e) => setStepPassword(e.target.value)}
+          />
+          <input
+            className="px-3 py-1 rounded bg-white/10 text-white text-sm w-28"
+            placeholder="MFA code (if enrolled)"
+            value={stepTotp}
+            onChange={(e) => setStepTotp(e.target.value)}
+            inputMode="numeric"
+          />
+          <input
+            className="px-3 py-1 rounded bg-white/10 text-white text-sm w-32"
+            placeholder="Recovery code (alt.)"
+            value={stepRecovery}
+            onChange={(e) => setStepRecovery(e.target.value)}
           />
           <button className="text-xs px-3 py-1 rounded bg-amber-400/80 font-semibold" type="submit">
             Verify

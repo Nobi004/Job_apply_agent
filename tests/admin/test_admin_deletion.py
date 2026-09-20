@@ -65,7 +65,13 @@ def _seed(tmp_path):
 def _staff(c):
     provision_owner()
     r = c.post("/api/admin/v1/auth/login", json={"email": "owner@example.com", "password": "OwnerPass1234!x"})
-    return r.json()["access_token"]
+    t = r.json()["access_token"]
+    c.post(
+        "/api/admin/v1/auth/step-up",
+        json={"password": "OwnerPass1234!x"},
+        headers={"Authorization": f"Bearer {t}"},
+    )
+    return t
 
 
 def test_deletion_removes_bytes_achievements_exports(tmp_path):

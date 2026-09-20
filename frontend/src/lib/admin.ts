@@ -42,10 +42,10 @@ export async function staffLogout(): Promise<void> {
     clearAdminToken();
   }
 }
-export const staffStepUp = (password: string, totp_code?: string) =>
+export const staffStepUp = (password: string, totp_code?: string, recovery_code?: string) =>
   adminFetch("/admin/v1/auth/step-up", {
     method: "POST",
-    body: JSON.stringify({ password, totp_code: totp_code || "" }),
+    body: JSON.stringify({ password, totp_code: totp_code || "", recovery_code: recovery_code || "" }),
   });
 export const adminUsers = (cursor = 0) => adminFetch<{ items: unknown[]; next_cursor: number | null }>(`/admin/v1/users?cursor=${cursor}`);
 export interface User360 {
