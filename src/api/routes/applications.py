@@ -207,6 +207,12 @@ def submit_application(
     repo: ApplicationRepository = Depends(get_repo),
 ):
     """Submit an application (APPROVED → SUBMITTED)."""
+    from ...admin.pauses import PauseActive, require_unpaused_strict
+
+    try:
+        require_unpaused_strict(repo.session, "submissions")
+    except PauseActive as e:
+        raise HTTPException(status_code=503, detail=str(e))
     app = repo.get_by_id(app_id, user_id=user_id)
     if not app:
         raise HTTPException(status_code=404, detail="Application not found")
@@ -370,7 +376,13 @@ def generate_resume(
     """Generate a tailored resume for an application using the Node.js pipeline."""
     import uuid as _uuid
 
+    from ...admin.pauses import PauseActive, require_unpaused_strict
     from ...entitlements import guard, settle_failure, settle_success
+
+    try:
+        require_unpaused_strict(repo.session, "generation")
+    except PauseActive as e:
+        raise HTTPException(status_code=503, detail=str(e))
 
     app = repo.get_by_id(app_id, user_id=user_id)
     if not app:
@@ -451,7 +463,13 @@ def generate_cover_letter(
     """
     import uuid as _uuid
 
+    from ...admin.pauses import PauseActive, require_unpaused_strict
     from ...entitlements import guard, settle_failure, settle_success
+
+    try:
+        require_unpaused_strict(repo.session, "generation")
+    except PauseActive as e:
+        raise HTTPException(status_code=503, detail=str(e))
 
     app = repo.get_by_id(app_id, user_id=user_id)
     if not app:

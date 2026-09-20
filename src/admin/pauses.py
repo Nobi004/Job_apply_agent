@@ -54,6 +54,27 @@ def require_unpaused(db, scope: str) -> None:
         raise PauseActive(f"paused:{scope}")
 
 
+def is_paused_db_strict(db, scope: str) -> bool:
+    """Fail-closed check: DB errors raise PauseActive instead of falling back."""
+    from ..models.admin_cases import PauseState
+
+    row = db.query(PauseState).filter(PauseState.scope == scope).first()
+    if row is None:
+        return False
+    return bool(row.paused)
+
+
+def require_unpaused_strict(db, scope: str) -> None:
+    if scope not in SUPPORTED_SCOPES:
+        raise ValueError(f"Unknown pause scope: {scope}")
+    try:
+        paused = is_paused_db_strict(db, scope)
+    except Exception as e:
+        raise PauseActive(f"pause-unavailable:{scope}") from e
+    if paused:
+        raise PauseActive(f"paused:{scope}")
+
+
 def set_pause_db(db, scope: str, paused: bool, reason: str = "", actor: str = "") -> dict:
     """Write-through: durable row first, then process mirror."""
     from datetime import datetime, timezone
