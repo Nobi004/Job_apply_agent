@@ -33,6 +33,10 @@ class QualityFinding(Base):
     severity = Column(String(20), default="normal")
     detail = Column(Text, default="")
     status = Column(String(20), default="open")
+    # Immutable document-version link: quarantine enforcement joins on these.
+    application_id = Column(Integer, nullable=True, index=True)
+    doc_type = Column(String(50), nullable=True)  # resume | cover_letter
+    file_path = Column(Text, nullable=True)
     created_at = Column(DateTime, default=_utcnow)
 
 

@@ -216,6 +216,9 @@ def submit_application(
     app = repo.get_by_id(app_id, user_id=user_id)
     if not app:
         raise HTTPException(status_code=404, detail="Application not found")
+    from ...admin.quarantine import assert_not_quarantined
+
+    assert_not_quarantined(repo.session, app_id)
     try:
         app = repo.transition(
             app_id,
@@ -570,6 +573,10 @@ def download_document(
     app = repo.get_by_id(app_id, user_id=user_id)
     if not app:
         raise HTTPException(status_code=404, detail="Application not found")
+
+    from ...admin.quarantine import assert_not_quarantined
+
+    assert_not_quarantined(repo.session, app_id, doc_type)
 
     if doc_type == "resume":
         file_path = app.resume_path

@@ -1680,6 +1680,17 @@ class FindingIn(BaseModel):
     dimension: str = ""
     severity: str = "normal"
     detail: str = ""
+    application_id: int | None = None
+    doc_type: str | None = None
+    file_path: str | None = None
+
+
+def _finding_targets(row) -> dict:
+    return {
+        "application_id": getattr(row, "application_id", None),
+        "doc_type": getattr(row, "doc_type", None),
+        "file_path": getattr(row, "file_path", None),
+    }
 
 
 @router.post("/quality/findings", status_code=201)
@@ -1687,11 +1698,21 @@ def create_finding(data: FindingIn, staff=Depends(get_staff), db: Session = Depe
     from ....models.admin_tail import QualityFinding
 
     _need(staff, "quality.review")
-    row = QualityFinding(dimension=data.dimension, severity=data.severity, detail=data.detail, status="open")
+    if data.doc_type is not None and data.doc_type not in ("resume", "cover_letter"):
+        raise HTTPException(status_code=422, detail="doc_type must be resume or cover_letter")
+    row = QualityFinding(
+        dimension=data.dimension,
+        severity=data.severity,
+        detail=data.detail,
+        status="open",
+        application_id=data.application_id,
+        doc_type=data.doc_type,
+        file_path=data.file_path,
+    )
     db.add(row)
     db.commit()
     db.refresh(row)
-    return {"id": row.id, "status": row.status}
+    return {"id": row.id, "status": row.status, **_finding_targets(row)}
 
 
 @router.post("/quality/findings/{finding_id}/quarantine")
@@ -1702,9 +1723,18 @@ def quarantine_finding(finding_id: int, staff=Depends(get_staff), db: Session = 
     row = db.query(QualityFinding).filter(QualityFinding.id == finding_id).first()
     if not row:
         raise HTTPException(status_code=404, detail="Finding not found")
+    if getattr(row, "application_id", None) is None:
+        raise HTTPException(status_code=422, detail="Quarantine requires a linked application_id")
     row.status = "quarantined"  # type: ignore[assignment]
     db.commit()
-    return {"id": row.id, "status": row.status}
+    return {"id": row.id, "status": row.status, **_finding_targets(row)}
+
+
+def assert_not_quarantined(db: Session, application_id: int, doc_type: str | None = None) -> None:
+    """Admin-package re-export of the shared quarantine guard."""
+    from ....admin.quarantine import assert_not_quarantined as _guard
+
+    _guard(db, application_id, doc_type)
 
 
 class ReleaseIn(BaseModel):

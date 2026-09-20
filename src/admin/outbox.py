@@ -32,3 +32,46 @@ def publish(db, event_id: str, event_name: str, payload: dict[str, Any] | None =
     except IntegrityError:
         return False
     return True
+
+
+def consume(db, handler, *, batch: int = 50) -> dict:
+    """Deliver pending outbox rows to handler exactly once per event_id.
+
+    Claims each row pending→processing with an atomic predicate, calls
+    handler(event_id, event_name, payload), then marks done. A second
+    consumer (or replay) sees status != pending and skips: replay
+    deduplication. Returns {delivered, failed}.
+    """
+    from ..models.admin_tail import OutboxEvent
+
+    delivered, failed = 0, 0
+    rows = db.query(OutboxEvent).filter(OutboxEvent.status == "pending").order_by(OutboxEvent.id.asc()).limit(batch).all()
+    for row in rows:
+        claimed = (
+            db.query(OutboxEvent)
+            .filter(OutboxEvent.id == row.id, OutboxEvent.status == "pending")
+            .update({"status": "processing"}, synchronize_session=False)
+        )
+        db.flush()
+        if not claimed:
+            continue
+        try:
+            payload = json.loads(row.payload_json or "{}")
+        except Exception:
+            payload = {}
+        try:
+            handler(row.event_id, row.event_name, payload)
+        except Exception:
+            db.query(OutboxEvent).filter(OutboxEvent.id == row.id).update(
+                {"status": "failed"}, synchronize_session=False
+            )
+            db.flush()
+            failed += 1
+            continue
+        db.query(OutboxEvent).filter(OutboxEvent.id == row.id).update(
+            {"status": "done"}, synchronize_session=False
+        )
+        db.flush()
+        delivered += 1
+    db.commit()
+    return {"delivered": delivered, "failed": failed}
