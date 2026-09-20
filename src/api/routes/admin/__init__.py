@@ -873,31 +873,42 @@ class ExportIn(BaseModel):
     format: str = "csv"
 
 
-def _build_report_content(db: Session, report: str, fmt: str) -> tuple[str, int]:
-    """Generate bounded report content shared by ad-hoc exports and schedules."""
-    from ....exports.safety import safe_cell
+REPORT_LIMIT = 10000
+
+
+def _build_report_content(db: Session, report: str, fmt: str) -> tuple[str, int, bool]:
+    """Generate bounded report content shared by ad-hoc exports and schedules.
+
+    Returns (content, row_count, truncated). CSV uses the csv module with
+    normalize-before-formula defense; JSON preserves native types with named
+    columns. `truncated` is True when the REPORT_LIMIT cap cut rows off.
+    """
+    from ....exports.safety import csv_text, json_rows
 
     if report not in ("users", "usage", "audit"):
         raise HTTPException(status_code=422, detail="Unknown report")
+    if fmt not in ("csv", "json"):
+        raise HTTPException(status_code=422, detail="Unknown format")
     rows: list[list] = []
     if report == "users":
-        for u in db.query(User).order_by(User.id.asc()).limit(10000).all():
-            rows.append([u.id, u.username, mask_email(u.email or ""), u.is_active])  # type: ignore[arg-type]
+        chunk = db.query(User).order_by(User.id.asc()).limit(REPORT_LIMIT + 1).all()
+        for u in chunk[:REPORT_LIMIT]:
+            rows.append([u.id, u.username, mask_email(u.email or ""), bool(u.is_active)])
         header = ["id", "username", "email_masked", "is_active"]
     elif report == "usage":
-        for e in db.query(UsageLedgerEntry).order_by(UsageLedgerEntry.id.desc()).limit(10000).all():
+        chunk = db.query(UsageLedgerEntry).order_by(UsageLedgerEntry.id.desc()).limit(REPORT_LIMIT + 1).all()
+        for e in chunk[:REPORT_LIMIT]:
             rows.append([e.id, e.user_id, e.meter, e.delta, e.entry_type])
         header = ["id", "user_id", "meter", "delta", "type"]
     else:
-        for a in db.query(AuditLog).order_by(AuditLog.id.desc()).limit(10000).all():
+        chunk = db.query(AuditLog).order_by(AuditLog.id.desc()).limit(REPORT_LIMIT + 1).all()
+        for a in chunk[:REPORT_LIMIT]:
             rows.append([a.id, a.user_id, a.action])
         header = ["id", "user_id", "action"]
+    truncated = len(chunk) > REPORT_LIMIT
     if fmt == "json":
-        return json.dumps({"rows": [[safe_cell(c) for c in r] for r in rows]}), len(rows)
-    lines = [",".join(header)]
-    for r in rows:
-        lines.append(",".join(f'"{safe_cell(c)}"' for c in r))
-    return "\n".join(lines), len(rows)
+        return json_rows(header, rows), len(rows), truncated
+    return csv_text(header, rows), len(rows), truncated
 
 
 @router.post("/exports", status_code=202)
@@ -908,11 +919,11 @@ def create_export(data: ExportIn, staff=Depends(get_staff), db: Session = Depend
     from ....models.admin_cases import ExportJob
 
     _need(staff, "exports.aggregate")
-    content, count = _build_report_content(db, data.report, data.format)
+    content, count, truncated = _build_report_content(db, data.report, data.format)
     job = ExportJob(
         report=data.report,
         format=data.format,
-        status="completed",
+        status="completed_truncated" if truncated else "completed",
         row_count=count,
         checksum=_hl.sha256(content.encode()).hexdigest(),
         content=content,
@@ -933,7 +944,13 @@ def create_export(data: ExportIn, staff=Depends(get_staff), db: Session = Depend
         result=f"rows={job.row_count}",
     )
     db.commit()
-    return {"id": job.id, "status": job.status, "row_count": job.row_count, "checksum": job.checksum}
+    return {
+        "id": job.id,
+        "status": job.status,
+        "row_count": job.row_count,
+        "checksum": job.checksum,
+        "truncated": truncated,
+    }
 
 
 @router.get("/exports/{job_id}")
@@ -1342,7 +1359,7 @@ def run_schedule(schedule_id: int, staff=Depends(get_staff), db: Session = Depen
     ]
     if not live:
         raise HTTPException(status_code=422, detail="No eligible recipients remain")
-    content, count = _build_report_content(db, str(sched.report), "csv")
+    content, count, _truncated = _build_report_content(db, str(sched.report), "csv")
     job = ExportJob(
         report=sched.report,
         format="csv",
