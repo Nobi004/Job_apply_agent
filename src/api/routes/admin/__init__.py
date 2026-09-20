@@ -1271,7 +1271,7 @@ def run_schedule(schedule_id: int, staff=Depends(get_staff), db: Session = Depen
     ]
     if not live:
         raise HTTPException(status_code=422, detail="No eligible recipients remain")
-    content, count = _build_report_content(db, sched.report, "csv")
+    content, count = _build_report_content(db, str(sched.report), "csv")
     job = ExportJob(
         report=sched.report,
         format="csv",
