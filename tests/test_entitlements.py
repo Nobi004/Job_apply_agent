@@ -119,3 +119,30 @@ def test_last_credit_single_winner():
         assert again is False
     finally:
         db.close()
+
+
+def test_rollout_flag_disables_feature():
+    import json
+
+    from src.models.admin_analytics import FlagVersion
+
+    db = _db()
+    try:
+        from datetime import datetime, timezone
+
+        u = User(
+            email="flag@example.com",
+            username="flaguser",
+            hashed_password=hash_password("Password1234!x"),
+            email_verified_at=datetime.now(timezone.utc),
+        )
+        db.add(u)
+        db.commit()
+        assert evaluate(db, u.id, "resume.generated")["enabled"] is True
+        db.add(FlagVersion(flag="rollout.resume.generated", version=1, value_json=json.dumps({"enabled": False})))
+        db.commit()
+        result = evaluate(db, u.id, "resume.generated")
+        assert result["enabled"] is False
+        assert "ROLLOUT_EXCLUDED" in result["reasons"]
+    finally:
+        db.close()

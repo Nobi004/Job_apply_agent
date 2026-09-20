@@ -79,6 +79,26 @@ def _consumed(db, user_id: int, meter: str) -> int:
     return sum(int(r.units or 0) for r in rows)
 
 
+def _rollout_excluded(db, feature: str) -> bool:
+    """Latest rollout flag wins: {"enabled": false} removes the feature."""
+    import json
+
+    try:
+        from ..models.admin_analytics import FlagVersion
+
+        row = (
+            db.query(FlagVersion)
+            .filter(FlagVersion.flag == f"rollout.{feature}")
+            .order_by(FlagVersion.version.desc())
+            .first()
+        )
+        if row is None:
+            return False
+        return bool(json.loads(row.value_json or "{}").get("enabled", True)) is False
+    except Exception:
+        return False
+
+
 def evaluate(db, user_id: int, feature: str) -> Dict[str, Any]:
     """Evaluate one feature for one user. Never raises for unknown users."""
     from ..models.user import User
@@ -108,6 +128,8 @@ def evaluate(db, user_id: int, feature: str) -> Dict[str, Any]:
     remaining = max(0, allowance - consumed)
     if not reasons and remaining <= 0:
         reasons.append("QUOTA_EXHAUSTED")
+    if not reasons and _rollout_excluded(db, feature):
+        reasons.append("ROLLOUT_EXCLUDED")
     return {
         **base,
         "enabled": not reasons,

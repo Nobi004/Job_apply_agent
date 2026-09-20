@@ -57,6 +57,14 @@ class ApplicationService:
             notes=notes,
             user_id=user_id or self._user_id,
         )
+        from ..admin.outbox import publish
+
+        publish(
+            self._session,
+            f"app:{app.id}:created",
+            "application.created",
+            {"application_id": app.id, "job_id": job_id, "status": status.value},
+        )
         self._session.commit()
 
         event_bus.emit(
@@ -198,6 +206,8 @@ class ApplicationService:
         notes: str = "",
     ) -> Application:
         """User approves the application package."""
+        from ..admin.outbox import publish
+
         app = self._repo.transition(
             application_id,
             ApplicationStatus.APPROVED,
@@ -205,6 +215,12 @@ class ApplicationService:
             details=notes or "User approved application package",
         )
         if app:
+            publish(
+                self._session,
+                f"app:{application_id}:approved",
+                "application.approved",
+                {"application_id": application_id, "job_id": app.job_id},
+            )
             self._session.commit()
             event_bus.emit(
                 Events.APPLICATION_APPROVED,
@@ -229,6 +245,14 @@ class ApplicationService:
             details=notes or "Application submitted",
         )
         if app:
+            from ..admin.outbox import publish
+
+            publish(
+                self._session,
+                f"app:{application_id}:submitted",
+                "application.submitted",
+                {"application_id": application_id, "job_id": app.job_id},
+            )
             self._session.commit()
             event_bus.emit(
                 Events.APPLICATION_SUBMITTED,

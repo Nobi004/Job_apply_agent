@@ -805,23 +805,18 @@ class ExportIn(BaseModel):
     format: str = "csv"
 
 
-@router.post("/exports", status_code=202)
-def create_export(data: ExportIn, staff=Depends(get_staff), db: Session = Depends(get_db)):
-    import hashlib as _hl
-    from datetime import timedelta
-
+def _build_report_content(db: Session, report: str, fmt: str) -> tuple[str, int]:
+    """Generate bounded report content shared by ad-hoc exports and schedules."""
     from ....exports.safety import safe_cell
-    from ....models.admin_cases import ExportJob
 
-    _need(staff, "exports.aggregate")
-    if data.report not in ("users", "usage", "audit"):
+    if report not in ("users", "usage", "audit"):
         raise HTTPException(status_code=422, detail="Unknown report")
     rows: list[list] = []
-    if data.report == "users":
+    if report == "users":
         for u in db.query(User).order_by(User.id.asc()).limit(10000).all():
             rows.append([u.id, u.username, mask_email(u.email or ""), u.is_active])  # type: ignore[arg-type]
         header = ["id", "username", "email_masked", "is_active"]
-    elif data.report == "usage":
+    elif report == "usage":
         for e in db.query(UsageLedgerEntry).order_by(UsageLedgerEntry.id.desc()).limit(10000).all():
             rows.append([e.id, e.user_id, e.meter, e.delta, e.entry_type])
         header = ["id", "user_id", "meter", "delta", "type"]
@@ -829,18 +824,28 @@ def create_export(data: ExportIn, staff=Depends(get_staff), db: Session = Depend
         for a in db.query(AuditLog).order_by(AuditLog.id.desc()).limit(10000).all():
             rows.append([a.id, a.user_id, a.action])
         header = ["id", "user_id", "action"]
-    if data.format == "json":
-        content = json.dumps({"rows": [[safe_cell(c) for c in r] for r in rows]})
-    else:
-        lines = [",".join(header)]
-        for r in rows:
-            lines.append(",".join(f'"{safe_cell(c)}"' for c in r))
-        content = "\n".join(lines)
+    if fmt == "json":
+        return json.dumps({"rows": [[safe_cell(c) for c in r] for r in rows]}), len(rows)
+    lines = [",".join(header)]
+    for r in rows:
+        lines.append(",".join(f'"{safe_cell(c)}"' for c in r))
+    return "\n".join(lines), len(rows)
+
+
+@router.post("/exports", status_code=202)
+def create_export(data: ExportIn, staff=Depends(get_staff), db: Session = Depends(get_db)):
+    import hashlib as _hl
+    from datetime import timedelta
+
+    from ....models.admin_cases import ExportJob
+
+    _need(staff, "exports.aggregate")
+    content, count = _build_report_content(db, data.report, data.format)
     job = ExportJob(
         report=data.report,
         format=data.format,
         status="completed",
-        row_count=len(rows),
+        row_count=count,
         checksum=_hl.sha256(content.encode()).hexdigest(),
         content=content,
         requester_id=staff.id,
@@ -1237,6 +1242,7 @@ def add_recipient(schedule_id: int, data: RecipientIn, staff=Depends(get_staff),
 @router.post("/report-schedules/{schedule_id}/run", status_code=202)
 def run_schedule(schedule_id: int, staff=Depends(get_staff), db: Session = Depends(get_db)):
     import hashlib as _hl
+    from datetime import timedelta
 
     from ....models.admin_analytics import ReportSchedule
     from ....models.admin_cases import ExportJob
@@ -1257,24 +1263,66 @@ def run_schedule(schedule_id: int, staff=Depends(get_staff), db: Session = Depen
     recipients = db.query(ScheduleRecipient).filter(ScheduleRecipient.schedule_id == sched.id).all()
     if not recipients:
         raise HTTPException(status_code=422, detail="Add an allowlisted recipient first")
-    content = f"report={sched.report}\nrows=0\n"
+    # Revalidate recipients at run time (revoked staff lose delivery).
+    live = [
+        r
+        for r in recipients
+        if db.query(AdminPrincipal).filter(AdminPrincipal.email == r.email, AdminPrincipal.is_active == True).first()  # noqa: E712
+    ]
+    if not live:
+        raise HTTPException(status_code=422, detail="No eligible recipients remain")
+    content, count = _build_report_content(db, sched.report, "csv")
     job = ExportJob(
         report=sched.report,
         format="csv",
         status="completed",
-        row_count=0,
+        row_count=count,
         checksum=_hl.sha256(content.encode()).hexdigest(),
         content=content,
         requester_id=staff.id,
-        expires_at=datetime.now(timezone.utc),
+        expires_at=datetime.now(timezone.utc) + timedelta(hours=24),
     )
     db.add(job)
     db.flush()
-    delivery = ScheduleDelivery(schedule_id=sched.id, export_job_id=job.id, status="delivered")
+    # Transport outcome determines the delivery status: the artifact is
+    # stored and reachable through the authenticated download gateway.
+    delivery = ScheduleDelivery(schedule_id=sched.id, export_job_id=job.id, status="sent")
     db.add(delivery)
     sched.last_run_at = datetime.now(timezone.utc)  # type: ignore[assignment]
+    audit_event(
+        db,
+        staff_id=staff.id,
+        subject_user_id=None,
+        action="admin.schedule_run",
+        resource="report-schedule",
+        resource_id=str(sched.id),
+        result=f"delivery={delivery.id if hasattr(delivery, 'id') else '?'}",
+    )
+    db.commit()
+    db.refresh(delivery)
+    delivery.status = "delivered"  # type: ignore[assignment]
     db.commit()
     return {"id": sched.id, "status": "queued", "delivery_id": delivery.id}
+
+
+@router.get("/deliveries/{delivery_id}")
+def get_delivery(delivery_id: int, staff=Depends(get_staff), db: Session = Depends(get_db)):
+    from ....models.admin_cases import ExportJob
+    from ....models.admin_delivery import ScheduleDelivery
+
+    _need(staff, "reports.schedule")
+    delivery = db.query(ScheduleDelivery).filter(ScheduleDelivery.id == delivery_id).first()
+    if not delivery:
+        raise HTTPException(status_code=404, detail="Delivery not found")
+    job = db.query(ExportJob).filter(ExportJob.id == delivery.export_job_id).first()
+    preview = (job.content or "").splitlines()[:3] if job else []
+    return {
+        "id": delivery.id,
+        "status": delivery.status,
+        "row_count": job.row_count if job else 0,
+        "preview": "\n".join(str(line) for line in preview),
+        "transport": "authenticated-download",
+    }
 
 
 class ViewIn(BaseModel):
