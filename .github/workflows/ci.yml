@@ -201,12 +201,16 @@ jobs:
           # Register returns an access token for the still-unverified user, but
           # login (auth.py) and GET /resumes (require_verified in deps.py) both
           # 403 until the email is verified — so verify first via the app's own
-          # OTP + verify endpoints. The OTP plaintext exists only at issue time
-          # (HMAC-hashed at rest), so issue it in-process and confirm it with
-          # the register token. No DB write shortcuts: this exercises the real
-          # verify path exactly as a client would.
+          # OTP + verify endpoints. Register already issues the verify OTP, so
+          # an immediate re-issue must 429 (60s cooldown). The OTP plaintext
+          # exists only at issue time (HMAC-hashed at rest), so after proving
+          # the cooldown, wait it out, issue in-process (the exact call the
+          # /auth/resend endpoint makes), and confirm via the real endpoint.
           REG_TOKEN=$(curl -sf -X POST http://localhost:8000/auth/register -H "Content-Type: application/json" -d '{"email":"pg@test.com","username":"pg_test","password":"PGTest1234!xyz"}' | jq -r .access_token)
           test -n "$REG_TOKEN" && test "$REG_TOKEN" != "null"
+          RESEND_STATUS=$(curl -s -o /dev/null -w "%{http_code}" -X POST http://localhost:8000/auth/resend -H "Authorization: Bearer $REG_TOKEN")
+          test "$RESEND_STATUS" = "429"
+          sleep 65
           OTP_CODE=$(python -c "
           from src.auth.otp import issue_otp
           from src.db import create_session
