@@ -59,6 +59,19 @@ class LinkedInOutreachRequest(BaseModel):
 @router.post("/generate")
 async def generate_outreach(request: OutreachRequest):
     """Generate personalized outreach messages."""
+    from fastapi import HTTPException
+
+    from ...admin.pauses import PauseActive, require_unpaused_strict
+    from ...db import create_session
+
+    _db = create_session()
+    try:
+        try:
+            require_unpaused_strict(_db, "outreach")
+        except PauseActive as e:
+            raise HTTPException(status_code=503, detail=str(e))
+    finally:
+        _db.close()
     engine = OutreachEngine()
     plan = engine.generate(
         recipient=request.recipient.model_dump(),
@@ -73,6 +86,19 @@ async def generate_outreach(request: OutreachRequest):
 @router.post("/linkedin/plan")
 async def plan_linkedin_outreach(request: LinkedInOutreachRequest):
     """Plan LinkedIn outreach strategy."""
+    from fastapi import HTTPException
+
+    from ...admin.pauses import PauseActive, require_unpaused_strict
+    from ...db import create_session
+
+    _db = create_session()
+    try:
+        try:
+            require_unpaused_strict(_db, "outreach")
+        except PauseActive as e:
+            raise HTTPException(status_code=503, detail=str(e))
+    finally:
+        _db.close()
     automation = LinkedInAutomation()
     strategy = automation.plan_outreach(
         target_profiles=request.target_profiles,

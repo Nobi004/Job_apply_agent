@@ -17,10 +17,29 @@ def _script():
 
 
 def test_auth_migration_single_head_after_e7f8a9b0c1d2():
-    heads = _script().get_heads()
+    script = _script()
+    heads = script.get_heads()
     assert len(heads) == 1
-    rev = _script().get_revision(heads[0])
-    assert rev.down_revision == "e7f8a9b0c1d2"
+    # Walk the full ancestry (the one sanctioned admin/resume merge head has
+    # two parents; every other revision must have at most one).
+    seen: set[str] = set()
+    merges = 0
+    stack = list(heads)
+    while stack:
+        rev_id = stack.pop()
+        if rev_id is None or rev_id in seen:
+            continue
+        seen.add(rev_id)
+        rev = script.get_revision(rev_id)
+        parents = rev.down_revision if isinstance(rev.down_revision, tuple) else (rev.down_revision,)
+        live = [p for p in parents if p is not None]
+        if len(live) > 1:
+            merges += 1
+        stack.extend(live)
+    assert merges <= 1, f"more than one merge head ancestor: {seen}"
+    assert "e7f8a9b0c1d2" in seen
+    assert "59bda3d505e9" in seen
+    assert "d1e2f3a4b5c6" in seen
 
 
 def test_auth_tables_created_on_fresh_sqlite(tmp_path):

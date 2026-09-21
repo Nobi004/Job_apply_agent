@@ -1,4 +1,5 @@
 """Staff session helpers — separate audience from customer JWTs."""
+
 from __future__ import annotations
 
 import hashlib
@@ -46,7 +47,7 @@ def mint_session(db, principal_id: int, ip: str = "") -> str:
         "iat": int(now.timestamp()),
         "exp": int((now + timedelta(hours=ABSOLUTE_HOURS)).timestamp()),
     }
-    return jwt.encode(payload, _secret(), algorithm="HS256")
+    return str(jwt.encode(payload, _secret(), algorithm="HS256"))
 
 
 def verify_session_token(db, token: str):

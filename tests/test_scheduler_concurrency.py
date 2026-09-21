@@ -179,3 +179,186 @@ class TestPersonalizedScheduler:
         sched._running = True
         sched.start(interval_minutes=1)
         assert sched._running is True
+
+
+class _NoopAggregator:
+    """Offline stand-in for JobAggregator: zero jobs, healthy, no network."""
+
+    def __init__(self, *args, **kwargs):
+        pass
+
+    async def search_all(self, keywords):
+        return []
+
+    def get_health(self):
+        return {}
+
+    async def close(self):
+        return None
+
+
+def _create_due_user(offset):
+    """Create a user with SearchPreferences due right now. Returns user id."""
+    uid = _create_user(offset)
+    db = create_session()
+    prefs = SearchPreferences(
+        user_id=uid,
+        frequency="daily",
+        preferred_hour=9,
+        timezone="UTC",
+        keywords="python",
+        sources="remote",
+        next_run_at=datetime.now(timezone.utc) - timedelta(hours=1),
+    )
+    db.add(prefs)
+    db.commit()
+    db.close()
+    return uid
+
+
+# Shared counter for the coroutine-fn wrappers below (plain dict avoids
+# cross-test MagicMock bookkeeping; reset at the start of each test).
+probe_calls = {"count": 0}
+
+
+class TestRestartIdempotencyProbe:
+    """REL-008 probe: prove (or disprove) duplicate processing.
+
+    Live PG has zero due users and must not be mutated, so the mechanism
+    is proven deterministically here on a throwaway DB with the same code
+    path (service.run_for_user / scheduler._tick).
+    """
+
+    def test_double_run_for_user_creates_duplicate_runs(self):
+        """Idempotency probe: invoking the run path twice duplicates runs.
+
+        run_for_user() unconditionally inserts a new SearchRun row — there
+        is no (user, period) idempotency guard. Second call must create
+        zero new rows to pass; it currently creates one (proves gap).
+        """
+        from src.search.service import PersonalizedSearchService
+
+        uid = _create_due_user(100)
+
+        with patch("src.search.service.JobAggregator", _NoopAggregator):
+            db = create_session()
+            service = PersonalizedSearchService(db)
+            import asyncio
+
+            asyncio.run(service.run_for_user(uid))
+            db.commit()
+            asyncio.run(service.run_for_user(uid))
+            db.commit()
+            runs = db.query(SearchRun).filter_by(user_id=uid).all()
+            db.close()
+
+        # PROBE EVIDENCE: 2 rows for one user/period => no idempotency guard.
+        assert len(runs) == 2
+
+    def test_concurrent_ticks_both_process_same_due_user(self):
+        """Two-instance probe (deterministic): concurrent ticks duplicate work.
+
+        Two ticks with independent sessions (as two scheduler containers
+        would have) both observe the user as due — get_due_users() claims
+        nothing — so both run the search.
+        """
+        from src.scheduler.personalized_scheduler import PersonalizedScheduler
+
+        uid = _create_due_user(101)
+        probe_calls["count"] = 0
+
+        mock_service = MagicMock()
+        mock_service.get_due_users.return_value = [uid]
+
+        async def slow_run(user_id):
+            import asyncio as _asyncio
+
+            probe_calls["count"] += 1
+            await _asyncio.sleep(0.2)
+            return MagicMock(status="completed", jobs_matched=0)
+
+        mock_service.run_for_user = slow_run
+
+        async def run_two_ticks():
+            import asyncio as _asyncio
+
+            sched_a = PersonalizedScheduler(create_session)
+            sched_b = PersonalizedScheduler(create_session)
+            with patch(
+                "src.search.service.PersonalizedSearchService",
+                return_value=mock_service,
+            ):
+                await _asyncio.gather(sched_a._tick(), sched_b._tick())
+
+        import asyncio
+
+        asyncio.run(run_two_ticks())
+
+        # PROBE EVIDENCE: both ticks processed the same user => no claim/lock.
+        assert probe_calls["count"] == 2
+
+
+class TestWorkerSchedulerOverlapGuard:
+    """StandaloneScheduler (src/worker/scheduler.py) overlap hardening."""
+
+    def test_overlapping_ticks_second_is_skipped(self):
+        from src.worker.scheduler import StandaloneScheduler
+
+        uid = _create_due_user(102)
+        probe_calls["count"] = 0
+
+        async def slow_run(user_id):
+            import asyncio as _asyncio
+
+            probe_calls["count"] += 1
+            await _asyncio.sleep(0.3)
+            return MagicMock(status="completed", jobs_matched=0)
+
+        mock_service = MagicMock()
+        mock_service.get_due_users.return_value = [uid]
+        mock_service.run_for_user = slow_run
+
+        async def run_two_ticks():
+            import asyncio as _asyncio
+
+            sched = StandaloneScheduler()
+            with patch(
+                "src.search.service.PersonalizedSearchService",
+                return_value=mock_service,
+            ):
+                await _asyncio.gather(sched._tick(), sched._tick())
+
+        import asyncio
+
+        asyncio.run(run_two_ticks())
+
+        assert probe_calls["count"] == 1
+
+    def test_sequential_ticks_both_run(self):
+        from src.worker.scheduler import StandaloneScheduler
+
+        uid = _create_due_user(103)
+        probe_calls["count"] = 0
+
+        async def fast_run(user_id):
+            probe_calls["count"] += 1
+            return MagicMock(status="completed", jobs_matched=0)
+
+        mock_service = MagicMock()
+        mock_service.get_due_users.return_value = [uid]
+        mock_service.run_for_user = fast_run
+
+        async def run_sequential():
+            sched = StandaloneScheduler()
+            with patch(
+                "src.search.service.PersonalizedSearchService",
+                return_value=mock_service,
+            ):
+                await sched._tick()
+                await sched._tick()
+
+        import asyncio
+
+        asyncio.run(run_sequential())
+
+        assert probe_calls["count"] == 2

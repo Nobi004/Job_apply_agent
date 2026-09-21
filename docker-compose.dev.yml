@@ -1,0 +1,16 @@
+# Local development overlay — publishes host ports for browser access.
+# Usage: docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+# (plain `docker compose up` starts everything WITHOUT host ports; internal
+# healthchecks and service-to-service traffic are unaffected.)
+#
+# Rationale: compose overlays MERGE port lists, so the base file must not
+# publish anything — otherwise dev bindings leak into prod/staging.
+
+services:
+  web:
+    ports:
+      - "8000:8000"
+
+  frontend:
+    ports:
+      - "3000:3000"

@@ -14,12 +14,21 @@ from src.events.triggers import event_bus
 
 @pytest.fixture
 def db_session():
+    from src.auth import hash_password
     from src.models.base import Base
     from src.db import get_engine
+    from src.models.job import Job
+    from src.models.user import User
     engine = get_engine()
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     session = create_session()
+    # FK-valid parents (enforced on SQLite like production PostgreSQL).
+    session.add(User(id=1, email="fix@example.com", username="fixuser", hashed_password=hash_password("Password1234!x")))
+    session.flush()
+    for jid in (800, 801, 802, 803, 804, 810, 820, 830):
+        session.add(Job(id=jid, title="T", company_name="C", url=f"http://fix/{jid}", source="test"))
+    session.commit()
     yield session
     session.close()
 

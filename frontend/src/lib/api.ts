@@ -141,6 +141,82 @@ export function googleLoginUrl(): string {
   return `${API_BASE}/auth/google/login`;
 }
 
+// ── Resumes ─────────────────────────────────────────────────────────────
+export interface ResumeItem {
+  id: number;
+  label?: string | null;
+  role_tag?: string | null;
+  original_filename?: string | null;
+  mime?: string | null;
+  parse_source?: string | null;
+  parsed?: Record<string, any> | null;
+  ats_last_score?: number | null;
+  ats_checked_at?: string | null;
+  is_primary?: boolean | null;
+}
+
+export async function listResumes(): Promise<ResumeItem[]> {
+  return apiFetch<ResumeItem[]>("/resumes");
+}
+
+export async function getResume(id: number): Promise<ResumeItem> {
+  return apiFetch<ResumeItem>(`/resumes/${id}`);
+}
+
+export async function uploadResume(file: File, label: string, role_tag: string): Promise<ResumeItem> {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("label", label);
+  form.append("role_tag", role_tag);
+  const res = await fetch(`${API_BASE}/resumes`, {
+    method: "POST",
+    body: form,
+    credentials: "include",
+  });
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({ detail: "Upload failed" }));
+    const detail = error.detail;
+    throw new Error(typeof detail === "string" ? detail : detail?.message || `API error: ${res.status}`);
+  }
+  return res.json();
+}
+
+export async function deleteResume(id: number): Promise<void> {
+  await apiFetch<void>(`/resumes/${id}`, { method: "DELETE" });
+}
+
+export async function setPrimaryResume(id: number): Promise<ResumeItem> {
+  return apiFetch<ResumeItem>(`/resumes/${id}/primary`, { method: "PATCH" });
+}
+
+export async function confirmResumeImport(
+  id: number,
+  fields: Record<string, any>,
+  mark_primary: boolean
+): Promise<{ merged: Record<string, number>; resume_id: number }> {
+  return apiFetch(`/resumes/${id}/confirm`, {
+    method: "POST",
+    body: JSON.stringify({ fields, mark_primary }),
+  });
+}
+
+export async function checkAts(data: {
+  resume_id: number;
+  job_id?: number;
+  jd_text?: string;
+}): Promise<{ score: number; gaps: string[]; suggestions: string[]; resume_id: number; job_id?: number }> {
+  return apiFetch("/ats/check", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function recommendResume(
+  jobId: number
+): Promise<{ resume_id: number | null; score: number }> {
+  return apiFetch(`/applications/recommend-resume?job_id=${jobId}`);
+}
+
 export async function register(data: {
   email: string;
   username: string;
@@ -1090,18 +1166,21 @@ export async function sendDigest(): Promise<void> {
 
 // ── Document Generation ──────────────────────────────────────────────
 
-export async function generateResume(appId: number): Promise<Application> {
-  return apiFetch<Application>(`/applications/${appId}/generate-resume`, {
+export async function generateResume(appId: number, resumeId?: number): Promise<Application> {
+  const query = resumeId != null ? `?resume_id=${resumeId}` : "";
+  return apiFetch<Application>(`/applications/${appId}/generate-resume${query}`, {
     method: "POST",
   });
 }
 
 export async function generateCoverLetter(
   appId: number,
-  engine: string = "template"
+  engine: string = "template",
+  resumeId?: number
 ): Promise<Application> {
+  const resumeQuery = resumeId != null ? `&resume_id=${resumeId}` : "";
   return apiFetch<Application>(
-    `/applications/${appId}/generate-cover-letter?engine=${engine}`,
+    `/applications/${appId}/generate-cover-letter?engine=${engine}${resumeQuery}`,
     { method: "POST" }
   );
 }

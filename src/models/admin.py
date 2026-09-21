@@ -1,4 +1,5 @@
 """Staff identity models — separate from customer User."""
+
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -23,6 +24,7 @@ class AdminPrincipal(Base):
     roles = Column(Text, default="owner")  # comma-separated role names (sprint)
     totp_secret = Column(String(64), default="")
     totp_enabled = Column(Boolean, default=False)
+    pending_totp_secret = Column(String(64), default="")
     created_at = Column(DateTime, default=_utcnow)
 
 

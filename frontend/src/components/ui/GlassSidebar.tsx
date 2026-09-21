@@ -33,6 +33,7 @@ const navItems: NavItem[] = [
   { label: "Search", href: "/search-settings", icon: <Search size={20} /> },
   { label: "Telegram", href: "/telegram", icon: <MessageSquare size={20} /> },
   { label: "Resume", href: "/resume", icon: <File size={20} /> },
+  { label: "Resume Library", href: "/resumes", icon: <FileText size={20} /> },
   { label: "Outreach", href: "/outreach", icon: <Users size={20} /> },
   { label: "Analytics", href: "/analytics", icon: <BarChart3 size={20} /> },
   { label: "Settings", href: "/settings", icon: <Settings size={20} /> },

@@ -2,6 +2,7 @@
 from fastapi.testclient import TestClient
 
 from src.api.main import app
+from .helpers import provision_owner
 from src.auth import hash_password
 from src.db import create_session, get_engine
 from src.models.base import Base
@@ -25,9 +26,17 @@ def _client():
 
 
 def _staff(c):
+    provision_owner()
     r = c.post("/api/admin/v1/auth/login", json={"email": "owner@example.com", "password": "OwnerPass1234!x"})
     assert r.status_code == 200
-    return r.json()["access_token"]
+    t = r.json()["access_token"]
+    s = c.post(
+        "/api/admin/v1/auth/step-up",
+        json={"password": "OwnerPass1234!x"},
+        headers={"Authorization": f"Bearer {t}"},
+    )
+    assert s.status_code == 200, s.text
+    return t
 
 
 def test_privacy_deletion_traverses_graph():

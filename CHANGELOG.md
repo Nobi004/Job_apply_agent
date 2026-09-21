@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Resume library: upload (PDF/DOCX/TXT), multi-resume list, primary flag, parsed preview, confirm-import merge into profile (resumes)
+- ATS check for any resume × job pair with score backfill, per-application source-resume attach and best-resume recommender (resumes)
 - Google OIDC login with verified-email auto-link and takeover guard (PR-3)
 - Frontend verification, password-reset, and OAuth callback flows (PR-3)
 - Refresh-reuse security alerts (PR-3)

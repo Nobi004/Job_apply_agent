@@ -21,6 +21,14 @@ def strategy_session():
     session.query(Job).filter(Job.url.like("https://test-strategy.example.com/%")).delete(synchronize_session="fetch")
     session.commit()
 
+    # FK-valid parent (enforced on SQLite like production PostgreSQL).
+    from src.auth import hash_password
+    from src.models.user import User
+
+    if not session.query(User).filter(User.id == 1).first():
+        session.add(User(id=1, email="strategy@example.com", username="strategyuser", hashed_password=hash_password("Password1234!x")))
+        session.commit()
+
     # Create test data
     job1 = Job(
         title="AI Engineer", company_name="AIStartup", source="RemoteOKScraper",

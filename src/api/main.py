@@ -37,6 +37,7 @@ from .routes.notifications import router as notifications_router
 from .routes.orchestration import router as orchestration_router
 from .routes.outreach import router as outreach_router
 from .routes.profile import router as profile_router
+from .routes.resumes import router as resumes_router
 from .routes.search import router as search_router
 from .routes.telegram import router as telegram_router
 from .routes.tracking import router as tracking_router
@@ -189,6 +190,7 @@ app.include_router(orchestration_router, dependencies=[_service_auth])
 app.include_router(tracking_router, dependencies=[_service_auth])
 app.include_router(feedback_router, dependencies=[_auth_required])
 app.include_router(profile_router, dependencies=[_auth_required])
+app.include_router(resumes_router, dependencies=[_auth_required])
 app.include_router(search_router, dependencies=[_auth_required])
 app.include_router(telegram_router, dependencies=[_service_auth])
 
@@ -230,9 +232,8 @@ def metrics(user=Depends(get_current_user)):
     }
     # Prefer real Prometheus exposition if prometheus_client is installed.
     try:
-        from prometheus_client import CONTENT_TYPE_LATEST, REGISTRY, generate_latest  # type: ignore
-
         from fastapi.responses import Response as _Resp
+        from prometheus_client import CONTENT_TYPE_LATEST, REGISTRY, generate_latest  # type: ignore
 
         # Registering app metrics is out of scope here; exposition proves wiring.
         # Fall through to JSON unless caller explicitly wants Prometheus text.

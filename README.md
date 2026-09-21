@@ -110,10 +110,12 @@ cd Job_apply_agent
 cp .env.example .env
 # Edit .env with your API keys (at minimum: JWT_SECRET_KEY, TELEGRAM_BOT_TOKEN)
 
-docker-compose up -d
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
 # API:  http://localhost:8000
 # Docs: http://localhost:8000/docs
 # Frontend: http://localhost:3000
+# (Host ports live in docker-compose.dev.yml only — the base file publishes
+# nothing so dev bindings can never leak into prod/staging overlays.)
 ```
 
 **Services:**
@@ -378,9 +380,9 @@ alembic upgrade head
 alembic downgrade base
 alembic revision --autogenerate -m "description"
 
-# Docker
+# Docker (dev overlay publishes host ports; see docker-compose.dev.yml)
 docker-compose build
-docker-compose up -d
+docker-compose -f docker-compose.yml -f docker-compose.dev.yml up -d
 docker-compose logs -f web
 docker-compose down
 ```

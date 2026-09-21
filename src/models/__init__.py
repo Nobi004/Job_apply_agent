@@ -1,11 +1,21 @@
 from .admin import AdminPrincipal, AdminRecoveryCode, AdminSession
-from .admin_ops import AdminCommand, ApprovalDecision, UsageLedgerEntry, UsageOperation
-from .admin_cases import CaseEvent, DataRequest, DeletionTombstone, ExportJob, Incident, IncidentEvent, PauseState, SupportCase
 from .admin_analytics import AggregateSnapshot, FlagVersion, ReportSchedule
+from .admin_cases import (
+    CaseEvent,
+    DataRequest,
+    DeletionTombstone,
+    ExportJob,
+    Incident,
+    IncidentEvent,
+    PauseState,
+    SupportCase,
+)
 from .admin_delivery import SavedView, ScheduleDelivery, ScheduleRecipient
 from .admin_experiments import Experiment, ExperimentExposure
+from .admin_ops import AdminCommand, ApprovalDecision, UsageLedgerEntry, UsageOperation
 from .admin_tail import CohortSegment, ModelRelease, OutboxEvent, QualityFinding
 from .application import Application, ApplicationDocument, ApplicationEvent, ApplicationStatus
+from .auth_session import EmailOTP, RefreshToken
 from .base import Base
 from .candidate import (
     CandidateEducation,
@@ -16,12 +26,14 @@ from .candidate import (
     CareerPreference,
     ExperienceAchievement,
 )
+from .event import DomainEvent
 from .feedback import MatchFeedback
 from .job import Company, Job, JobRequirement
 from .networking import Contact, FollowUpSchedule, Interview, OutreachMessage
 from .notification import NotificationPreference
 from .outcome import Outcome
 from .policy import AgentPolicy
+from .resume import Resume
 from .search_preferences import SearchPreferences
 from .search_run import SearchRun
 from .usage import MarketSnapshot, OutreachTemplate, SavedSearch, UserUsage
@@ -80,6 +92,13 @@ __all__ = [
     "ApplicationEvent",
     "ApplicationDocument",
     "ApplicationStatus",
+    # Auth sessions
+    "RefreshToken",
+    "EmailOTP",
+    # Domain events
+    "DomainEvent",
+    # Resume library
+    "Resume",
     # Networking
     "Contact",
     "OutreachMessage",

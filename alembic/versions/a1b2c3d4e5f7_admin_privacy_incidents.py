@@ -16,14 +16,18 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    op.create_table(
-        "admin_recovery_codes",
-        sa.Column("id", sa.Integer(), primary_key=True, autoincrement=True),
-        sa.Column("principal_id", sa.Integer(), sa.ForeignKey("admin_principals.id", ondelete="CASCADE"), nullable=False),
-        sa.Column("code_hash", sa.String(128), nullable=False),
-        sa.Column("used_at", sa.DateTime(), nullable=True),
-        sa.Column("created_at", sa.DateTime(), nullable=True),
-    )
+    # admin_recovery_codes is created by 9a0b1c2d3e4f; create here only if
+    # a database skipped that revision (defensive, both unreleased).
+    conn = op.get_bind()
+    if not sa.inspect(conn).has_table("admin_recovery_codes"):
+        op.create_table(
+            "admin_recovery_codes",
+            sa.Column("id", sa.Integer(), primary_key=True, autoincrement=True),
+            sa.Column("principal_id", sa.Integer(), sa.ForeignKey("admin_principals.id", ondelete="CASCADE"), nullable=False),
+            sa.Column("code_hash", sa.String(128), nullable=False),
+            sa.Column("used_at", sa.DateTime(), nullable=True),
+            sa.Column("created_at", sa.DateTime(), nullable=True),
+        )
     op.create_table(
         "data_requests",
         sa.Column("id", sa.Integer(), primary_key=True, autoincrement=True),

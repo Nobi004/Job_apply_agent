@@ -1,4 +1,5 @@
 """Analytics + governance models: snapshots, schedules, flags."""
+
 from __future__ import annotations
 
 from datetime import datetime, timezone

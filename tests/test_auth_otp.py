@@ -62,6 +62,22 @@ def test_expired_code_rejected(otp_db):
     assert verify_otp(otp_db, 1, "reset", code) is False
 
 
+def test_reissue_invalidates_prior_live_code(otp_db):
+    from datetime import timedelta
+
+    from src.auth.otp import issue_otp, verify_otp
+    from src.models.auth_session import EmailOTP
+
+    old_code = issue_otp(otp_db, 1, "verify")
+    # Age the first code past the resend cooldown (still within TTL).
+    row = otp_db.query(EmailOTP).filter_by(user_id=1, purpose="verify").first()
+    row.created_at = datetime.now(timezone.utc) - timedelta(seconds=61)
+    otp_db.commit()
+    new_code = issue_otp(otp_db, 1, "verify")
+    assert verify_otp(otp_db, 1, "verify", new_code) is True
+    assert verify_otp(otp_db, 1, "verify", old_code) is False
+
+
 def test_attempt_cap_locks_code(otp_db):
     from src.auth.otp import TooManyAttempts, issue_otp, verify_otp
 
@@ -92,6 +108,11 @@ def test_register_verify_then_login(client):
 
     db = create_session()
     user = db.query(User).filter_by(email="v@example.com").first()
+    # Register already issued an OTP; clear it so the test controls the code.
+    from src.models.auth_session import EmailOTP
+
+    db.query(EmailOTP).filter_by(user_id=user.id, purpose="verify").delete()
+    db.commit()
     code = issue_otp(db, user.id, "verify")
     db.close()
     assert client.post("/auth/verify", json={"code": code}, headers=auth_header(token)).status_code == 200

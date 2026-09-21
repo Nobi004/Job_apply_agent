@@ -10,12 +10,20 @@ from src.repositories.feedback_repo import FeedbackRepository
 
 @pytest.fixture
 def db_session():
+    from src.auth import hash_password
     from src.models.base import Base
     from src.db import get_engine
+    from src.models.candidate import CandidateProfile
+    from src.models.user import User
     engine = get_engine()
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     session = create_session()
+    # FK-valid parents (enforced on SQLite like production PostgreSQL).
+    session.add(User(id=1, email="fix@example.com", username="fixuser", hashed_password=hash_password("Password1234!x")))
+    session.flush()
+    session.add(CandidateProfile(id=1, user_id=1, name="Fix", email="fix@example.com"))
+    session.commit()
     yield session
     session.close()
 

@@ -1,0 +1,56 @@
+# DEP-017 — Staging overlay. Isolated from prod: separate project name,
+# separate DB, separate R2 bucket/prefix, separate creds. Never prod data.
+#
+# Usage (on the staging host, or same host with isolated ports):
+#   docker compose -p careeros-staging -f docker-compose.yml -f docker-compose.staging.yml up -d
+#
+# Required env (staging SSM prefix /careeros/staging/* or staging env file):
+#   POSTGRES_PASSWORD, JWT_SECRET_KEY, SECRET_KEY, OPENROUTER_API_KEY,
+#   R2_* (staging bucket), CORS_ORIGINS, FRONTEND_URL, LLM_PROVIDER=openrouter
+
+services:
+  postgres:
+    environment:
+      POSTGRES_DB: careeros_staging
+    volumes:
+      - postgres-staging-data:/var/lib/postgresql/data
+    ports: [] # never publish DB, even in staging
+
+  web:
+    ports:
+      - "127.0.0.1:8001:8000"
+    environment:
+      - ENVIRONMENT=staging
+      - DATABASE_URL=postgresql://careeros:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}@postgres:5432/careeros_staging
+      - CORS_ORIGINS=${CORS_ORIGINS:?CORS_ORIGINS must be set (staging origins)}
+      - FRONTEND_URL=${FRONTEND_URL:?FRONTEND_URL must be set (staging frontend)}
+      - LLM_PROVIDER=${LLM_PROVIDER:?LLM_PROVIDER must be set (openrouter)}
+      - STORAGE_BACKEND=r2
+      - LOG_JSON=true
+
+  scheduler:
+    environment:
+      - ENVIRONMENT=staging
+      - DATABASE_URL=postgresql://careeros:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}@postgres:5432/careeros_staging
+    deploy:
+      replicas: 1
+    labels:
+      - "careeros.singleton=true"
+
+  bot:
+    environment:
+      - ENVIRONMENT=staging
+      - DATABASE_URL=postgresql://careeros:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}@postgres:5432/careeros_staging
+      - LLM_PROVIDER=${LLM_PROVIDER:?LLM_PROVIDER must be set (openrouter)}
+    deploy:
+      replicas: 1
+    labels:
+      - "careeros.singleton=true"
+
+  frontend:
+    profiles:
+      - frontend-local
+
+volumes:
+  postgres-staging-data:
+    driver: local

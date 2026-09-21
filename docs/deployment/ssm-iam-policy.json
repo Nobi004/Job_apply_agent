@@ -1,0 +1,39 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ReadOwnPrefixOnly",
+      "Effect": "Allow",
+      "Action": ["ssm:GetParametersByPath", "ssm:GetParameters", "ssm:GetParameter"],
+      "Resource": [
+        "arn:aws:ssm:*:*:parameter/careeros/prod/*",
+        "arn:aws:ssm:*:*:parameter/careeros/staging/*"
+      ]
+    },
+    {
+      "Sid": "DecryptOwnKeysOnly",
+      "Effect": "Allow",
+      "Action": ["kms:Decrypt"],
+      "Resource": "arn:aws:kms:*:*:key/<careeros-ssm-kms-key-id>",
+      "Condition": {
+        "StringEquals": {
+          "kms:ViaService": "ssm.*.amazonaws.com"
+        }
+      }
+    },
+    {
+      "Sid": "NoWriteNoAdmin",
+      "Effect": "Deny",
+      "Action": [
+        "ssm:PutParameter",
+        "ssm:DeleteParameter",
+        "ssm:DeleteParameters",
+        "ssm:AddTagsToResource",
+        "kms:Create*",
+        "kms:ScheduleKeyDeletion",
+        "kms:PutKeyPolicy"
+      ],
+      "Resource": "*"
+    }
+  ]
+}

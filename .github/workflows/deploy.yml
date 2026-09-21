@@ -1,4 +1,8 @@
-name: Deploy to Render
+# DEPRECATED (DEP-011): Render path is frozen. AWS (`deploy-aws.yml`) is the
+# production deploy path. This workflow stays active only until the first
+# green AWS production deploy, then it is disabled and removed.
+# See docs/deployment/AWS_CLOUDFLARE_EXECUTION_PLAN.md §51.
+name: Deploy to Render (DEPRECATED)
 
 on:
   push:

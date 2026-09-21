@@ -68,8 +68,13 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    ports:
-      - "8000:8000"
+    # No published ports here on purpose: compose overlays MERGE port lists
+    # (append, never replace), so any base binding would leak into prod and
+    # staging. Each environment declares its own bindings:
+    # dev → docker-compose.dev.yml, prod → docker-compose.prod.yml,
+    # staging → docker-compose.staging.yml.
+    expose:
+      - "8000"
     environment:
       - ENVIRONMENT=production
       - DATABASE_URL=postgresql://careeros:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}@postgres:5432/careeros
@@ -130,8 +135,9 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
-    ports:
-      - "3000:3000"
+    # Same rule as web above: no base host ports (see docker-compose.dev.yml).
+    expose:
+      - "3000"
     environment:
       - NEXT_PUBLIC_API_URL=/api
       - BACKEND_URL=http://web:8000
