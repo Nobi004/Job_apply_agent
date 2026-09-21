@@ -38,6 +38,11 @@ services:
   #   frontend:
   #     profiles:
   #       - frontend-local
+  frontend:
+    # Beta only: serve on-host behind the Cloudflare proxy. The base file
+    # publishes no ports, so this is the single :3000 binding in prod.
+    ports:
+      - "3000:3000"
 
   bot:
     environment:

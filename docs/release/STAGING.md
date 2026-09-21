@@ -45,9 +45,11 @@ at the production edge (Render/hosting), not in this stack.
 
 ```sh
 # From repo root. NEVER docker compose down -v here (destroys staging data).
-docker compose pull postgres redis                 # only third-party images
-docker compose up -d --build postgres redis        # wait healthy
-docker compose up -d --build web frontend scheduler # bot only if TELEGRAM_BOT_TOKEN set
+STAGING="docker compose -p careeros-staging -f docker-compose.yml -f docker-compose.staging.yml"
+$STAGING pull postgres redis                 # only third-party images
+$STAGING up -d --build postgres redis        # wait healthy
+$STAGING up -d --build web frontend scheduler # bot only if TELEGRAM_BOT_TOKEN set
+# (Host ports come from the staging overlay only — web on 127.0.0.1:8001.)
 docker compose ps                                  # gate: web + postgres healthy
 docker compose exec web alembic current            # expect single head 59bda3d505e9
 curl -s localhost:8000/health; curl -s localhost:8000/ready

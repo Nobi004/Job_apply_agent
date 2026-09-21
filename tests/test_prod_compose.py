@@ -62,6 +62,25 @@ def test_web_loopback_bound(prod_cfg):
     )
 
 
+def _all_entries_loopback(ports):
+    return bool(ports) and all("127.0.0.1" in str(p) for p in ports)
+
+
+def test_base_publishes_no_host_ports(base_cfg):
+    # Compose overlays MERGE port lists (append, never replace): any binding
+    # in the base file leaks into prod/staging. The base must publish
+    # nothing; each environment overlay owns its bindings explicitly.
+    for svc in ("web", "frontend"):
+        assert base_cfg["services"][svc].get("ports", []) == [], (
+            f"base {svc} must not publish host ports (leaks into prod/staging overlays)"
+        )
+
+
+def test_prod_overlay_ports_all_loopback(prod_cfg):
+    ports = prod_cfg["services"]["web"].get("ports", [])
+    assert _all_entries_loopback(ports), f"every prod web binding must be loopback: {ports}"
+
+
 def test_prod_requires_explicit_env(prod_cfg):
     web_env = prod_cfg["services"]["web"].get("environment", [])
     blob = "\n".join(str(x) for x in web_env)
