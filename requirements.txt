@@ -41,4 +41,5 @@ sentry-sdk[fastapi]==2.68.1
 prometheus_client==0.26.0
 
 # File storage (DEP-007: Cloudflare R2 via S3-compatible API)
-boto3==1.35.99
+# Must stay >=1.43.1: litellm==1.98.0 requires boto3<2.0,>=1.43.1.
+boto3==1.43.98
