@@ -26,7 +26,6 @@ def guard(db, user_id: int, feature: str, operation_key: str):
     from fastapi import HTTPException
 
     from ..admin.usage import QuotaExceeded, reserve
-
     from ..models.admin_ops import UsageOperation
 
     # Idempotent retry first: a prior reservation for this key wins over a

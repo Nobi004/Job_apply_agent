@@ -76,7 +76,7 @@ def reserve(db, *, user_id: int, meter: str, operation_key: str, units: int = 1,
                 existing = db.query(UsageOperation).filter(UsageOperation.operation_key == operation_key).first()
                 if existing:
                     if int(existing.user_id) != int(user_id) or str(existing.meter) != str(meter):
-                        raise KeyConflict(f"operation key bound to another actor/meter")
+                        raise KeyConflict("operation key bound to another actor/meter")
                     return existing, False
                 _acquire_write_lock(db)
                 # Re-read inside the write window; on Postgres take a lock.
@@ -104,7 +104,7 @@ def reserve(db, *, user_id: int, meter: str, operation_key: str, units: int = 1,
                     winner = db.query(UsageOperation).filter(UsageOperation.operation_key == operation_key).first()
                     if winner is not None:
                         if int(winner.user_id) != int(user_id) or str(winner.meter) != str(meter):
-                            raise KeyConflict(f"operation key bound to another actor/meter")
+                            raise KeyConflict("operation key bound to another actor/meter")
                         return winner, False
                     raise QuotaExceeded(f"allowance {allowance} exhausted for {meter}")
                 db.add(

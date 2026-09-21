@@ -43,12 +43,13 @@ def _utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def _aware(value: Optional[datetime]) -> Optional[datetime]:
+def _aware(value: Any) -> Optional[datetime]:
+    """Coerce ORM timestamp columns (or datetimes) to aware datetimes."""
     if value is None:
         return None
     if getattr(value, "tzinfo", None) is None:
-        return value.replace(tzinfo=timezone.utc)
-    return value
+        return value.replace(tzinfo=timezone.utc)  # type: ignore[no-any-return]
+    return value  # type: ignore[no-any-return]
 
 
 def _ok(numerator: int, denominator: int, coverage: int, **extra: Any) -> dict[str, Any]:
@@ -215,12 +216,10 @@ def compute(db: Session, metric_id: str) -> dict[str, Any]:
         # Coverage joined to the SAME cohort: outcomes for the interviewed
         # applications (not all-time outcome counts vs month apps).
         cohort_app_ids = {app_id for _, app_id in seen}
-        known = (
-            db.query(Outcome).filter(Outcome.application_id.in_(cohort_app_ids)).count()
-            if cohort_app_ids
-            else 0
+        known_count = (
+            db.query(Outcome).filter(Outcome.application_id.in_(cohort_app_ids)).count() if cohort_app_ids else 0
         )
-        coverage = int(100 * min(1.0, known / len(seen))) if seen else 0
+        coverage = int(100 * min(1.0, known_count / len(seen))) if seen else 0
         return _ok(len(seen), len(seekers), coverage, evidence="combined (no evidence levels yet)")
 
     raise KeyError(metric_id)

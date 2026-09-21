@@ -45,7 +45,9 @@ def consume(db, handler, *, batch: int = 50) -> dict:
     from ..models.admin_tail import OutboxEvent
 
     delivered, failed = 0, 0
-    rows = db.query(OutboxEvent).filter(OutboxEvent.status == "pending").order_by(OutboxEvent.id.asc()).limit(batch).all()
+    rows = (
+        db.query(OutboxEvent).filter(OutboxEvent.status == "pending").order_by(OutboxEvent.id.asc()).limit(batch).all()
+    )
     for row in rows:
         claimed = (
             db.query(OutboxEvent)
@@ -68,9 +70,7 @@ def consume(db, handler, *, batch: int = 50) -> dict:
             db.flush()
             failed += 1
             continue
-        db.query(OutboxEvent).filter(OutboxEvent.id == row.id).update(
-            {"status": "done"}, synchronize_session=False
-        )
+        db.query(OutboxEvent).filter(OutboxEvent.id == row.id).update({"status": "done"}, synchronize_session=False)
         db.flush()
         delivered += 1
     db.commit()

@@ -240,9 +240,9 @@ def execute_deletion(db, user_id: int) -> dict:
         # marked completed. The in-flight `executing` row owned by the caller
         # is left untouched (deleting a pending ORM object breaks its flush).
         try:
-            db.query(DataRequest).filter(
-                DataRequest.user_id == user_id, DataRequest.status != "executing"
-            ).update({"status": "completed"}, synchronize_session=False)
+            db.query(DataRequest).filter(DataRequest.user_id == user_id, DataRequest.status != "executing").update(
+                {"status": "completed"}, synchronize_session=False
+            )
             outcomes["data_requests"] = "retained"
         except Exception as e:
             logger.warning("DataRequest finalize failed: %s", e)
@@ -266,9 +266,7 @@ def execute_deletion(db, user_id: int) -> dict:
         try:
             from ..models.user import AuditLog
 
-            db.query(AuditLog).filter(AuditLog.user_id == user_id).update(
-                {"user_id": None}, synchronize_session=False
-            )
+            db.query(AuditLog).filter(AuditLog.user_id == user_id).update({"user_id": None}, synchronize_session=False)
             outcomes["audit"] = {"nulled": True}
         except Exception as e:
             logger.warning("Audit nulling failed: %s", e)
@@ -294,7 +292,13 @@ def execute_deletion(db, user_id: int) -> dict:
     _del(db.query(User).filter(User.id == user_id), "identity")
     if failed:
         db.rollback()
-        return {"user_id": user_id, "deleted": outcomes, "tombstoned": False, "status": "failed", "failed": sorted(set(failed))}
+        return {
+            "user_id": user_id,
+            "deleted": outcomes,
+            "tombstoned": False,
+            "status": "failed",
+            "failed": sorted(set(failed)),
+        }
     # Idempotent tombstone (replay-safe on retry).
     if not db.query(DeletionTombstone).filter(DeletionTombstone.user_id == user_id).first():
         db.add(DeletionTombstone(user_id=user_id, email_hash=email_hash))

@@ -435,7 +435,7 @@ def admin_search_run(run_id: int, staff=Depends(get_staff), db: Session = Depend
 
 def _audit_details(row) -> dict:
     try:
-        return json.loads(row.details or "{}")
+        return json.loads(row.details or "{}")  # type: ignore[no-any-return]
     except Exception:
         return {}
 
@@ -492,9 +492,7 @@ class CommandIn(BaseModel):
 
 def _ledger_version(db: Session, user_id: int, meter: str) -> int:
     return (
-        db.query(UsageLedgerEntry)
-        .filter(UsageLedgerEntry.user_id == user_id, UsageLedgerEntry.meter == meter)
-        .count()
+        db.query(UsageLedgerEntry).filter(UsageLedgerEntry.user_id == user_id, UsageLedgerEntry.meter == meter).count()
     )
 
 
@@ -596,8 +594,8 @@ def _run_command_atomically(db: Session, cmd: AdminCommand, staff, audit_action:
     Audit failure rolls back the staged effect so a failed command never
     leaves a committed compensation behind. Returns the effect result.
     """
-    target = json.loads(cmd.target_json or "{}") or {}
-    payload = json.loads(cmd.payload_json or "{}") or {}
+    target = json.loads(str(cmd.target_json or "{}")) or {}
+    payload = json.loads(str(cmd.payload_json or "{}")) or {}
     # Revalidate at execution: stale previews/approvals are rejected.
     _validate_compensate(db, target, payload, int(cmd.expected_version or 0), enforce_version=True)
     result = _execute_command_flush(db, cmd, staff)
@@ -689,7 +687,7 @@ def create_command(data: CommandIn, staff_session=Depends(get_staff_session), db
         try:
             _run_command_atomically(db, cmd, staff, "admin.command_created")
             db.commit()
-        except HTTPException as e:
+        except HTTPException:
             db.rollback()
             # Re-fetch in a fresh transaction to record a truthful outcome
             # without resurrecting the rolled-back effect.
@@ -913,22 +911,25 @@ def _build_report_content(db: Session, report: str, fmt: str) -> tuple[str, int,
     if fmt not in ("csv", "json"):
         raise HTTPException(status_code=422, detail="Unknown format")
     rows: list[list] = []
+    truncated = False
     if report == "users":
-        chunk = db.query(User).order_by(User.id.asc()).limit(REPORT_LIMIT + 1).all()
-        for u in chunk[:REPORT_LIMIT]:
-            rows.append([u.id, u.username, mask_email(u.email or ""), bool(u.is_active)])
+        users_chunk = db.query(User).order_by(User.id.asc()).limit(REPORT_LIMIT + 1).all()
+        for u in users_chunk[:REPORT_LIMIT]:
+            rows.append([u.id, u.username, mask_email(str(u.email or "")), bool(u.is_active)])
         header = ["id", "username", "email_masked", "is_active"]
+        truncated = len(users_chunk) > REPORT_LIMIT
     elif report == "usage":
-        chunk = db.query(UsageLedgerEntry).order_by(UsageLedgerEntry.id.desc()).limit(REPORT_LIMIT + 1).all()
-        for e in chunk[:REPORT_LIMIT]:
+        usage_chunk = db.query(UsageLedgerEntry).order_by(UsageLedgerEntry.id.desc()).limit(REPORT_LIMIT + 1).all()
+        for e in usage_chunk[:REPORT_LIMIT]:
             rows.append([e.id, e.user_id, e.meter, e.delta, e.entry_type])
         header = ["id", "user_id", "meter", "delta", "type"]
+        truncated = len(usage_chunk) > REPORT_LIMIT
     else:
-        chunk = db.query(AuditLog).order_by(AuditLog.id.desc()).limit(REPORT_LIMIT + 1).all()
-        for a in chunk[:REPORT_LIMIT]:
+        audit_chunk = db.query(AuditLog).order_by(AuditLog.id.desc()).limit(REPORT_LIMIT + 1).all()
+        for a in audit_chunk[:REPORT_LIMIT]:
             rows.append([a.id, a.user_id, a.action])
         header = ["id", "user_id", "action"]
-    truncated = len(chunk) > REPORT_LIMIT
+        truncated = len(audit_chunk) > REPORT_LIMIT
     if fmt == "json":
         return json_rows(header, rows), len(rows), truncated
     return csv_text(header, rows), len(rows), truncated

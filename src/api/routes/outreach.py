@@ -59,7 +59,7 @@ class LinkedInOutreachRequest(BaseModel):
 @router.post("/generate")
 async def generate_outreach(request: OutreachRequest):
     """Generate personalized outreach messages."""
-    from fastapi import Depends, HTTPException
+    from fastapi import HTTPException
 
     from ...admin.pauses import PauseActive, require_unpaused_strict
     from ...db import create_session
