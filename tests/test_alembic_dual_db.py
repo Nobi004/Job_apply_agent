@@ -14,6 +14,31 @@ def test_domain_event_in_metadata():
     assert "domain_events" in Base.metadata.tables
 
 
+def test_all_deletion_swept_tables_registered():
+    # Every table the privacy-deletion sweep touches must be registered in
+    # Base.metadata via src.models alone (no reliance on route import order),
+    # otherwise create_all-based test DBs miss the table and deletion fails.
+    import src.models  # noqa: F401  (registration side effect is the point)
+    from src.models.base import Base
+
+    for table in (
+        "domain_events",
+        "resumes",
+        "refresh_tokens",
+        "email_otps",
+        "users",
+        "applications_v2",
+        "jobs_v2",
+        "user_job_states",
+        "support_cases",
+        "export_jobs",
+        "usage_operations",
+        "usage_ledger_entries",
+        "audit_logs",
+    ):
+        assert table in Base.metadata.tables, f"{table} not registered — import it in src/models/__init__.py"
+
+
 def test_001_initial_idempotent_sqlite(tmp_path):
     # 1) Static guard check: 001_canonical.py is the canonical root migration
     text = pathlib.Path("alembic/versions/001_canonical.py").read_text(encoding="utf-8")
