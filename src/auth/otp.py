@@ -73,6 +73,20 @@ def issue_otp(db, user_id: int, purpose: str) -> str:
     )
     if issued >= OTP_MAX_ISSUES_PER_DAY:
         raise CooldownActive("Daily OTP limit reached. Try again tomorrow.")
+    # Latest-code-wins: retire prior live codes for this purpose so verify()
+    # can never match a stale row while a newer code is outstanding.
+    for old in (
+        db.query(EmailOTP)
+        .filter(
+            EmailOTP.user_id == user_id,
+            EmailOTP.purpose == purpose,
+            EmailOTP.consumed_at.is_(None),
+            EmailOTP.expires_at > _now(),
+        )
+        .all()
+    ):
+        old.consumed_at = _now()
+    db.flush()
     code = f"{secrets.randbelow(1_000_000):06d}"
     db.add(
         EmailOTP(
