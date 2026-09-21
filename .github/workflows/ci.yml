@@ -198,6 +198,7 @@ jobs:
           uvicorn src.api.main:app --host 0.0.0.0 --port 8000 > /tmp/uvicorn-pg.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://localhost:8000/health && break; sleep 2; done
           curl -sf http://localhost:8000/health
+          pg_fail() { echo "PG-SMOKE FAIL at: $1"; echo "--- server log tail ---"; tail -60 /tmp/uvicorn-pg.log; exit 1; }
           # Register returns an access token for the still-unverified user, but
           # login (auth.py) and GET /resumes (require_verified in deps.py) both
           # 403 until the email is verified — so verify first via the app's own
@@ -206,8 +207,11 @@ jobs:
           # exists only at issue time (HMAC-hashed at rest), so after proving
           # the cooldown, wait it out, issue in-process (the exact call the
           # /auth/resend endpoint makes), and confirm via the real endpoint.
-          REG_TOKEN=$(curl -sf -X POST http://localhost:8000/auth/register -H "Content-Type: application/json" -d '{"email":"pg@test.com","username":"pg_test","password":"PGTest1234!xyz"}' | jq -r .access_token)
-          test -n "$REG_TOKEN" && test "$REG_TOKEN" != "null"
+          REG_OUT=$(curl -s -w "\n%{http_code}" -X POST http://localhost:8000/auth/register -H "Content-Type: application/json" -d '{"email":"pg@test.com","username":"pg_test","password":"PGTest1234!xyz"}')
+          REG_CODE=$(echo "$REG_OUT" | tail -n1)
+          test "$REG_CODE" = "201" || { echo "register -> $REG_CODE: $(echo "$REG_OUT" | head -n1)"; pg_fail register; }
+          REG_TOKEN=$(echo "$REG_OUT" | head -n1 | jq -r .access_token)
+          test -n "$REG_TOKEN" && test "$REG_TOKEN" != "null" || pg_fail register-token
           RESEND_STATUS=$(curl -s -o /dev/null -w "%{http_code}" -X POST http://localhost:8000/auth/resend -H "Authorization: Bearer $REG_TOKEN")
           test "$RESEND_STATUS" = "429"
           sleep 65
@@ -222,15 +226,15 @@ jobs:
           finally:
               db.close()
           ")
-          test -n "$OTP_CODE"
-          curl -sf -X POST http://localhost:8000/auth/verify -H "Content-Type: application/json" -H "Authorization: Bearer $REG_TOKEN" -d "{\"code\":\"$OTP_CODE\"}"
-          TOKEN=$(curl -sf -X POST http://localhost:8000/auth/login -H "Content-Type: application/json" -d '{"email":"pg@test.com","password":"PGTest1234!xyz"}' | jq -r .access_token)
-          echo "$TOKEN" | grep -q .
-          curl -sf -H "Authorization: Bearer $TOKEN" http://localhost:8000/resumes
+          test -n "$OTP_CODE" || pg_fail otp-issue
+          curl -sf -X POST http://localhost:8000/auth/verify -H "Content-Type: application/json" -H "Authorization: Bearer $REG_TOKEN" -d "{\"code\":\"$OTP_CODE\"}" || pg_fail verify
+          TOKEN=$(curl -sf -X POST http://localhost:8000/auth/login -H "Content-Type: application/json" -d '{"email":"pg@test.com","password":"PGTest1234!xyz"}' | jq -r .access_token) || pg_fail login
+          echo "$TOKEN" | grep -q . || pg_fail login-token
+          curl -sf -H "Authorization: Bearer $TOKEN" http://localhost:8000/resumes || pg_fail resume-list
           printf 'Jane Doe\njane@example.com\nSkills: Python, SQL\n' > /tmp/ci-resume.txt
-          RESUME_ID=$(curl -sf -X POST http://localhost:8000/resumes -H "Authorization: Bearer $TOKEN" -F "file=@/tmp/ci-resume.txt;type=text/plain" -F "label=CI Smoke" -F "role_tag=backend" | jq -r .id)
-          test -n "$RESUME_ID" && test "$RESUME_ID" != "null"
-          curl -sf -H "Authorization: Bearer $TOKEN" "http://localhost:8000/resumes/$RESUME_ID" | jq -e '.id'
+          RESUME_ID=$(curl -sf -X POST http://localhost:8000/resumes -H "Authorization: Bearer $TOKEN" -F "file=@/tmp/ci-resume.txt;type=text/plain" -F "label=CI Smoke" -F "role_tag=backend" | jq -r .id) || pg_fail resume-upload
+          test -n "$RESUME_ID" && test "$RESUME_ID" != "null" || pg_fail resume-id
+          curl -sf -H "Authorization: Bearer $TOKEN" "http://localhost:8000/resumes/$RESUME_ID" | jq -e '.id' || pg_fail resume-get
           # Representative application flow: seed one job in-process (jobs are
           # read-only scraped data with no public create endpoint), then create
           # an application linked to the uploaded resume and assert the link.
@@ -245,5 +249,5 @@ jobs:
           finally:
               db.close()
           ")
-          test -n "$JOB_ID"
-          curl -sf -X POST http://localhost:8000/applications -H "Content-Type: application/json" -H "Authorization: Bearer $TOKEN" -d "{\"job_id\":$JOB_ID,\"resume_id\":$RESUME_ID}" | jq -e ".source_resume_id == $RESUME_ID"
+          test -n "$JOB_ID" || pg_fail job-seed
+          curl -sf -X POST http://localhost:8000/applications -H "Content-Type: application/json" -H "Authorization: Bearer $TOKEN" -d "{\"job_id\":$JOB_ID,\"resume_id\":$RESUME_ID}" | jq -e ".source_resume_id == $RESUME_ID" || pg_fail application-create
