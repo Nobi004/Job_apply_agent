@@ -33,7 +33,9 @@ def _parse_local(text: str) -> Dict[str, Any]:
     email = EMAIL_RE.search(text)
     if email:
         result["contact"]["email"] = email.group(0)
-    phone = PHONE_RE.search(text)
+    phone = next((match for match in PHONE_RE.finditer(text)
+                  if 10 <= len(re.sub(r'\D', '', match.group(0))) <= 15
+                  and not re.fullmatch(r'\d{4}\s*[-–]\s*\d{4}', match.group(0).strip())), None)
     if phone:
         result["contact"]["phone"] = phone.group(0).strip()
     lines = [ln.strip() for ln in text.splitlines()]

@@ -641,10 +641,25 @@ export async function analyzeSkillGap(data: {
   candidate_skills: string[];
   job_description: string;
 }): Promise<SkillGapReport> {
-  return apiFetch<SkillGapReport>("/ats/skill-gap", {
+  const report = await apiFetch<{
+    matched_skills: { skill: string }[];
+    missing_skills: { skill: string }[];
+    partial_matches: { candidate_skill: string; job_skill: string }[];
+    learning_suggestions: { skill: string; name: string; priority: string; estimated_time: string }[];
+  }>("/ats/skill-gap", {
     method: "POST",
     body: JSON.stringify(data),
   });
+  return {
+    matched: report.matched_skills.map((item) => item.skill),
+    missing: report.missing_skills.map((item) => item.skill),
+    partial: report.partial_matches.map((item) => `${item.candidate_skill} → ${item.job_skill}`),
+    learning_suggestions: report.learning_suggestions.map((item) => ({
+      skill: item.skill,
+      reason: `${item.priority} priority · ${item.estimated_time}`,
+      resources: [item.name],
+    })),
+  };
 }
 
 // ── Policy ────────────────────────────────────────────────────────────
