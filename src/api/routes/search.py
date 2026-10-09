@@ -1,6 +1,7 @@
 """Search routes — manual search trigger, search run history, job actions, and metrics."""
 
 from datetime import datetime, timezone
+import os
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -275,6 +276,11 @@ def list_saved_jobs(
     for state in states:
         job = db.query(Job).filter_by(id=state.job_id).first()
         if job:
+            match_score = getattr(state, 'match_score', None)
+            if os.getenv('FREE_DEMO') == 'true':
+                from ..free_features import FreeJobScore
+                score = db.get(FreeJobScore, (user_id, job.id))
+                match_score = score.score if score else None
             result.append(
                 JobListItem(
                     id=job.id,
@@ -282,7 +288,7 @@ def list_saved_jobs(
                     company=job.company_name,
                     location=job.location,
                     url=job.url,
-                    match_score=getattr(state, "match_score", None),
+                    match_score=match_score,
                     saved=state.saved,
                     ignored=state.ignored,
                     opened=state.opened,

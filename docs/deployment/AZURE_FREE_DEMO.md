@@ -1,9 +1,11 @@
 # Azure Free F1 demo
 
-This deployment is an isolated, read-only demonstration with fictional data.
-It does not provide live job discovery, AI generation, account registration,
-uploads, Telegram, or background scheduling. Google OAuth is enabled; its callback
-must be authorized in Google Cloud before it can complete sign-in.
+This deployment provides free personal features for Google-authenticated users:
+profile updates, saved jobs, on-demand Remotive job search, resume uploads,
+local ATS/skill analysis, template-based interview preparation and Telegram.
+The public sample account remains read-only. Paid AI providers, paid scrapers,
+external storage, billing, automatic application submission and continuous
+background scheduling are not registered in this app.
 
 The backend runs `src.api.free_demo:app` on the existing Linux Free F1 plan.
 It creates a dedicated SQLite database at `/home/careeros-demo/demo.db`.
@@ -11,7 +13,7 @@ The frontend runs the built Next.js standalone server on the same Free F1 plan.
 No existing PostgreSQL database or user data is used.
 
 Demo credentials: `demo@example.com` / `CareerOS-Demo-2026!`.
-These credentials are public and the data is fictional. Do not enter personal data.
+These credentials are public and the data is fictional. Use Google sign-in for your own separate account.
 
 Backend app settings:
 
@@ -46,5 +48,23 @@ their trial expires; this demo does not promise indefinite availability.
 Do not upgrade the plan or attach paid services to maintain the zero-cost scope.
 Existing resources outside this demo retain their own billing and lifecycle.
 
-Validation: run `tests/test_free_demo.py`, verify `/health`, sign in through the
-frontend, inspect fictional `/jobs`, and verify `/search/now` returns HTTP 403.
+Resumes use persistent `/home/careeros-demo/data/resumes`, included in the existing
+F1 storage. Limits: 10 MB per file, 20 files and 50 MB per account, and 500 MB total
+resume storage. Exceeding a limit rejects uploads instead of allocating paid storage.
+Supported files: text-based PDF, DOCX and UTF-8 TXT. Image-only PDFs need external OCR
+and are rejected when no text can be extracted. Processing is local, with no AI API.
+
+Remotive attribution and original listing links are preserved. Its public feed is
+delayed 24 hours and cached globally for six hours. Search runs on demand; it does
+not run a paid scraper or a permanent worker. A temporarily unavailable source can
+use a cached feed; otherwise it returns an explicit error.
+
+Telegram uses the existing bot token. Run `scripts/configure_free_telegram.py`
+after deployment to register its authenticated webhook. The script refuses to
+replace a different existing webhook. Connection links are random, single-use,
+and expire after 15 minutes. Users must open Telegram and press Start themselves.
+Test/digest delivery is user-triggered, without paid broadcasting.
+
+Validation: run `tests/test_free_demo.py`, `tests/test_free_personal_features.py`
+and `tests/test_azure_demo_deployment.py`; verify personal persistence, local
+analysis, uploads, source availability and actual Telegram connection separately.

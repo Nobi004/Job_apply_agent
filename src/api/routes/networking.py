@@ -195,6 +195,7 @@ def generate_interview_prep(
     kit = engine.generate_prep_kit(
         company=data.get("company", ""),
         role=data.get("role", ""),
+        is_ai_role=any(term in data.get('role', '').lower() for term in ('machine learning', 'ai ', 'ml ', 'data scientist')),
     )
     behavioral = [q for q in kit.questions if q.category.value == "behavioral"]
     technical = [q for q in kit.questions if q.category.value == "technical"]
@@ -206,4 +207,7 @@ def generate_interview_prep(
         technical_topics=kit.technical_topics[:5],
         checklist_count=len(kit.preparation_checklist),
         tips_count=len(kit.day_of_tips),
+        questions=[{'question': q.question, 'category': q.category.value, 'answer_framework': q.answer_framework, 'key_points': q.key_points} for q in kit.questions],
+        checklist=kit.preparation_checklist,
+        day_of_tips=kit.day_of_tips,
     )

@@ -1,6 +1,7 @@
 """Text extraction from uploaded resume files with type validation."""
 
 import io
+import zipfile
 
 ALLOWED_MIME = {
     "application/pdf",
@@ -45,17 +46,35 @@ def extract_text(filename: str, raw: bytes, mime: str = "") -> str:
         }.get(ext, "application/octet-stream")
     _check_magic(filename, raw, mime)
     if mime == "text/plain":
-        text = raw.decode("utf-8", errors="strict")
+        try:
+            text = raw.decode('utf-8', errors='strict')
+        except UnicodeError:
+            raise UnsupportedType('Text resumes must use UTF-8 encoding') from None
     elif mime == "application/pdf":
         from pypdf import PdfReader
 
-        reader = PdfReader(io.BytesIO(raw))
-        text = "\n".join((page.extract_text() or "") for page in reader.pages)
+        try:
+            reader = PdfReader(io.BytesIO(raw))
+            if len(reader.pages) > 100:
+                raise UnsupportedType('Resume exceeds 100 pages')
+            text = '\n'.join((page.extract_text() or '') for page in reader.pages)
+        except UnsupportedType:
+            raise
+        except Exception:
+            raise UnsupportedType('PDF could not be read; upload an unencrypted text-based PDF') from None
     else:
         from docx import Document
 
-        doc = Document(io.BytesIO(raw))
-        text = "\n".join(p.text for p in doc.paragraphs)
+        try:
+            with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+                if sum(entry.file_size for entry in archive.infolist()) > 20 * 1024 * 1024:
+                    raise UnsupportedType('DOCX expanded size exceeds 20 MB')
+            doc = Document(io.BytesIO(raw))
+            text = '\n'.join(p.text for p in doc.paragraphs)
+        except UnsupportedType:
+            raise
+        except Exception:
+            raise UnsupportedType('DOCX could not be read') from None
     if not text.strip():
         raise EmptyDocument("no extractable text found")
     return text

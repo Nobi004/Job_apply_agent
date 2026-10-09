@@ -236,8 +236,8 @@ def get_secret(key: str, default: str = "") -> str:
 
 
 def get_data_dir() -> Path:
-    data_dir = BASE_DIR / "data"
-    data_dir.mkdir(exist_ok=True)
+    data_dir = Path('/home/careeros-demo/data') if os.getenv('FREE_DEMO') == 'true' else BASE_DIR / 'data'
+    data_dir.mkdir(parents=True, exist_ok=True)
     return data_dir
 
 

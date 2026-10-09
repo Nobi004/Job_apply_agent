@@ -50,8 +50,8 @@ def get_engine():
 
         if url.startswith("sqlite"):
             # SQLite: use check_same_thread=False for multi-threaded access
-            kwargs["connect_args"] = {"check_same_thread": False}
-            kwargs["poolclass"] = StaticPool
+            kwargs["connect_args"] = {"check_same_thread": False, "timeout": 30}
+            kwargs["poolclass"] = StaticPool if ':memory:' in url or url == 'sqlite://' else QueuePool
         else:
             # PostgreSQL/MySQL: use connection pooling
             pool_size = int(os.getenv("DB_POOL_SIZE", "5"))

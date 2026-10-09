@@ -370,6 +370,7 @@ export default function OutreachPage() {
               <h3 className="text-lg font-semibold text-white">
                 {prepResult.company} — {prepResult.role}
               </h3>
+              <p className="text-sm text-white/60">{prepResult.method}</p>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <div className="p-3 bg-white/5 rounded-lg text-center">
                   <p className="text-2xl font-bold text-white">{prepResult.behavioral_count}</p>
@@ -398,6 +399,14 @@ export default function OutreachPage() {
                   </div>
                 </div>
               )}
+              {prepResult.questions?.map((q: any, i: number) => (
+                <div key={i} className="p-3 bg-white/5 rounded-lg">
+                  <h4 className="font-medium text-white">{q.question}</h4>
+                  <p className="text-sm text-white/60 mt-1">{q.answer_framework}</p>
+                </div>
+              ))}
+              {prepResult.checklist?.length > 0 && <ul className="list-disc pl-5 text-sm text-white/70">{prepResult.checklist.map((item: string, i: number) => <li key={i}>{item}</li>)}</ul>}
+              {prepResult.day_of_tips?.length > 0 && <ul className="list-disc pl-5 text-sm text-white/70">{prepResult.day_of_tips.map((item: string, i: number) => <li key={i}>{item}</li>)}</ul>}
             </div>
           )}
 

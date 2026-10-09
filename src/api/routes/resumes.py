@@ -97,6 +97,8 @@ def _llm_client():
 
 def _parse_best_effort(text: str) -> dict:
     """Parse with cloud LLM when configured, else local regex (never raises)."""
+    if os.getenv('FREE_DEMO') == 'true':
+        return parse_resume_text(text, engine='local')
     try:
         client = _llm_client()
         if client is not None:
@@ -161,6 +163,18 @@ def upload_resume(
         response.status_code = 200
         return existing
 
+    if os.getenv('FREE_DEMO') == 'true':
+        import shutil
+        if db.query(Resume).filter_by(user_id=current_user.id).count() >= 20:
+            raise HTTPException(413, 'Free storage limit: keep at most 20 resumes. Remove an old resume before uploading another.')
+        DATA_ROOT.mkdir(parents=True, exist_ok=True)
+        user_bytes = sum(p.stat().st_size for p in (DATA_ROOT / str(current_user.id)).glob('*') if p.is_file())
+        all_bytes = sum(p.stat().st_size for p in DATA_ROOT.rglob('*') if p.is_file())
+        if user_bytes + len(raw) > 50 * 1024 * 1024 or all_bytes + len(raw) > 500 * 1024 * 1024:
+            raise HTTPException(413, 'Free storage capacity reached. Remove an old resume; paid storage will not be enabled.')
+        if shutil.disk_usage(DATA_ROOT).free < 50 * 1024 * 1024:
+            raise HTTPException(507, 'Free hosting storage is nearly full. No paid storage will be provisioned.')
+
     ext = "." + (file.filename or "bin").rsplit(".", 1)[-1].lower()
     parsed = _parse_best_effort(text)
     base_kwargs = dict(
@@ -174,7 +188,7 @@ def upload_resume(
         parse_source=parsed.get("parse_source", "local"),
     )
 
-    if get_settings().storage_backend == "r2":
+    if os.getenv('FREE_DEMO') != 'true' and get_settings().storage_backend == "r2":
         # DEP-007: R2 path — put object first, commit metadata, compensating
         # delete on DB failure (mirrors the local promote/commit guarantee).
         from ...storage.factory import get_storage_backend

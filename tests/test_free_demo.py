@@ -26,6 +26,7 @@ def client(monkeypatch):
     def database():
         with sessionmaker(bind=engine)() as session:
             yield session
+            session.commit()
 
     free_demo.app.dependency_overrides[get_db] = database
     try:
@@ -47,6 +48,8 @@ def test_demo_login_and_fictional_jobs(client):
 
 @pytest.mark.parametrize("path", ["/search/now", "/applications/1/generate-resume", "/resumes", "/profile", "/auth/register", "/telegram/send-digest"])
 def test_mutations_are_disabled(client, path):
+    response = client.post('/auth/login', json={'email': 'demo@example.com', 'password': 'CareerOS-Demo-2026!'})
+    client.headers['Authorization'] = 'Bearer ' + response.json()['access_token']
     assert client.post(path, json={}).status_code == 403
 
 

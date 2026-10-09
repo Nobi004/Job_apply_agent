@@ -55,7 +55,7 @@ jobs:
       - name: Install demo and test dependencies
         run: pip install -r requirements-demo.txt pytest httpx
       - name: Test demo restrictions and deployment guards
-        run: python -m pytest tests/test_free_demo.py tests/test_azure_demo_deployment.py --noconftest -q
+        run: python -m pytest tests/test_free_demo.py tests/test_free_personal_features.py tests/test_azure_demo_deployment.py --noconftest -q
       - name: Install frontend
         working-directory: frontend
         run: npm ci
@@ -107,3 +107,7 @@ jobs:
         env:
           RELEASE_SHA: ${{ needs.build.outputs.release }}
         run: python scripts/azure_demo_cicd.py --release "$RELEASE_SHA"
+      - name: Configure existing free Telegram bot
+        run: |
+          pip install requests==2.34.2
+          python scripts/configure_free_telegram.py

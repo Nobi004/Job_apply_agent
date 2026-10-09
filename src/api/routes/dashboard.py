@@ -3,6 +3,7 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy import func
 from sqlalchemy.orm import Session
+import os
 
 from ...models.application import Application, ApplicationStatus
 from ...models.job import Job
@@ -18,7 +19,13 @@ def get_dashboard_stats(
     db: Session = Depends(get_db),
 ):
     """Get dashboard overview statistics for current user."""
-    total_jobs = db.query(Job).count()
+    job_query = db.query(Job)
+    if os.getenv('FREE_DEMO') == 'true':
+        from ...models.user import User
+        from ...models.user_job_state import UserJobState
+        if db.get(User, user_id).email != 'demo@example.com':
+            job_query = job_query.join(UserJobState).filter(UserJobState.user_id == user_id, Job.source != 'demo')
+    total_jobs = job_query.count()
     total_applications = db.query(Application).filter(Application.user_id == user_id).count()
     total_contacts = db.query(Contact).filter(Contact.user_id == user_id).count()
     pending_followups = (
@@ -44,12 +51,17 @@ def get_dashboard_stats(
             status_counts[status.value] = count
 
     source_counts = {}
-    sources = db.query(Job.source, func.count(Job.id)).group_by(Job.source).all()
+    sources = job_query.with_entities(Job.source, func.count(Job.id)).group_by(Job.source).all()
     for source, count in sources:
         if source:
             source_counts[source] = count
 
-    avg_score_result = db.query(func.avg(Job.total_score)).scalar()
+    avg_score_result = job_query.with_entities(func.avg(Job.total_score)).scalar()
+    if os.getenv('FREE_DEMO') == 'true':
+        from ..free_features import FreeJobScore
+        from ...models.user import User
+        if db.get(User, user_id).email != 'demo@example.com':
+            avg_score_result = db.query(func.avg(FreeJobScore.score)).filter_by(user_id=user_id).scalar()
     avg_score = round(float(avg_score_result or 0), 1)
 
     conversion_rate = round(total_applications / total_jobs * 100, 1) if total_jobs > 0 else 0

@@ -335,9 +335,9 @@ export default function JobDetailPage() {
       {/* Score Breakdown */}
       <div className="glass p-6">
         <h2 className="text-lg font-semibold text-white mb-4">
-          Score Breakdown
+          {process.env.NEXT_PUBLIC_FREE_DEMO === 'true' ? 'Keyword match estimate' : 'Score Breakdown'}
         </h2>
-        <div className="space-y-3">
+        {process.env.NEXT_PUBLIC_FREE_DEMO === 'true' ? <p className="text-sm text-white/60">This free score measures how many of your listed skills occur in the job description. Without listed skills, 70 is a neutral starting value. It is not an interview prediction or a detailed fit assessment.</p> : <div className="space-y-3">
           <ScoreBar label="Role Fit" value={Math.round(job.role_fit)} />
           <ScoreBar label="Skill Fit" value={Math.round(job.skill_fit)} />
           <ScoreBar
@@ -366,7 +366,7 @@ export default function JobDetailPage() {
             label="Career Growth"
             value={Math.round(job.career_growth)}
           />
-        </div>
+        </div>}
       </div>
 
       {/* Description */}

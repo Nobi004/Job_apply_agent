@@ -89,3 +89,7 @@ class InterviewPrepResponse(BaseModel):
     technical_topics: List[str]
     checklist_count: int
     tips_count: int
+    questions: List[dict] = []
+    checklist: List[str] = []
+    day_of_tips: List[str] = []
+    method: str = 'Local preparation templates; no paid AI'

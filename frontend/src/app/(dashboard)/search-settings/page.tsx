@@ -17,6 +17,7 @@ import {
 import { Search, Clock, Play, CheckCircle, XCircle, Loader } from "lucide-react";
 
 export default function SearchSettingsPage() {
+  const freeMode = process.env.NEXT_PUBLIC_FREE_DEMO === 'true';
   const [settings, setSettings] = useState<SearchSettings | null>(null);
   const [runs, setRuns] = useState<SearchRun[]>([]);
   const [metrics, setMetrics] = useState<SearchMetrics | null>(null);
@@ -98,6 +99,7 @@ export default function SearchSettingsPage() {
       <div>
         <h1 className="text-2xl font-bold text-white">Search Settings</h1>
         <p className="text-white/40 text-sm">Configure your personalized job search</p>
+        {freeMode && <p className="text-sm text-white/60 mt-2">Free search uses Remotive remote listings, delayed by 24 hours. The public feed refreshes at most every six hours; keywords are matched locally. Use Search Now to run a search. Automatic schedules are unavailable on this free host.</p>}
       </div>
 
       {/* Schedule Settings */}
@@ -111,9 +113,11 @@ export default function SearchSettingsPage() {
               <label className="block text-xs text-white/50 mb-1.5">Frequency</label>
               <select
                 value={settings.frequency}
+                disabled={freeMode}
                 onChange={(e) => setSettings({ ...settings, frequency: e.target.value })}
                 className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-white text-sm focus:outline-none"
               >
+                {freeMode && <option value="manual">On demand (free)</option>}
                 <option value="daily">Daily</option>
                 <option value="every_2_days">Every 2 Days</option>
               </select>
@@ -122,6 +126,7 @@ export default function SearchSettingsPage() {
               <label className="block text-xs text-white/50 mb-1.5">Preferred Hour</label>
               <GlassInput
                 type="number"
+                disabled={freeMode}
                 min={0}
                 max={23}
                 value={settings.preferred_hour}
@@ -132,6 +137,7 @@ export default function SearchSettingsPage() {
               <label className="block text-xs text-white/50 mb-1.5">Timezone</label>
               <GlassInput
                 value={settings.timezone}
+                disabled={freeMode}
                 onChange={(e) => setSettings({ ...settings, timezone: e.target.value })}
                 placeholder="UTC"
               />

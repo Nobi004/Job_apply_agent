@@ -47,7 +47,7 @@ export default function GlassSidebar({ onLogout }: GlassSidebarProps) {
   const pathname = usePathname();
 
   return (
-    <aside className="glass-sm w-64 h-screen flex flex-col fixed left-0 top-0 z-40">
+    <aside className="glass-sm w-64 h-screen flex flex-col">
       {/* Logo */}
       <div className="p-6 border-b border-white/8">
         <h1 className="text-lg font-bold gradient-text">CareerOS</h1>

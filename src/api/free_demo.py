@@ -1,4 +1,4 @@
-"""Isolated, read-only Azure F1 demo. Never points at production data."""
+"""Isolated Azure F1 free app; the shared public account stays read-only."""
 
 import os
 import json
@@ -16,7 +16,8 @@ from ..models.job import Job
 from ..models.user import Subscription, User
 from .deps import require_verified
 from .middleware import SecurityHeadersMiddleware
-from .routes import auth, dashboard, health, jobs, profile, applications
+from .routes import auth, dashboard, health, jobs, profile, applications, ats, networking, resumes, search, policy, notifications
+from .free_features import router as free_features_router
 
 
 @asynccontextmanager
@@ -58,10 +59,23 @@ app.add_middleware(SecurityHeadersMiddleware)
 
 @app.middleware("http")
 async def demo_policy(request: Request, call_next):
-    # Only session operations can mutate this shared, fictional demo account.
+    # The public shared account stays read-only; personal accounts can use free features.
     allowed = {"/auth/login", "/auth/refresh", "/auth/logout"}
-    if request.method not in {"GET", "HEAD", "OPTIONS"} and request.url.path not in allowed:
-        return JSONResponse(status_code=403, content={"detail": "Read-only free demo: changes, live searches, AI, uploads and integrations are disabled."})
+    if request.method not in {"GET", "HEAD", "OPTIONS"} and request.url.path not in allowed | {'/telegram/webhook'}:
+        from ..auth import decode_access_token
+        token = request.headers.get('authorization', '').removeprefix('Bearer ') or request.cookies.get('careeros_at', '')
+        payload = decode_access_token(token) if token else None
+        if payload:
+            from .deps import get_db
+            dependency = app.dependency_overrides.get(get_db, get_db)
+            generator = dependency()
+            db = next(generator)
+            try:
+                user = db.query(User).filter_by(id=int(payload.get('sub', 0))).first()
+                if user and user.email == 'demo@example.com':
+                    return JSONResponse(status_code=403, content={'detail': 'The public demo account is read-only. Sign in with Google to use free personal features.'})
+            finally:
+                generator.close()
     return await call_next(request)
 
 
@@ -79,10 +93,23 @@ for route in auth.router.routes:
     if route.path in {"/auth/login", "/auth/refresh", "/auth/logout", "/auth/me", "/auth/google/login", "/auth/google/callback"}:
         session_router.routes.append(route)
 app.include_router(session_router)
-for router in (dashboard.router, jobs.router, profile.router, applications.router):
+app.include_router(free_features_router)
+free_search = APIRouter()
+for route in search.router.routes:
+    if route.path != '/search/now' and 'scheduler' not in route.path:
+        free_search.routes.append(route)
+free_applications = APIRouter()
+for route in applications.router.routes:
+    if route.path in {'/applications', '/applications/{app_id}', '/applications/{app_id}/status', '/applications/{app_id}/events', '/applications/recommend-resume', '/applications/analytics/outcomes'}:
+        free_applications.routes.append(route)
+free_notifications = APIRouter()
+for route in notifications.router.routes:
+    if route.path != '/notifications/test':
+        free_notifications.routes.append(route)
+for router in (dashboard.router, jobs.router, profile.router, free_applications, ats.router, networking.router, resumes.router, free_search, policy.router, free_notifications):
     app.include_router(router, dependencies=[Depends(require_verified)])
 
 
 @app.api_route("/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
 def unavailable(path: str):
-    return JSONResponse(status_code=403, content={"detail": "This feature is disabled in the free demo."})
+    return JSONResponse(status_code=403, content={"detail": "This endpoint is not available in free mode; no paid services are enabled."})

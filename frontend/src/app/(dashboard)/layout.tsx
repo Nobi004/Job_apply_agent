@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import GlassSidebar from "@/components/ui/GlassSidebar";
 import ErrorBoundary from "@/components/ui/ErrorBoundary";
@@ -14,7 +14,9 @@ export default function DashboardLayout({
 }) {
   const { user, loading, logout } = useAuth();
   const router = useRouter();
+  const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  useEffect(() => { setSidebarOpen(false); }, [pathname]);
 
   useEffect(() => {
     if (!loading && !user) {
@@ -40,6 +42,7 @@ export default function DashboardLayout({
       {/* Mobile menu toggle */}
       <button
         onClick={() => setSidebarOpen(!sidebarOpen)}
+        aria-label={sidebarOpen ? 'Close navigation' : 'Open navigation'}
         className="fixed top-4 left-4 z-50 glass-sm p-2 rounded-xl lg:hidden"
       >
         {sidebarOpen ? (
@@ -60,7 +63,7 @@ export default function DashboardLayout({
       {/* Sidebar */}
       <div
         className={`
-          fixed left-0 top-0 z-40 h-screen
+          fixed left-0 top-0 z-40 h-screen w-64
           transition-transform duration-300
           lg:translate-x-0
           ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
@@ -81,7 +84,7 @@ export default function DashboardLayout({
           </div>
 
           <div className="flex items-center gap-4">
-            <button className="glass-sm p-2 rounded-xl hover:bg-white/12 transition-colors relative">
+            <button onClick={() => router.push('/settings')} aria-label="Notification settings" className="glass-sm p-2 rounded-xl hover:bg-white/12 transition-colors relative">
               <Bell size={18} className="text-white/60" />
               <span className="absolute top-1 right-1 w-2 h-2 bg-accent-red rounded-full" />
             </button>

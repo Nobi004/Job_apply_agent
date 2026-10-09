@@ -1,6 +1,7 @@
 """Profile routes — CRUD for candidate profile, skills, experience, preferences."""
 
 from typing import List
+import os
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
@@ -63,6 +64,9 @@ def _get_search_preferences(db: Session, user_id: int) -> SearchPreferences:
         prefs = SearchPreferences(user_id=user_id)
         db.add(prefs)
         db.flush()
+    if os.getenv('FREE_DEMO') == 'true':
+        prefs.frequency = 'manual'
+        prefs.next_run_at = None
     return prefs
 
 
@@ -277,6 +281,10 @@ def update_search_settings(
     update_data = data.model_dump(exclude_unset=True)
     for field, value in update_data.items():
         setattr(prefs, field, value)
+
+    if os.getenv('FREE_DEMO') == 'true':
+        prefs.frequency = 'manual'
+        prefs.next_run_at = None
 
     db.flush()
     db.refresh(prefs)
