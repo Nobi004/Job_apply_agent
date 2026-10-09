@@ -296,7 +296,7 @@ class SkillGapAnalyzer:
             category = self._categorize_skill(skill_lower)
 
             # Exact match
-            if skill_lower in candidate_lower or any(skill_lower in c for c in candidate_lower):
+            if skill_lower in candidate_lower or any(re.search(r'(?<!\w)' + re.escape(skill_lower) + r'(?!\w)', c) for c in candidate_lower):
                 prof = proficiency_map.get(skill_lower, "") if proficiency_map else ""
                 in_resume = skill_lower in resume_lower
                 matched.append(
@@ -397,7 +397,7 @@ class SkillGapAnalyzer:
         # Check all taxonomy categories
         for category, skill_list in _SKILL_CATEGORIES.items():
             for skill in skill_list:
-                if skill in text_lower:
+                if re.search(r'(?<!\w)' + re.escape(skill) + r'(?!\w)', text_lower):
                     skills.append(skill)
 
         # Also extract capitalized terms that look like technologies
