@@ -80,6 +80,11 @@ def test_offline_analysis_and_real_interview_content(personal, monkeypatch):
     assert response.json()['source'] == 'fallback'
     gap = api.post('/ats/skill-gap', headers=headers[0], json={'candidate_skills': ['Python'], 'job_description': 'Python SQL developer'})
     assert gap.status_code == 200, gap.text
+    assert 'r' not in [item['skill'] for item in gap.json()['missing_skills']]
+    inline = api.post('/ats/scan', headers=headers[0], json={'resume_text': 'Test Candidate\nSkills: Python, SQL\nExperience\nEngineer 2022-2025'})
+    assert 'No skills section detected' not in inline.json()['content_issues']
+    from src.resume.parser import _parse_local
+    assert 'phone' not in _parse_local('Test Candidate\nEngineer 2022-2025')['contact']
     prep = api.post('/networking/interview-prep', headers=headers[0], json={'company': 'Fixture Co', 'role': 'Software Engineer'})
     assert prep.status_code == 200, prep.text
     assert prep.json()['questions'] and prep.json()['checklist'] and prep.json()['day_of_tips']
