@@ -198,57 +198,22 @@ export default function ResumePage() {
                 </div>
               </div>
 
-              {/* Section scores */}
               {scanResult.sections.length > 0 && (
                 <div>
-                  <h4 className="text-sm font-medium text-white/60 mb-3">
-                    Section Scores
-                  </h4>
-                  <div className="space-y-2">
-                    {scanResult.sections.map((sec, i) => (
-                      <div key={i} className="flex items-center gap-3">
-                        <span className="text-sm text-white/50 w-32 shrink-0">
-                          {sec.name}
-                        </span>
-                        <div className="flex-1 h-2 rounded-full bg-white/5 overflow-hidden">
-                          <div
-                            className={`h-full rounded-full transition-all duration-500 ${
-                              sec.score >= 70
-                                ? "bg-accent-green"
-                                : sec.score >= 40
-                                  ? "bg-accent-amber"
-                                  : "bg-red-400"
-                            }`}
-                            style={{ width: `${Math.min(sec.score, 100)}%` }}
-                          />
-                        </div>
-                        <span className="text-sm text-white/40 w-8 text-right">
-                          {sec.score}
-                        </span>
-                        {sec.issues.length > 0 && (
-                          <span className="text-xs text-accent-amber">
-                            {sec.issues.length} issues
-                          </span>
-                        )}
-                      </div>
-                    ))}
+                  <h4 className="text-sm font-medium text-white/60 mb-3">Detected Sections</h4>
+                  <div className="flex flex-wrap gap-2">
+                    {scanResult.sections.map((sec, i) => <GlassBadge key={i} variant="success">{sec.name}</GlassBadge>)}
                   </div>
                 </div>
               )}
-
               {/* Keywords */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <h4 className="text-sm font-medium text-white/60 mb-2 flex items-center gap-1">
                     <CheckCircle size={14} className="text-accent-green" />
-                    Found Keywords ({scanResult.keywords.found.length})
+                    Matched Keywords ({scanResult.keywords.found_count})
                   </h4>
                   <div className="flex flex-wrap gap-1.5">
-                    {scanResult.keywords.found.map((kw, i) => (
-                      <GlassBadge key={i} variant="success">
-                        {kw}
-                      </GlassBadge>
-                    ))}
                   </div>
                 </div>
                 <div>

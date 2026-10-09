@@ -602,8 +602,8 @@ export async function recordOutcome(
 // ── ATS / Resume ──────────────────────────────────────────────────────
 export interface ATSScanResult {
   overall_score: number;
-  sections: { name: string; score: number; issues: string[] }[];
-  keywords: { found: string[]; missing: string[] };
+  sections: { name: string }[];
+  keywords: { found_count: number; missing: string[] };
   formatting_issues: string[];
   recommendations: string[];
 }
@@ -620,10 +620,25 @@ export async function scanResume(data: {
   job_description?: string;
   candidate_skills?: string[];
 }): Promise<ATSScanResult> {
-  return apiFetch<ATSScanResult>("/ats/scan", {
+  const report = await apiFetch<{
+    overall_score: number;
+    sections_found: string[];
+    sections_missing: string[];
+    keyword_matches: number;
+    keyword_gaps: string[];
+    formatting_issues: string[];
+    content_issues: string[];
+  }>("/ats/scan", {
     method: "POST",
     body: JSON.stringify(data),
   });
+  return {
+    overall_score: report.overall_score,
+    sections: report.sections_found.map((name) => ({ name })),
+    keywords: { found_count: report.keyword_matches, missing: report.keyword_gaps },
+    formatting_issues: report.formatting_issues,
+    recommendations: [...report.content_issues, ...report.sections_missing.map((name) => `Consider adding a ${name} section`)],
+  };
 }
 
 export async function optimizeResume(data: {
