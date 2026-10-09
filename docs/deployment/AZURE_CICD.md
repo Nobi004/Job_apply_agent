@@ -18,7 +18,7 @@ This gates the limited demo's supported behavior, not the full product. Intentio
 
 ## Access
 
-Entra application `careeros-github-demo` trusts only `repo:Nobi004/Job_apply_agent:environment:azure-demo`. The GitHub environment permits only branch `codex/azure-free-demo`.
+Entra application `careeros-github-demo` trusts only `repo:Nobi004@148976917/Job_apply_agent@1345482141:environment:azure-demo`, the repository's actual ID-qualified OIDC subject. The GitHub environment permits only branch `codex/azure-free-demo`.
 
 Its service principal has Website Contributor on `careeros` and `careeros-demo-ui-nobi`, and Reader on their existing F1 plan. It has no subscription-wide role. GitHub environment variables contain AZURE_CLIENT_ID, AZURE_TENANT_ID and AZURE_SUBSCRIPTION_ID, which are identifiers, not credentials. Application secrets remain in Azure app settings; CI does not synchronize or print them.
 
@@ -33,3 +33,11 @@ To rollback, dispatch the workflow on the Azure branch and enter a previous **fu
 Release identity endpoints: `/demo/release` on the backend and `/demo-release.json` on the frontend. These expose only the non-secret Git commit SHA.
 
 For local read-only verification: `python scripts/azure_demo_cicd.py --verify-only --release <sha>`.
+
+## Verified deployment
+
+The first complete successful run is [37975834703](https://github.com/Nobi004/Job_apply_agent/actions/runs/37975834703), deploying commit `9683a27d18fd105a60a5404d2a09deecc7d16591`. Both build and deploy jobs passed. All 23 targeted tests passed, alongside frontend lint, TypeScript and build checks. Azure recorded successful deployments for both apps; a separate local read-only smoke run verified the matching live revisions, database/API health, proxy, demo login and authenticated jobs read.
+
+Earlier runs caught and blocked an artifact-upload configuration error and an OIDC subject mismatch before deployment. Both were corrected. Manual workflow dispatch was also accepted; its redundant queued run was cancelled to avoid deploying the same release twice.
+
+Documentation-only commits with `[skip ci]` do not deploy; the release endpoints intentionally retain the last deployed code revision.
