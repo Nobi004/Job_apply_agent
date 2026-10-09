@@ -101,7 +101,7 @@ def search_now(user: User = Depends(private_user), db: Session = Depends(get_db)
     profile = db.query(CandidateProfile).filter_by(user_id=user.id).first()
     prefs = db.query(SearchPreferences).filter_by(user_id=user.id).first()
     if prefs is None:
-        prefs = SearchPreferences(user_id=user.id)
+        prefs = SearchPreferences(user_id=user.id, frequency='manual')
         db.add(prefs)
     terms = [t.strip().lower() for t in (prefs.keywords or (profile.title if profile else '') or '').split(',') if t.strip()]
     skills = [s.name.lower() for s in profile.skills] if profile else []
@@ -121,7 +121,7 @@ def search_now(user: User = Depends(private_user), db: Session = Depends(get_db)
                     jobs_after_dedup=len(rows), jobs_after_history_filter=len(ranked), jobs_matched=0)
     db.add(run)
     repo = JobRepository(db)
-    for score, item, description in ranked[:min(prefs.max_results_per_search or 10, 30)]:
+    for score, item, description in ranked[:max(1, min(prefs.max_results_per_search or 10, 30))]:
         url = item.get('url', '')
         if not url.startswith('https://remotive.com/'):
             continue
@@ -139,10 +139,11 @@ def search_now(user: User = Depends(private_user), db: Session = Depends(get_db)
     now = datetime.now(timezone.utc)
     run.completed_at = now
     run.duration_ms = int((now - run.started_at).total_seconds() * 1000)
+    prefs.frequency = 'manual'
     prefs.last_run_at, prefs.next_run_at = now, None
     db.commit()
     notification_note = ''
-    telegram = db.query(UserTelegramConfig).filter_by(user_id=user.id, connected=True, notifications_enabled=True).first()
+    telegram = db.query(UserTelegramConfig).filter_by(user_id=user.id, connected=True, notifications_enabled=True, digest_enabled=True).first()
     if telegram and run.jobs_matched:
         try:
             telegram_digest(user, db)
