@@ -484,7 +484,12 @@ def google_login(request: Request):
         raise HTTPException(status_code=501, detail="Google login is not configured")
     state, nonce, verifier = create_state_token()
     url = build_authorize_url(client_id, redirect_uri, state, nonce, _code_challenge(verifier))
-    return RedirectResponse(url=url, status_code=302)
+    redirect = RedirectResponse(url=url, status_code=302)
+    redirect.set_cookie(
+        "careeros_oauth_state", state, max_age=600, httponly=True,
+        secure=_cookie_secure(), samesite="lax", path="/",
+    )
+    return redirect
 
 
 @router.get("/google/callback")
@@ -502,6 +507,9 @@ def google_callback(request: Request, response: Response, db: Session = Depends(
     frontend_url = os.getenv("FRONTEND_URL", "http://localhost:3000").rstrip("/")
     params = request.query_params
     state, code = params.get("state", ""), params.get("code", "")
+    browser_state = request.cookies.get("careeros_oauth_state", "")
+    if not state or not browser_state or not secrets.compare_digest(state, browser_state):
+        raise HTTPException(status_code=400, detail="Invalid OAuth state")
     state_payload = decode_access_token(state) if state else None
     if (
         not state_payload
@@ -563,6 +571,7 @@ def google_callback(request: Request, response: Response, db: Session = Depends(
     _audit(db, user.id, "auth.google_login", client_ip)
     db.commit()
     redirect = RedirectResponse(url=f"{frontend_url}/", status_code=302)
+    redirect.delete_cookie("careeros_oauth_state", path="/", secure=_cookie_secure(), httponly=True, samesite="lax")
     for value in response.headers.getlist("set-cookie"):
         redirect.headers.append("set-cookie", value)
     return redirect

@@ -1,0 +1,95 @@
+"""Deploy only existing F1 demo apps, then verify the packaged release.
+
+Uses Azure CLI's current login; never changes plans, secrets, or database data.
+"""
+
+import argparse
+import json
+import subprocess
+import time
+import urllib.request
+from pathlib import Path
+
+GROUP = 'careeros-free-demo'
+BACKEND = 'careeros'
+FRONTEND = 'careeros-demo-ui-nobi'
+API = 'https://careeros-e2f4hhbeh5feefem.indiasouthcentral-01.azurewebsites.net'
+UI = 'https://careeros-demo-ui-nobi.azurewebsites.net'
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def az(*args):
+    result = subprocess.run(['az', *args, '-o', 'json'], capture_output=True, text=True)
+    if result.returncode:
+        # Azure responses may contain application settings; do not dump them.
+        raise RuntimeError(f'Azure operation failed: {args[:3]}')
+    return json.loads(result.stdout) if result.stdout.strip() else None
+
+
+def validate(app, plan, settings, backend=False):
+    if plan.get('sku', {}).get('name') != 'F1':
+        raise RuntimeError('Refusing deployment: hosting plan must be Free F1')
+    if not app.get('httpsOnly'):
+        raise RuntimeError('Refusing deployment: HTTPS is required')
+    if backend:
+        expected = {
+            'FREE_DEMO': 'true', 'BILLING_ENABLED': 'false',
+            'DATABASE_URL': 'sqlite:////home/careeros-demo/demo.db',
+        }
+        if any(settings.get(k) != v for k, v in expected.items()):
+            raise RuntimeError('Refusing deployment: demo safety settings do not match')
+
+
+def request(url, data=None, token=None):
+    headers = {'Content-Type': 'application/json', 'Cache-Control': 'no-cache'}
+    if token:
+        headers['Authorization'] = f'Bearer {token}'
+    req = urllib.request.Request(url, data=json.dumps(data).encode() if data else None, headers=headers)
+    with urllib.request.urlopen(req, timeout=30) as response:
+        return json.load(response)
+
+
+def verify(release):
+    deadline = time.monotonic() + 600
+    while time.monotonic() < deadline:
+        try:
+            assert request(API + '/demo/release')['sha'] == release
+            assert request(UI + '/demo-release.json')['sha'] == release
+            assert request(API + '/health')['status'] == 'ok'
+            assert request(UI + '/api/health')['status'] == 'ok'
+            token = request(UI + '/api/auth/login', {
+                'email': 'demo@example.com', 'password': 'CareerOS-Demo-2026!',
+            })['access_token']
+            request(UI + '/api/jobs', token=token)
+            print(f'Verified backend, frontend, database, proxy, login and jobs for {release}')
+            return
+        except (AssertionError, KeyError, OSError, ValueError):
+            time.sleep(15)
+    raise RuntimeError('Deployment did not pass release and smoke checks within 10 minutes')
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--release', required=True)
+    parser.add_argument('--verify-only', action='store_true')
+    args = parser.parse_args()
+    if not args.verify_only:
+        # Validate both apps before touching either deployment.
+        for name in (BACKEND, FRONTEND):
+            app = az('webapp', 'show', '-g', GROUP, '-n', name)
+            plan = az('appservice', 'plan', 'show', '--ids', app['serverFarmId'])
+            settings = {item['name']: item['value'] for item in az(
+                'webapp', 'config', 'appsettings', 'list', '-g', GROUP, '-n', name)}
+            validate(app, plan, settings, backend=name == BACKEND)
+        for name, archive in ((BACKEND, 'backend.zip'), (FRONTEND, 'frontend.zip')):
+            path = ROOT / '.azure-deploy' / archive
+            if not path.exists():
+                raise RuntimeError(f'Missing artifact: {archive}')
+            az('webapp', 'deploy', '-g', GROUP, '-n', name, '--src-path', str(path),
+               '--type', 'zip', '--async', 'false', '--track-status', 'false', '--timeout', '600000')
+            print(f'Uploaded {archive}')
+    verify(args.release)
+
+
+if __name__ == '__main__':
+    main()
