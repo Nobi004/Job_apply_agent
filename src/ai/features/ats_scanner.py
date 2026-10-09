@@ -226,18 +226,19 @@ class ATSScanner:
 
         for i, line in enumerate(lines):
             stripped = line.strip()
-            if not stripped or len(stripped) > 60:
+            header, separator, inline_content = stripped.partition(':')
+            if not stripped or len(header) > 60:
                 continue
 
             for section_name, patterns in _SECTION_PATTERNS.items():
                 for pat in patterns:
-                    if re.match(pat, stripped, re.I):
+                    if re.match(pat, header.strip(), re.I):
                         # Collect content until next section header
-                        content_lines = []
+                        content_lines = [inline_content.strip()] if separator and inline_content.strip() else []
                         for j in range(i + 1, min(i + 50, len(lines))):
                             next_stripped = lines[j].strip()
                             if next_stripped and any(
-                                re.match(p, next_stripped, re.I) for pats in _SECTION_PATTERNS.values() for p in pats
+                                re.match(p, next_stripped.partition(':')[0].strip(), re.I) for pats in _SECTION_PATTERNS.values() for p in pats
                             ):
                                 break
                             if next_stripped:
