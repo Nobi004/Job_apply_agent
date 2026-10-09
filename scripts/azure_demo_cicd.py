@@ -8,6 +8,7 @@ import json
 import subprocess
 import time
 import urllib.request
+import zipfile
 from pathlib import Path
 
 GROUP = 'careeros-free-demo'
@@ -49,21 +50,42 @@ def request(url, data=None, token=None):
         return json.load(response)
 
 
+def validate_artifacts(release):
+    for name, manifest, required in (
+        ('backend.zip', 'demo-release.json', 'src/api/free_demo.py'),
+        ('frontend.zip', 'public/demo-release.json', 'server.js'),
+    ):
+        path = ROOT / '.azure-deploy' / name
+        if not path.exists():
+            raise RuntimeError(f'Missing artifact: {name}')
+        with zipfile.ZipFile(path) as archive:
+            if required not in archive.namelist():
+                raise RuntimeError(f'Invalid demo package: {name}')
+            if json.loads(archive.read(manifest))['sha'] != release:
+                raise RuntimeError(f'Wrong release in {name}')
+            if any(Path(entry).name.startswith('.env') for entry in archive.namelist()):
+                raise RuntimeError(f'Environment file in {name}')
+
+
 def verify(release):
     deadline = time.monotonic() + 600
     while time.monotonic() < deadline:
         try:
-            assert request(API + '/demo/release')['sha'] == release
-            assert request(UI + '/demo-release.json')['sha'] == release
-            assert request(API + '/health')['status'] == 'ok'
-            assert request(UI + '/api/health')['status'] == 'ok'
+            if request(API + '/demo/release')['sha'] != release:
+                raise ValueError('Backend release mismatch')
+            if request(UI + '/demo-release.json')['sha'] != release:
+                raise ValueError('Frontend release mismatch')
+            if request(API + '/health')['status'] != 'ok':
+                raise ValueError('Backend unhealthy')
+            if request(UI + '/api/health')['status'] != 'ok':
+                raise ValueError('Frontend proxy unhealthy')
             token = request(UI + '/api/auth/login', {
                 'email': 'demo@example.com', 'password': 'CareerOS-Demo-2026!',
             })['access_token']
             request(UI + '/api/jobs', token=token)
             print(f'Verified backend, frontend, database, proxy, login and jobs for {release}')
             return
-        except (AssertionError, KeyError, OSError, ValueError):
+        except (KeyError, OSError, ValueError):
             time.sleep(15)
     raise RuntimeError('Deployment did not pass release and smoke checks within 10 minutes')
 
@@ -74,6 +96,7 @@ def main():
     parser.add_argument('--verify-only', action='store_true')
     args = parser.parse_args()
     if not args.verify_only:
+        validate_artifacts(args.release)
         # Validate both apps before touching either deployment.
         for name in (BACKEND, FRONTEND):
             app = az('webapp', 'show', '-g', GROUP, '-n', name)
@@ -83,8 +106,6 @@ def main():
             validate(app, plan, settings, backend=name == BACKEND)
         for name, archive in ((BACKEND, 'backend.zip'), (FRONTEND, 'frontend.zip')):
             path = ROOT / '.azure-deploy' / archive
-            if not path.exists():
-                raise RuntimeError(f'Missing artifact: {archive}')
             az('webapp', 'deploy', '-g', GROUP, '-n', name, '--src-path', str(path),
                '--type', 'zip', '--async', 'false', '--track-status', 'false', '--timeout', '600000')
             print(f'Uploaded {archive}')

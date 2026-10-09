@@ -1,6 +1,8 @@
 """Behavioral guards prevent deploying to paid plans or a production database."""
 
 import importlib.util
+import json
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -31,3 +33,26 @@ def test_unsafe_runtime_refused(key, value):
 def test_http_refused():
     with pytest.raises(RuntimeError):
         deploy.validate({'httpsOnly': False}, {'sku': {'name': 'F1'}}, SAFE)
+
+
+@pytest.mark.parametrize('problem', [None, 'missing', 'wrong-release', 'environment-file'])
+def test_artifact_checks_before_deployment(tmp_path, monkeypatch, problem):
+    monkeypatch.setattr(deploy, 'ROOT', tmp_path)
+    output = tmp_path / '.azure-deploy'
+    output.mkdir()
+    for name, manifest, required in (
+        ('backend.zip', 'demo-release.json', 'src/api/free_demo.py'),
+        ('frontend.zip', 'public/demo-release.json', 'server.js'),
+    ):
+        if problem == 'missing' and name == 'frontend.zip':
+            continue
+        with zipfile.ZipFile(output / name, 'w') as archive:
+            archive.writestr(required, 'placeholder')
+            archive.writestr(manifest, json.dumps({'sha': 'old' if problem == 'wrong-release' else 'test'}))
+            if problem == 'environment-file':
+                archive.writestr('.env.production', 'secret-placeholder')
+    if problem:
+        with pytest.raises(RuntimeError):
+            deploy.validate_artifacts('test')
+    else:
+        deploy.validate_artifacts('test')
