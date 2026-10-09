@@ -76,6 +76,7 @@ jobs:
         with:
           name: azure-demo-${{ github.run_id }}
           path: .azure-deploy/*.zip
+          include-hidden-files: true
           retention-days: 7
           if-no-files-found: error
 
