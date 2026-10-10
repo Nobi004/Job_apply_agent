@@ -69,24 +69,24 @@ export default function ResumesPage() {
 
   return (
     <>
-      <h2 className="text-xl font-semibold text-ink mb-6">Resume library</h2>
+      <h2 className="text-xl font-semibold text-white mb-6">Resume library</h2>
 
       <div className="glass p-6 mb-6 space-y-4">
-        <h3 className="text-sm font-semibold text-muted">Upload a resume (PDF, DOCX, TXT — max 10 MB)</h3>
+        <h3 className="text-sm font-semibold text-white/70">Upload a resume (PDF, DOCX, TXT — max 10 MB)</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <input
             type="text"
             placeholder="Label (e.g. Backend 2026)"
             value={label}
             onChange={(e) => setLabel(e.target.value)}
-            className="px-4 py-3 bg-ink/5 border border-ink/10 rounded-lg text-ink placeholder-white/20 focus:outline-none focus:border-accent-blue/50 transition-colors"
+            className="px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white placeholder-white/20 focus:outline-none focus:border-accent-blue/50 transition-colors"
           />
           <input
             type="text"
             placeholder="Target role (e.g. backend)"
             value={roleTag}
             onChange={(e) => setRoleTag(e.target.value)}
-            className="px-4 py-3 bg-ink/5 border border-ink/10 rounded-lg text-ink placeholder-white/20 focus:outline-none focus:border-accent-blue/50 transition-colors"
+            className="px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white placeholder-white/20 focus:outline-none focus:border-accent-blue/50 transition-colors"
           />
         </div>
         <input
@@ -94,7 +94,7 @@ export default function ResumesPage() {
           accept=".pdf,.docx,.txt"
           disabled={busy}
           onChange={handleFile}
-          className="block w-full text-sm text-muted file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-ink/10 file:text-ink hover:file:bg-ink/10 transition-colors"
+          className="block w-full text-sm text-white/60 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-white/10 file:text-white hover:file:bg-white/15 transition-colors"
         />
         {error && <p className="text-red-400 text-sm">{error}</p>}
       </div>
@@ -106,7 +106,7 @@ export default function ResumesPage() {
               <div className="flex items-center gap-2">
                 <Link
                   href={`/resumes/${r.id}`}
-                  className="text-ink font-medium hover:text-accent-blue transition-colors truncate"
+                  className="text-white font-medium hover:text-accent-blue transition-colors truncate"
                 >
                   {r.label || r.original_filename || `Resume ${r.id}`}
                 </Link>
@@ -116,7 +116,7 @@ export default function ResumesPage() {
                   </span>
                 )}
               </div>
-              <p className="text-muted text-xs mt-1">
+              <p className="text-white/40 text-xs mt-1">
                 {r.role_tag} · {r.parse_source}
                 {r.ats_last_score != null ? ` · ATS ${Math.round(r.ats_last_score)}` : ""}
               </p>
@@ -125,14 +125,14 @@ export default function ResumesPage() {
               {!r.is_primary && (
                 <button
                   onClick={() => handlePrimary(r.id)}
-                  className="text-xs px-3 py-1.5 rounded-lg bg-ink/5 text-muted hover:bg-ink/10 transition-colors"
+                  className="text-xs px-3 py-1.5 rounded-lg bg-white/5 text-white/60 hover:bg-white/10 transition-colors"
                 >
                   Make primary
                 </button>
               )}
               <button
                 onClick={() => handleDelete(r.id)}
-                className="text-xs px-3 py-1.5 rounded-lg bg-ink/5 text-red-400 hover:bg-ink/10 transition-colors"
+                className="text-xs px-3 py-1.5 rounded-lg bg-white/5 text-red-400 hover:bg-white/10 transition-colors"
               >
                 Delete
               </button>
@@ -140,7 +140,7 @@ export default function ResumesPage() {
           </div>
         ))}
         {resumes.length === 0 && (
-          <p className="text-muted text-sm">No resumes yet — upload your first above.</p>
+          <p className="text-white/30 text-sm">No resumes yet — upload your first above.</p>
         )}
       </div>
     </>

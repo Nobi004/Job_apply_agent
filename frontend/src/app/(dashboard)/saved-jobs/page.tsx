@@ -39,8 +39,8 @@ export default function SavedJobsPage() {
   return (
     <div className="space-y-6 animate-fade-in">
       <div>
-        <h1 className="text-2xl font-bold text-ink">Saved Jobs</h1>
-        <p className="text-muted text-sm">{jobs.length} saved jobs</p>
+        <h1 className="text-2xl font-bold text-white">Saved Jobs</h1>
+        <p className="text-white/40 text-sm">{jobs.length} saved jobs</p>
       </div>
 
       {loading ? (
@@ -88,10 +88,10 @@ export default function SavedJobsPage() {
               />
               <button
                 onClick={() => handleUnsave(job.id)}
-                className="absolute top-3 right-3 p-1.5 rounded-lg bg-ink/10 opacity-0 group-hover:opacity-100 transition-opacity hover:bg-accent-red/20"
+                className="absolute top-3 right-3 p-1.5 rounded-lg bg-white/10 opacity-0 group-hover:opacity-100 transition-opacity hover:bg-accent-red/20"
                 title="Remove from saved"
               >
-                <X size={14} className="text-muted" />
+                <X size={14} className="text-white/60" />
               </button>
             </div>
           ))}

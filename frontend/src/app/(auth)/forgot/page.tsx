@@ -26,20 +26,20 @@ export default function ForgotPage() {
 
   return (
     <>
-      <h2 className="text-xl font-semibold text-ink mb-6">
+      <h2 className="text-xl font-semibold text-white mb-6">
         Reset your password
       </h2>
 
       {sent ? (
         <div className="space-y-4">
-          <p className="text-muted text-sm">
-            If an account exists for <span className="text-ink">{email}</span>,
+          <p className="text-white/60 text-sm">
+            If an account exists for <span className="text-white">{email}</span>,
             a reset code is on its way. Enter it on the next screen along with
             your new password.
           </p>
           <Link
             href="/reset"
-            className="block text-center w-full py-3 bg-accent-blue text-white rounded-lg font-medium"
+            className="block text-center w-full py-3 bg-gradient-to-r from-accent-blue to-accent-purple text-white rounded-lg font-medium"
           >
             Continue to reset
           </Link>
@@ -51,7 +51,7 @@ export default function ForgotPage() {
             placeholder="Email address"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full px-4 py-3 bg-ink/5 border border-ink/10 rounded-lg text-ink placeholder-white/20 focus:outline-none focus:border-accent-blue/50 transition-colors"
+            className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white placeholder-white/20 focus:outline-none focus:border-accent-blue/50 transition-colors"
           />
 
           {error && <p className="text-red-400 text-sm">{error}</p>}
@@ -59,14 +59,14 @@ export default function ForgotPage() {
           <button
             type="submit"
             disabled={busy || !email}
-            className="w-full py-3 bg-accent-blue text-white rounded-lg font-medium disabled:opacity-50 transition-all"
+            className="w-full py-3 bg-gradient-to-r from-accent-blue to-accent-purple text-white rounded-lg font-medium disabled:opacity-50 transition-all"
           >
             {busy ? "Sending..." : "Send reset code"}
           </button>
         </form>
       )}
 
-      <p className="text-center text-muted text-sm mt-6">
+      <p className="text-center text-white/40 text-sm mt-6">
         <Link
           href="/login"
           className="text-accent-blue hover:text-accent-blue/80 transition-colors"

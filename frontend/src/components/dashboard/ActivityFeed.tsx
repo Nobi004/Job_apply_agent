@@ -35,16 +35,16 @@ export default function ActivityFeed({ activities }: ActivityFeedProps) {
   return (
     <GlassCard>
       <div className="flex items-center justify-between mb-4">
-        <h3 className="text-sm font-semibold text-muted">
+        <h3 className="text-sm font-semibold text-white/80">
           Recent Activity
         </h3>
-        <span className="text-[10px] text-muted">
+        <span className="text-[10px] text-white/30">
           Last {activities.length} items
         </span>
       </div>
 
       {activities.length === 0 ? (
-        <p className="text-xs text-muted text-center py-4">
+        <p className="text-xs text-white/40 text-center py-4">
           No recent activity
         </p>
       ) : (
@@ -57,17 +57,17 @@ export default function ActivityFeed({ activities }: ActivityFeedProps) {
             return (
               <div
                 key={i}
-                className="flex items-center gap-3 py-2 border-b border-ink/10 last:border-0"
+                className="flex items-center gap-3 py-2 border-b border-white/5 last:border-0"
               >
                 <div className="shrink-0">{config.icon}</div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-xs text-muted truncate">
+                  <p className="text-xs text-white/80 truncate">
                     <span className="font-medium">{item.job_title}</span>
                     {item.company && (
-                      <span className="text-muted"> at {item.company}</span>
+                      <span className="text-white/40"> at {item.company}</span>
                     )}
                   </p>
-                  <p className="text-[10px] text-muted mt-0.5">
+                  <p className="text-[10px] text-white/30 mt-0.5">
                     {timeAgo(item.created_at)}
                   </p>
                 </div>

@@ -70,8 +70,8 @@ export default function JobsPage() {
     <div className="space-y-6 animate-fade-in">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-ink">Jobs</h1>
-          <p className="text-muted text-sm">{total} jobs found</p>
+          <h1 className="text-2xl font-bold text-white">Jobs</h1>
+          <p className="text-white/40 text-sm">{total} jobs found</p>
         </div>
       </div>
 
@@ -114,7 +114,7 @@ export default function JobsPage() {
                 <ChevronLeft size={16} />
                 Previous
               </GlassButton>
-              <span className="text-sm text-muted">
+              <span className="text-sm text-white/50">
                 Page {page} of {totalPages}
               </span>
               <GlassButton

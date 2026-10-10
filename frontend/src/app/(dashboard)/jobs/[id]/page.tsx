@@ -25,17 +25,17 @@ function ScoreBar({ label, value }: { label: string; value: number }) {
       ? "bg-accent-green"
       : value >= 40
         ? "bg-accent-amber"
-        : "bg-ink/20";
+        : "bg-white/20";
   return (
     <div className="flex items-center gap-3">
-      <span className="text-sm text-muted w-28 shrink-0">{label}</span>
-      <div className="flex-1 h-2 rounded-full bg-ink/5 overflow-hidden">
+      <span className="text-sm text-white/50 w-28 shrink-0">{label}</span>
+      <div className="flex-1 h-2 rounded-full bg-white/5 overflow-hidden">
         <div
           className={`h-full rounded-full ${color} transition-all duration-500`}
           style={{ width: `${Math.min(value, 100)}%` }}
         />
       </div>
-      <span className="text-sm text-muted w-10 text-right">
+      <span className="text-sm text-white/60 w-10 text-right">
         {Math.round(value)}
       </span>
     </div>
@@ -165,7 +165,7 @@ export default function JobDetailPage() {
           <ArrowLeft size={16} />
           Back
         </GlassButton>
-        <div className="glass p-8 text-center text-muted">
+        <div className="glass p-8 text-center text-white/40">
           Job not found
         </div>
       </div>
@@ -183,16 +183,16 @@ export default function JobDetailPage() {
       <div className="glass p-6">
         <div className="flex items-start justify-between mb-4">
           <div>
-            <h1 className="text-2xl font-bold text-ink">{job.title}</h1>
+            <h1 className="text-2xl font-bold text-white">{job.title}</h1>
             <div className="flex items-center gap-3 mt-2">
               {job.company_name && (
-                <span className="text-sm text-muted flex items-center gap-1">
+                <span className="text-sm text-white/60 flex items-center gap-1">
                   <Building2 size={14} />
                   {job.company_name}
                 </span>
               )}
               {job.location && (
-                <span className="text-sm text-muted flex items-center gap-1">
+                <span className="text-sm text-white/40 flex items-center gap-1">
                   <MapPin size={14} />
                   {job.location}
                 </span>
@@ -202,11 +202,11 @@ export default function JobDetailPage() {
           <div className="text-right">
             <div className="flex items-center gap-1">
               <Zap size={18} className="text-accent-amber" />
-              <span className="text-3xl font-bold text-ink">
+              <span className="text-3xl font-bold text-white">
                 {Math.round(job.total_score)}
               </span>
             </div>
-            <span className="text-xs text-muted">match score</span>
+            <span className="text-xs text-white/40">match score</span>
           </div>
         </div>
 
@@ -228,7 +228,7 @@ export default function JobDetailPage() {
             <GlassButton
               onClick={handleApply}
               disabled={applying}
-              className="bg-accent-blue text-white"
+              className="bg-gradient-to-r from-accent-blue to-accent-purple text-white"
             >
               <Briefcase size={16} />
               {applying ? "Creating..." : "Apply Now"}
@@ -266,8 +266,8 @@ export default function JobDetailPage() {
 
         {/* Generate documents — visible after applying */}
         {job.applied && (
-          <div className="mt-4 pt-4 border-t border-ink/10">
-            <p className="text-xs text-muted mb-3">Generate tailored documents:</p>
+          <div className="mt-4 pt-4 border-t border-white/10">
+            <p className="text-xs text-white/40 mb-3">Generate tailored documents:</p>
             <div className="flex flex-wrap gap-2">
               <GlassButton
                 onClick={handleGenerateResume}
@@ -334,10 +334,10 @@ export default function JobDetailPage() {
 
       {/* Score Breakdown */}
       <div className="glass p-6">
-        <h2 className="text-lg font-semibold text-ink mb-4">
+        <h2 className="text-lg font-semibold text-white mb-4">
           {process.env.NEXT_PUBLIC_FREE_DEMO === 'true' ? 'Keyword match estimate' : 'Score Breakdown'}
         </h2>
-        {process.env.NEXT_PUBLIC_FREE_DEMO === 'true' ? <p className="text-sm text-muted">This free score measures how many of your listed skills occur in the job description. Without listed skills, 70 is a neutral starting value. It is not an interview prediction or a detailed fit assessment.</p> : <div className="space-y-3">
+        {process.env.NEXT_PUBLIC_FREE_DEMO === 'true' ? <p className="text-sm text-white/60">This free score measures how many of your listed skills occur in the job description. Without listed skills, 70 is a neutral starting value. It is not an interview prediction or a detailed fit assessment.</p> : <div className="space-y-3">
           <ScoreBar label="Role Fit" value={Math.round(job.role_fit)} />
           <ScoreBar label="Skill Fit" value={Math.round(job.skill_fit)} />
           <ScoreBar
@@ -372,10 +372,10 @@ export default function JobDetailPage() {
       {/* Description */}
       {job.description && (
         <div className="glass p-6">
-          <h2 className="text-lg font-semibold text-ink mb-3">
+          <h2 className="text-lg font-semibold text-white mb-3">
             Job Description
           </h2>
-          <div className="text-sm text-muted whitespace-pre-wrap leading-relaxed">
+          <div className="text-sm text-white/60 whitespace-pre-wrap leading-relaxed">
             {job.description}
           </div>
         </div>

@@ -39,11 +39,11 @@ export default function VerifyPage() {
 
   return (
     <>
-      <h2 className="text-xl font-semibold text-ink mb-6">
+      <h2 className="text-xl font-semibold text-white mb-6">
         Verify your email
       </h2>
 
-      <p className="text-muted text-sm mb-6">
+      <p className="text-white/50 text-sm mb-6">
         Enter the 6-digit code we sent to your inbox. It expires in 10 minutes.
       </p>
 
@@ -55,7 +55,7 @@ export default function VerifyPage() {
           placeholder="123456"
           value={code}
           onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-          className="w-full px-4 py-3 bg-ink/5 border border-ink/10 rounded-lg text-ink text-center text-2xl tracking-[0.5em] placeholder-white/20 focus:outline-none focus:border-accent-blue/50 transition-colors"
+          className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white text-center text-2xl tracking-[0.5em] placeholder-white/20 focus:outline-none focus:border-accent-blue/50 transition-colors"
         />
 
         {error && <p className="text-red-400 text-sm">{error}</p>}
@@ -64,13 +64,13 @@ export default function VerifyPage() {
         <button
           type="submit"
           disabled={busy || code.length !== 6}
-          className="w-full py-3 bg-accent-blue text-white rounded-lg font-medium disabled:opacity-50 transition-all"
+          className="w-full py-3 bg-gradient-to-r from-accent-blue to-accent-purple text-white rounded-lg font-medium disabled:opacity-50 transition-all"
         >
           {busy ? "Verifying..." : "Verify email"}
         </button>
       </form>
 
-      <p className="text-center text-muted text-sm mt-6">
+      <p className="text-center text-white/40 text-sm mt-6">
         Didn&apos;t get a code?{" "}
         <button
           onClick={handleResend}

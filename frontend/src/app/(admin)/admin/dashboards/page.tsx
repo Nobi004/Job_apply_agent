@@ -17,8 +17,8 @@ export default function AdminDashboardsPage() {
   }, []);
   return (
     <div className="space-y-6">
-      <h1 className="text-xl font-bold text-ink">Dashboards (freshness + coverage)</h1>
-      <pre className="text-xs text-muted bg-ink/5 p-4 rounded overflow-auto">{JSON.stringify({ founder, ops }, null, 2)}</pre>
+      <h1 className="text-xl font-bold text-white">Dashboards (freshness + coverage)</h1>
+      <pre className="text-xs text-white/70 bg-white/5 p-4 rounded overflow-auto">{JSON.stringify({ founder, ops }, null, 2)}</pre>
     </div>
   );
 }

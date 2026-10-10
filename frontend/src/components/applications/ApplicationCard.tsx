@@ -52,17 +52,17 @@ export default function ApplicationCard({
   const Icon = statusInfo.icon;
 
   return (
-    <div className="glass p-5 hover:bg-ink/10 transition-all duration-200 group">
+    <div className="glass p-5 hover:bg-white/12 transition-all duration-200 group">
       <div className="flex items-start justify-between mb-3">
         <div className="flex-1 min-w-0">
           <Link
             href={`/applications/${application.id}`}
-            className="text-base font-semibold text-ink hover:text-accent-blue transition-colors truncate block"
+            className="text-base font-semibold text-white hover:text-accent-blue transition-colors truncate block"
           >
             {application.job_title || `Job #${application.job_id}`}
           </Link>
           {application.company_name && (
-            <span className="text-xs text-muted flex items-center gap-1 mt-1">
+            <span className="text-xs text-white/50 flex items-center gap-1 mt-1">
               <Building2 size={12} />
               {application.company_name}
             </span>
@@ -76,11 +76,11 @@ export default function ApplicationCard({
         </div>
       </div>
 
-      <div className="flex items-center gap-4 text-xs text-muted mb-3">
+      <div className="flex items-center gap-4 text-xs text-white/40 mb-3">
         {application.quality_score != null && (
           <span>
             Quality:{" "}
-            <span className="text-muted font-medium">
+            <span className="text-white/60 font-medium">
               {Math.round(application.quality_score)}/100
             </span>
           </span>
@@ -93,7 +93,7 @@ export default function ApplicationCard({
 
       {/* Action buttons */}
       {onAction && (
-        <div className="flex gap-2 pt-3 border-t border-ink/10">
+        <div className="flex gap-2 pt-3 border-t border-white/5">
           {application.status === "waiting_for_review" && (
             <GlassButton
               size="sm"

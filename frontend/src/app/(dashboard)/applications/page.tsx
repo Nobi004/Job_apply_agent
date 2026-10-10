@@ -67,8 +67,8 @@ export default function ApplicationsPage() {
   return (
     <div className="space-y-6 animate-fade-in">
       <div>
-        <h1 className="text-2xl font-bold text-ink">Applications</h1>
-        <p className="text-muted text-sm">{applications.length} applications</p>
+        <h1 className="text-2xl font-bold text-white">Applications</h1>
+        <p className="text-white/40 text-sm">{applications.length} applications</p>
       </div>
 
       {/* Status filters */}
@@ -79,8 +79,8 @@ export default function ApplicationsPage() {
             onClick={() => setFilter(sf.key)}
             className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 ${
               filter === sf.key
-                ? "bg-ink/10 text-ink"
-                : "bg-ink/5 text-muted hover:bg-ink/10 hover:text-muted"
+                ? "bg-white/15 text-white"
+                : "bg-white/5 text-white/40 hover:bg-white/10 hover:text-white/60"
             }`}
           >
             {sf.label}

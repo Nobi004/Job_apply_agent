@@ -46,12 +46,12 @@ export default function AdminUserDetailPage() {
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-3 flex-wrap">
-        <h1 className="text-xl font-bold text-ink">User 360 · {overview?.username ?? id}</h1>
+        <h1 className="text-xl font-bold text-white">User 360 · {overview?.username ?? id}</h1>
         {overview && <Badge ok={overview.is_active} text={overview.is_active ? "active" : "restricted"} />}
         {overview && <Badge ok={overview.email_verified} text={overview.email_verified ? "verified" : "unverified"} />}
-        <span className="text-sm text-muted">{overview?.email_masked}</span>
+        <span className="text-sm text-white/40">{overview?.email_masked}</span>
         <button
-          className="text-xs px-2 py-1 rounded bg-ink/10 text-muted"
+          className="text-xs px-2 py-1 rounded bg-white/10 text-white/70"
           onClick={async () => {
             setRevealed("");
             try {
@@ -73,7 +73,7 @@ export default function AdminUserDetailPage() {
           <button
             key={t}
             onClick={() => setTab(t)}
-            className={`px-3 py-1 rounded text-sm ${tab === t ? "bg-amber-400/80 text-black font-semibold" : "bg-ink/5 text-muted"}`}
+            className={`px-3 py-1 rounded text-sm ${tab === t ? "bg-amber-400/80 text-black font-semibold" : "bg-white/5 text-white/60"}`}
           >
             {t}
           </button>
@@ -82,10 +82,10 @@ export default function AdminUserDetailPage() {
 
       {tab === "summary" && overview && (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <div className="bg-ink/5 p-4 rounded"><div className="text-xs text-muted">Applications</div><div className="text-2xl text-ink">{overview.applications}</div></div>
-          <div className="bg-ink/5 p-4 rounded col-span-3">
-            <div className="text-xs text-muted mb-2">Recent runs</div>
-            {overview.recent_runs.length === 0 && <p className="text-sm text-muted">No runs yet.</p>}
+          <div className="bg-white/5 p-4 rounded"><div className="text-xs text-white/40">Applications</div><div className="text-2xl text-white">{overview.applications}</div></div>
+          <div className="bg-white/5 p-4 rounded col-span-3">
+            <div className="text-xs text-white/40 mb-2">Recent runs</div>
+            {overview.recent_runs.length === 0 && <p className="text-sm text-white/40">No runs yet.</p>}
             {overview.recent_runs.map((r) => (
               <a key={r.id} href={`/admin/runs/${r.id}`} className="block text-sm text-amber-200 underline">Run {r.id} · {r.status}</a>
             ))}
@@ -96,29 +96,29 @@ export default function AdminUserDetailPage() {
       {tab === "access" && (
         <div className="space-y-2">
           {features.map((f) => (
-            <div key={f.feature} className="bg-ink/5 p-4 rounded flex items-center gap-3 flex-wrap">
-              <span className="text-ink font-medium">{f.feature}</span>
+            <div key={f.feature} className="bg-white/5 p-4 rounded flex items-center gap-3 flex-wrap">
+              <span className="text-white font-medium">{f.feature}</span>
               <Badge ok={f.enabled} text={f.enabled ? "enabled" : "blocked"} />
               {f.reasons.map((r) => (
                 <span key={r} className="text-xs text-red-300">{r}</span>
               ))}
               {f.allowance !== undefined && (
-                <span className="text-xs text-muted">used {f.consumed}/{f.allowance} · remaining {f.remaining}</span>
+                <span className="text-xs text-white/40">used {f.consumed}/{f.allowance} · remaining {f.remaining}</span>
               )}
             </div>
           ))}
-          {features.length === 0 && <p className="text-sm text-muted">No feature data.</p>}
+          {features.length === 0 && <p className="text-sm text-white/40">No feature data.</p>}
         </div>
       )}
 
       {tab === "usage" && (
-        <div className="bg-ink/5 p-4 rounded">
-          {!usage && <p className="text-sm text-muted">No usage yet.</p>}
+        <div className="bg-white/5 p-4 rounded">
+          {!usage && <p className="text-sm text-white/40">No usage yet.</p>}
           {usage && Object.entries(usage.balance).map(([meter, bal]) => (
-            <div key={meter} className="text-sm text-muted">{meter}: {bal}</div>
+            <div key={meter} className="text-sm text-white/80">{meter}: {bal}</div>
           ))}
           {usage?.entries.map((e, i) => (
-            <div key={i} className="text-xs text-muted">{e.type} {e.meter} {e.delta} · {e.reason}</div>
+            <div key={i} className="text-xs text-white/40">{e.type} {e.meter} {e.delta} · {e.reason}</div>
           ))}
         </div>
       )}
@@ -140,7 +140,7 @@ export default function AdminUserDetailPage() {
             Open support case
           </button>
           <button
-            className="text-sm px-3 py-1 rounded bg-ink/10 text-muted ml-2"
+            className="text-sm px-3 py-1 rounded bg-white/10 text-white/70 ml-2"
             onClick={async () => {
               setCaseMsg("");
               try {
@@ -180,9 +180,9 @@ function RunLookup() {
         }
       }}
     >
-      <input value={runId} onChange={(e) => setRunId(e.target.value)} placeholder="Run ID to diagnose" className="px-3 py-1 rounded bg-ink/5 text-ink text-sm" />
-      <button className="text-sm px-3 py-1 rounded bg-ink/10" type="submit">Diagnose</button>
-      {result && <span className="text-sm text-muted">{result}</span>}
+      <input value={runId} onChange={(e) => setRunId(e.target.value)} placeholder="Run ID to diagnose" className="px-3 py-1 rounded bg-white/5 text-white text-sm" />
+      <button className="text-sm px-3 py-1 rounded bg-white/10" type="submit">Diagnose</button>
+      {result && <span className="text-sm text-white/60">{result}</span>}
     </form>
   );
 }

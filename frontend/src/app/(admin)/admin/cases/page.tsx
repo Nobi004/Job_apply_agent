@@ -32,13 +32,13 @@ export default function AdminCasesPage() {
   }, []);
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-bold text-ink">Support cases</h1>
+      <h1 className="text-xl font-bold text-white">Support cases</h1>
       {error && <p className="text-sm text-red-400">{error}</p>}
-      <table className="w-full text-sm text-muted">
-        <thead><tr className="text-left text-muted"><th>ID</th><th>User</th><th>Category</th><th>Status</th></tr></thead>
+      <table className="w-full text-sm text-white/80">
+        <thead><tr className="text-left text-white/40"><th>ID</th><th>User</th><th>Category</th><th>Status</th></tr></thead>
         <tbody>
           {items.map((c) => (
-            <tr key={c.id} className="border-t border-ink/10">
+            <tr key={c.id} className="border-t border-white/10">
               <td>{c.id}</td>
               <td><a className="underline text-amber-200" href={`/admin/users/${c.user_id}`}>{c.user_id}</a></td>
               <td>{c.category}</td><td>{c.status}</td>
@@ -46,7 +46,7 @@ export default function AdminCasesPage() {
           ))}
         </tbody>
       </table>
-      {items.length === 0 && !error && <p className="text-sm text-muted">No open cases. Open one from a User 360 page.</p>}
+      {items.length === 0 && !error && <p className="text-sm text-white/40">No open cases. Open one from a User 360 page.</p>}
     </div>
   );
 }

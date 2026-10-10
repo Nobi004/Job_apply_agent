@@ -38,9 +38,6 @@ corners, thick strokes, generous open negative space, excellent legibility at
 transparent background. No text, no letters beyond the abstract C shape, no
 wordmark, no mockup, no shadows, no gradients, no 3D, no extra decorations."
 
-The landing page uses scoped CSS. Authentication, dashboard and shared UI use
-the same ivory background, navy text, orange actions, white panels and readable
-muted text through Tailwind design tokens. Green, amber and red retain their
-status meanings with darker shades suitable for a light background. Native FAQ disclosures,
+The page uses scoped CSS to preserve dashboard styling. Native FAQ disclosures,
 keyboard focus indicators, a skip link and reduced-motion styles are included.
 No new services, package dependencies, billing or permissions are introduced.

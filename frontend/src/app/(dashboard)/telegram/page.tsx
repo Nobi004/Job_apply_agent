@@ -120,14 +120,14 @@ export default function TelegramPage() {
   return (
     <div className="space-y-6 animate-fade-in">
       <div>
-        <h1 className="text-2xl font-bold text-ink">Telegram</h1>
-        <p className="text-muted text-sm">Connect Telegram for job digests</p>
+        <h1 className="text-2xl font-bold text-white">Telegram</h1>
+        <p className="text-white/40 text-sm">Connect Telegram for job digests</p>
       </div>
 
       {/* Connection Status */}
       <div className="glass p-6">
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-semibold text-ink flex items-center gap-2">
+          <h2 className="text-lg font-semibold text-white flex items-center gap-2">
             <MessageSquare size={18} />
             Connection Status
           </h2>
@@ -145,10 +145,10 @@ export default function TelegramPage() {
         {connected ? (
           <div className="space-y-4">
             {status?.chat_id && (
-              <p className="text-sm text-muted">Chat ID: {status.chat_id}</p>
+              <p className="text-sm text-white/50">Chat ID: {status.chat_id}</p>
             )}
             {status?.connected_at && (
-              <p className="text-sm text-muted">
+              <p className="text-sm text-white/50">
                 Connected: {new Date(status.connected_at).toLocaleString()}
               </p>
             )}
@@ -161,8 +161,8 @@ export default function TelegramPage() {
                   onChange={(e) => handleToggleNotifications(e.target.checked)}
                   className="sr-only peer"
                 />
-                <div className="w-10 h-5 bg-ink/10 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-ink/20 after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-accent-blue/50 peer-checked:after:bg-white relative" />
-                <span className="text-sm text-muted">Notifications Enabled</span>
+                <div className="w-10 h-5 bg-white/10 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white/40 after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-accent-blue/50 peer-checked:after:bg-white relative" />
+                <span className="text-sm text-white/60">Notifications Enabled</span>
               </label>
               <label className="flex items-center gap-3 cursor-pointer">
                 <input
@@ -171,8 +171,8 @@ export default function TelegramPage() {
                   onChange={(e) => handleToggleDigest(e.target.checked)}
                   className="sr-only peer"
                 />
-                <div className="w-10 h-5 bg-ink/10 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-ink/20 after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-accent-blue/50 peer-checked:after:bg-white relative" />
-                <span className="text-sm text-muted">Digest Enabled</span>
+                <div className="w-10 h-5 bg-white/10 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white/40 after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-accent-blue/50 peer-checked:after:bg-white relative" />
+                <span className="text-sm text-white/60">Digest Enabled</span>
               </label>
             </div>
 
@@ -205,18 +205,18 @@ export default function TelegramPage() {
           </div>
         ) : (
           <div className="space-y-4">
-            <p className="text-sm text-muted">
+            <p className="text-sm text-white/50">
               Connect your Telegram account to receive personalized job digests.
             </p>
             <GlassButton
               onClick={handleConnect}
               disabled={action === "connect"}
-              className="bg-accent-blue text-white"
+              className="bg-gradient-to-r from-accent-blue to-accent-purple text-white"
             >
               <Link size={16} />
               {action === "connect" ? "Opening..." : "Connect via Telegram"}
             </GlassButton>
-            <div className="text-xs text-muted space-y-1">
+            <div className="text-xs text-white/30 space-y-1">
               <p>1. Click the button above</p>
               <p>2. Telegram will open with the bot</p>
               <p>3. Click &quot;Start&quot; in the bot to complete connection</p>

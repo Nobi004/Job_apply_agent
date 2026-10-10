@@ -31,7 +31,7 @@ export default function ResetPage() {
 
   return (
     <>
-      <h2 className="text-xl font-semibold text-ink mb-6">
+      <h2 className="text-xl font-semibold text-white mb-6">
         Choose a new password
       </h2>
 
@@ -41,7 +41,7 @@ export default function ResetPage() {
           placeholder="Email address"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          className="w-full px-4 py-3 bg-ink/5 border border-ink/10 rounded-lg text-ink placeholder-white/20 focus:outline-none focus:border-accent-blue/50 transition-colors"
+          className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white placeholder-white/20 focus:outline-none focus:border-accent-blue/50 transition-colors"
         />
 
         <input
@@ -51,7 +51,7 @@ export default function ResetPage() {
           placeholder="6-digit code"
           value={code}
           onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-          className="w-full px-4 py-3 bg-ink/5 border border-ink/10 rounded-lg text-ink text-center text-xl tracking-[0.4em] placeholder-white/20 focus:outline-none focus:border-accent-blue/50 transition-colors"
+          className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white text-center text-xl tracking-[0.4em] placeholder-white/20 focus:outline-none focus:border-accent-blue/50 transition-colors"
         />
 
         <input
@@ -59,7 +59,7 @@ export default function ResetPage() {
           placeholder="New password (min 12 characters)"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          className="w-full px-4 py-3 bg-ink/5 border border-ink/10 rounded-lg text-ink placeholder-white/20 focus:outline-none focus:border-accent-blue/50 transition-colors"
+          className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white placeholder-white/20 focus:outline-none focus:border-accent-blue/50 transition-colors"
         />
 
         {error && <p className="text-red-400 text-sm">{error}</p>}
@@ -67,13 +67,13 @@ export default function ResetPage() {
         <button
           type="submit"
           disabled={busy || !valid}
-          className="w-full py-3 bg-accent-blue text-white rounded-lg font-medium disabled:opacity-50 transition-all"
+          className="w-full py-3 bg-gradient-to-r from-accent-blue to-accent-purple text-white rounded-lg font-medium disabled:opacity-50 transition-all"
         >
           {busy ? "Resetting..." : "Reset password"}
         </button>
       </form>
 
-      <p className="text-center text-muted text-sm mt-6">
+      <p className="text-center text-white/40 text-sm mt-6">
         <Link
           href="/login"
           className="text-accent-blue hover:text-accent-blue/80 transition-colors"

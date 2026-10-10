@@ -5,8 +5,8 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
 
 :root {
-  --glass-bg: #ffffff;
-  --glass-border: #dedfd7;
+  --glass-bg: rgba(255, 255, 255, 0.08);
+  --glass-border: rgba(255, 255, 255, 0.12);
   --glass-blur: 20px;
 }
 
@@ -24,8 +24,8 @@ body {
 
 body {
   font-family: "Inter", system-ui, -apple-system, sans-serif;
-  background: #faf9f5;
-  color: #182b30;
+  background: linear-gradient(135deg, #0a0a1a 0%, #1a1a2e 50%, #16213e 100%);
+  color: #ffffff;
   min-height: 100vh;
 }
 
@@ -37,7 +37,7 @@ body {
     -webkit-backdrop-filter: blur(var(--glass-blur));
     border: 1px solid var(--glass-border);
     border-radius: 16px;
-    box-shadow: 0 8px 32px rgba(24, 43, 48, 0.06);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.37);
   }
 
   .glass-sm {
@@ -46,25 +46,25 @@ body {
     -webkit-backdrop-filter: blur(12px);
     border: 1px solid var(--glass-border);
     border-radius: 12px;
-    box-shadow: 0 4px 16px rgba(24, 43, 48, 0.04);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
   }
 
   .glass-hover:hover {
-    background: #f3f3ec;
-    border-color: #cbd1c6;
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.18);
   }
 
   .glass-active:active {
-    background: #eeece4;
+    background: rgba(255, 255, 255, 0.16);
   }
 
   /* Shimmer loading effect */
   .shimmer {
     background: linear-gradient(
       90deg,
-      rgba(24, 43, 48, 0.04) 0%,
-      rgba(24, 43, 48, 0.08) 50%,
-      rgba(24, 43, 48, 0.04) 100%
+      rgba(255, 255, 255, 0.04) 0%,
+      rgba(255, 255, 255, 0.12) 50%,
+      rgba(255, 255, 255, 0.04) 100%
     );
     background-size: 200% 100%;
     animation: shimmer 2s infinite linear;
@@ -72,7 +72,7 @@ body {
 
   /* Gradient text */
   .gradient-text {
-    background: linear-gradient(135deg, #d74622 0%, #c43e1e 100%);
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
@@ -89,12 +89,12 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(24, 43, 48, 0.2);
+  background: rgba(255, 255, 255, 0.15);
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(24, 43, 48, 0.35);
+  background: rgba(255, 255, 255, 0.25);
 }
 
 /* Animations */
@@ -112,15 +112,4 @@ body {
   .animate-fade-in {
     animation: fade-in 0.4s ease-out;
   }
-}
-
-/* Shared light-brand accessibility and native form controls. */
-a:focus-visible, button:focus-visible, summary:focus-visible {
-  outline: 2px solid #d74622;
-  outline-offset: 3px;
-}
-input, select, textarea { color-scheme: light; }
-select option { background: #ffffff; color: #182b30; }
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
