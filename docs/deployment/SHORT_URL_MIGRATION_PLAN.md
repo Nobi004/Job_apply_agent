@@ -1,5 +1,10 @@
 # Migration plan: careeros.azurewebsites.net
 
+The user subsequently selected `careeros-app.azurewebsites.net`. See
+[the replacement URL migration](CAREEROS_APP_MIGRATION.md) for current progress.
+The exact-name conflict and completed backend cutover below remain historical
+evidence; further attempts to reclaim `careeros` are no longer the active task.
+
 Prepared 11 October 2026 (Asia/Dhaka). Execution started after the user's
 instruction to perform the migration. Production traffic now uses the replacement
 backend through the original frontend. The original backend was deleted after

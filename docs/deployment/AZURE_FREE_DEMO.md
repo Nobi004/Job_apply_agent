@@ -1,11 +1,12 @@
 # Azure Free F1 demo
 
-Current frontend: https://careeros-demo-ui-nobi.azurewebsites.net (Node).
+Current frontend: https://careeros-app.azurewebsites.net (Node).
 Backend: `careeros-api-nobi` at
 https://careeros-api-nobi-btamg4h3eegbb8cx.indiasouthcentral-01.azurewebsites.net.
 The former backend was retired only after its database/files were restored and
-the replacement deployment passed CI. Azure currently rejects recreating its
-name; the exact short frontend is not provisioned. See the migration record.
+the replacement deployment passed CI. Azure rejected recreating its exact name;
+the user selected `careeros-app`, which was provisioned on the same F1 plan.
+See CAREEROS_APP_MIGRATION.md for current progress.
 
 This deployment provides free personal features for Google-authenticated users:
 profile updates, saved jobs, on-demand Remotive job search, resume uploads,
@@ -45,12 +46,12 @@ Frontend app settings: `SCM_DO_BUILD_DURING_DEPLOYMENT=false`,
 Frontend startup: `node server.js`.
 
 Google OAuth settings use the credentials stored on the backend and
-`GOOGLE_REDIRECT_URI=https://careeros-demo-ui-nobi.azurewebsites.net/api/auth/google/callback`.
+`GOOGLE_REDIRECT_URI=https://careeros-app.azurewebsites.net/api/auth/google/callback`.
 Register that exact URI on the corresponding Google OAuth client. Google users
 receive separate accounts; they never share the fictional demo account.
-The new `https://careeros.azurewebsites.net/api/auth/google/callback` is also
-registered in Google, but must not become the backend's configured callback
-until that frontend is actually created and verified.
+Only the `careeros-app` callback remains authorized in the Google client. The
+user requested removal of both previous URLs. FRONTEND_URL uses the same new
+origin. OAuth starts and returns on that hostname to validate its state cookie.
 
 F1 has a 60 CPU-minute daily limit and shared storage/resource limits. Apps may
 sleep or stop when quota is exhausted. Trial subscriptions can be suspended when
