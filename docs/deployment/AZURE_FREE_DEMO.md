@@ -23,6 +23,20 @@ No existing PostgreSQL database or user data is used.
 Demo credentials: `demo@example.com` / `CareerOS-Demo-2026!`.
 These credentials are public and the data is fictional. Use Google sign-in for your own separate account.
 
+Staff administration is available at `/admin/login` with separately provisioned
+staff email/password credentials. Google customer sessions and the shared demo
+account cannot authenticate to staff APIs. Owner enrollment requires server
+access; credentials are never committed. Staff sessions expire after eight hours
+or fifteen minutes of inactivity; logout revokes the stored session. Sensitive
+contact reveals require fresh password/MFA step-up authentication.
+
+`src.api.free_admin` explicitly registers database-backed user views, support
+cases, usage corrections, dashboards, audit and staff authentication at
+`/admin/v1`, matching the frontend's `/api` rewrite. It rate-limits staff login
+and recovery attempts. Export jobs, scheduled reports, privacy deletion and
+platform controls remain unavailable in this free entrypoint. No new hosting,
+external service or billing is enabled for the admin panel.
+
 Backend app settings:
 
 - `FREE_DEMO=true`

@@ -18,6 +18,7 @@ from .deps import require_verified
 from .middleware import SecurityHeadersMiddleware
 from .routes import auth, dashboard, health, jobs, profile, applications, ats, networking, resumes, search, policy, notifications
 from .free_features import router as free_features_router
+from .free_admin import router as free_admin_router
 
 
 @asynccontextmanager
@@ -59,6 +60,9 @@ app.add_middleware(SecurityHeadersMiddleware)
 
 @app.middleware("http")
 async def demo_policy(request: Request, call_next):
+    # Staff routes enforce their own separate session audience and permissions.
+    if request.url.path.startswith('/admin/v1/'):
+        return await call_next(request)
     # The public shared account stays read-only; personal accounts can use free features.
     allowed = {"/auth/login", "/auth/refresh", "/auth/logout"}
     if request.method not in {"GET", "HEAD", "OPTIONS"} and request.url.path not in allowed | {'/telegram/webhook'}:
@@ -87,7 +91,8 @@ def demo_release():
     manifest = Path(__file__).resolve().parents[2] / 'demo-release.json'
     return json.loads(manifest.read_text()) if manifest.exists() else {'sha': 'local'}
 
-# Do not register paid/integration or administrative routes, including GET triggers.
+# Register only database-backed staff administration; paid integrations stay disabled.
+app.include_router(free_admin_router)
 session_router = APIRouter()
 for route in auth.router.routes:
     if route.path in {"/auth/login", "/auth/refresh", "/auth/logout", "/auth/me", "/auth/google/login", "/auth/google/callback"}:

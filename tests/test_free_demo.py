@@ -82,3 +82,50 @@ def test_demo_entrypoint_refuses_non_demo_database(monkeypatch):
     with pytest.raises(RuntimeError, match="isolated"):
         with TestClient(free_demo.app):
             pass
+
+
+def test_free_staff_auth_is_separate_and_revocable(client, monkeypatch):
+    from src.api.free_admin import login_limiter
+    from src.auth import hash_password
+    from src.models.admin import AdminPrincipal
+
+    monkeypatch.setenv('JWT_SECRET_KEY', 'test-admin-secret-with-at-least-32-characters')
+    login_limiter._memory_store.clear()
+    with free_demo.create_session() as db:
+        db.add(AdminPrincipal(email='owner@example.com', roles='owner',
+                              hashed_password=hash_password('FictionalStaffPassword!123')))
+        db.commit()
+    assert client.get('/admin/v1/users').status_code == 401
+    demo = client.post('/auth/login', json={'email': 'demo@example.com', 'password': 'CareerOS-Demo-2026!'})
+    assert client.get('/admin/v1/users', headers={'Authorization': 'Bearer ' + demo.json()['access_token']}).status_code == 401
+    assert client.post('/admin/v1/auth/login', json={'email': 'owner@example.com', 'password': 'incorrect'}).status_code == 401
+    staff = client.post('/admin/v1/auth/login', json={'email': 'owner@example.com', 'password': 'FictionalStaffPassword!123'})
+    assert staff.status_code == 200, staff.text
+    headers = {'Authorization': 'Bearer ' + staff.json()['access_token']}
+    for path in ('/users', '/cases', '/audit-events', '/dashboards/founder', '/dashboards/operations'):
+        result = client.get('/admin/v1' + path, headers=headers)
+        assert result.status_code == 200, result.text
+    assert client.get('/jobs', headers=headers).status_code == 401
+    assert client.post('/admin/v1/users/1/reveal', headers=headers, json={'fields': ['email']}).status_code == 428
+    assert client.post('/admin/v1/auth/logout', headers=headers).status_code == 200
+    assert client.get('/admin/v1/users', headers=headers).status_code == 401
+    login_limiter._memory_store.clear()
+
+
+def test_free_staff_login_does_not_enroll_and_is_rate_limited(client):
+    from src.api.free_admin import login_limiter
+    from src.models.admin import AdminPrincipal
+
+    login_limiter._memory_store.clear()
+    for _ in range(5):
+        assert client.post('/admin/v1/auth/login', json={'email': 'unknown@example.com', 'password': 'invalid'}).status_code == 401
+    response = client.post('/admin/v1/auth/login', json={'email': 'unknown@example.com', 'password': 'invalid'})
+    assert response.status_code == 429 and response.headers['retry-after']
+    with free_demo.create_session() as db:
+        assert db.query(AdminPrincipal).count() == 0
+    login_limiter._memory_store.clear()
+
+
+@pytest.mark.parametrize('path', ['/exports', '/report-schedules', '/data-requests', '/platform/pauses'])
+def test_free_admin_excludes_integrations_and_background_work(client, path):
+    assert client.post('/admin/v1' + path, json={}).status_code == 403
