@@ -1,7 +1,28 @@
 # Migration plan: careeros.azurewebsites.net
 
-Prepared 11 October 2026 (Asia/Dhaka). Status: plan only; no live migration,
-backend deletion, settings change or permission change has been performed.
+Prepared 11 October 2026 (Asia/Dhaka). Execution started after the user's
+instruction to perform the migration. Production traffic has not moved yet.
+The original backend still exists. See the execution record below.
+
+## Execution record
+
+- Protected SQLite/file backup passed integrity and foreign-key checks. Its
+  manifest contains 66 tables and two files; contents and credentials are excluded
+  from Git and tool output.
+- Replacement backend `careeros-api-nobi` was created on the existing F1 plan at
+  `https://careeros-api-nobi-btamg4h3eegbb8cx.indiasouthcentral-01.azurewebsites.net`.
+  Rehearsal restore matched table counts and file hashes. The current verified
+  release passed API health, revision, public login and jobs checks there.
+- The existing Google client now includes the new callback URI, saved with the
+  user's explicit approval. The previous URI remains registered.
+- A frontend recovery package targeting the replacement backend has been built.
+  The production build passed; 44 isolated feature/deployment tests passed.
+- CI target updates, runtime-role guards, a bounded Telegram migration option
+  and the guarded PowerShell deployment wrapper are prepared locally.
+- Production traffic cutover, final snapshot, Telegram migration, old backend
+  deletion, exact-name frontend creation and final CI verification remain pending.
+  The user explicitly approved Website Contributor access for the existing CI
+  identity only on the replacement backend; the assignment is now verified.
 
 ## Objective and verified starting state
 

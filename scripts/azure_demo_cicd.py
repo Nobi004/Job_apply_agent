@@ -12,9 +12,9 @@ import zipfile
 from pathlib import Path
 
 GROUP = 'careeros-free-demo'
-BACKEND = 'careeros'
+BACKEND = 'careeros-api-nobi'
 FRONTEND = 'careeros-demo-ui-nobi'
-API = 'https://careeros-e2f4hhbeh5feefem.indiasouthcentral-01.azurewebsites.net'
+API = 'https://careeros-api-nobi-btamg4h3eegbb8cx.indiasouthcentral-01.azurewebsites.net'
 UI = 'https://careeros-demo-ui-nobi.azurewebsites.net'
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -48,6 +48,12 @@ def request(url, data=None, token=None):
     req = urllib.request.Request(url, data=json.dumps(data).encode() if data else None, headers=headers)
     with urllib.request.urlopen(req, timeout=30) as response:
         return json.load(response)
+
+
+def validate_runtime(config, backend=False):
+    expected = 'PYTHON|' if backend else 'NODE|'
+    if not config.get('linuxFxVersion', '').upper().startswith(expected):
+        raise RuntimeError('Refusing deployment: app runtime does not match its deployment role')
 
 
 def validate_artifacts(release):
@@ -104,6 +110,8 @@ def main():
             settings = {item['name']: item['value'] for item in az(
                 'webapp', 'config', 'appsettings', 'list', '-g', GROUP, '-n', name)}
             validate(app, plan, settings, backend=name == BACKEND)
+            config = az('webapp', 'config', 'show', '-g', GROUP, '-n', name)
+            validate_runtime(config, backend=name == BACKEND)
         for name, archive in ((BACKEND, 'backend.zip'), (FRONTEND, 'frontend.zip')):
             path = ROOT / '.azure-deploy' / archive
             az('webapp', 'deploy', '-g', GROUP, '-n', name, '--src-path', str(path),

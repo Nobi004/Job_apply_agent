@@ -1,5 +1,6 @@
 """Register the existing free bot webhook without printing or storing credentials."""
 
+import argparse
 import hashlib
 import hmac
 import json
@@ -9,12 +10,22 @@ import sys
 
 import requests
 
-TARGET = 'https://careeros-e2f4hhbeh5feefem.indiasouthcentral-01.azurewebsites.net/telegram/webhook'
+LEGACY_TARGET = 'https://careeros-e2f4hhbeh5feefem.indiasouthcentral-01.azurewebsites.net/telegram/webhook'
+TARGET = 'https://careeros-api-nobi-btamg4h3eegbb8cx.indiasouthcentral-01.azurewebsites.net/telegram/webhook'
+
+def validate_webhook(current, migrate_from=None):
+    if current and current != TARGET:
+        if not (migrate_from == LEGACY_TARGET and current == LEGACY_TARGET):
+            raise RuntimeError('Bot has a different webhook; only an explicitly approved migration from the recorded legacy URL is permitted')
+
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--migrate-from', choices=[LEGACY_TARGET])
+    args = parser.parse_args()
     az = shutil.which('az') or 'C:/Program Files/Microsoft SDKs/Azure/CLI2/wbin/az.cmd'
-    result = subprocess.run([az, 'webapp', 'config', 'appsettings', 'list', '-g', 'careeros-free-demo', '-n', 'careeros', '-o', 'json'], capture_output=True, text=True)
+    result = subprocess.run([az, 'webapp', 'config', 'appsettings', 'list', '-g', 'careeros-free-demo', '-n', 'careeros-api-nobi', '-o', 'json'], capture_output=True, text=True)
     if result.returncode:
         raise RuntimeError('Could not read existing bot configuration from Azure')
     settings = {s['name']: s['value'] for s in json.loads(result.stdout)}
@@ -33,8 +44,7 @@ def main():
     if bot['username'].lower() != settings.get('TELEGRAM_BOT_USERNAME', '').lstrip('@').lower():
         raise RuntimeError('Configured bot username does not match the token')
     current = call('getWebhookInfo').get('url', '')
-    if current and current != TARGET:
-        raise RuntimeError('Bot already has a different webhook; explicit approval is required before replacing it')
+    validate_webhook(current, args.migrate_from)
     secret = hmac.new(jwt_key.encode(), b'careeros-telegram-webhook-v1', hashlib.sha256).hexdigest()
     call('setWebhook', {'url': TARGET, 'secret_token': secret, 'allowed_updates': ['message'], 'max_connections': 1})
     if call('getWebhookInfo')['url'] != TARGET:

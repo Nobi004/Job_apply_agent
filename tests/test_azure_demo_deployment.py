@@ -35,6 +35,39 @@ def test_http_refused():
         deploy.validate({'httpsOnly': False}, {'sku': {'name': 'F1'}}, SAFE)
 
 
+@pytest.mark.parametrize('runtime,backend', [('PYTHON|3.11', True), ('NODE|22-lts', False)])
+def test_matching_app_runtime_accepted(runtime, backend):
+    deploy.validate_runtime({'linuxFxVersion': runtime}, backend=backend)
+
+
+@pytest.mark.parametrize('runtime,backend', [('PYTHON|3.11', False), ('NODE|22-lts', True), ('', True), ('', False)])
+def test_wrong_app_role_refused(runtime, backend):
+    with pytest.raises(RuntimeError):
+        deploy.validate_runtime({'linuxFxVersion': runtime}, backend=backend)
+
+
+@pytest.mark.parametrize('current,approved,allowed', [
+    ('', None, True),
+    ('new', None, True),
+    ('legacy', None, False),
+    ('legacy', 'legacy', True),
+    ('https://unrelated.example/webhook', 'legacy', False),
+])
+def test_telegram_migration_requires_recorded_previous_target(current, approved, allowed):
+    telegram_spec = importlib.util.spec_from_file_location(
+        'configure_telegram', Path(__file__).resolve().parents[1] / 'scripts/configure_free_telegram.py')
+    telegram = importlib.util.module_from_spec(telegram_spec)
+    telegram_spec.loader.exec_module(telegram)
+    urls = {'legacy': telegram.LEGACY_TARGET, 'new': telegram.TARGET}
+    current = urls.get(current, current)
+    approved = urls.get(approved, approved)
+    if allowed:
+        telegram.validate_webhook(current, approved)
+    else:
+        with pytest.raises(RuntimeError):
+            telegram.validate_webhook(current, approved)
+
+
 @pytest.mark.parametrize('problem', [None, 'missing', 'wrong-release', 'environment-file'])
 def test_artifact_checks_before_deployment(tmp_path, monkeypatch, problem):
     monkeypatch.setattr(deploy, 'ROOT', tmp_path)

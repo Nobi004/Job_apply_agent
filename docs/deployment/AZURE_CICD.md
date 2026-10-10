@@ -22,7 +22,13 @@ This gates the limited demo's supported behavior, not the full product. Intentio
 
 Entra application `careeros-github-demo` trusts only `repo:Nobi004@148976917/Job_apply_agent@1345482141:environment:azure-demo`, the repository's actual ID-qualified OIDC subject. The GitHub environment permits only branch `codex/azure-free-demo`.
 
-Its service principal has Website Contributor on `careeros` and `careeros-demo-ui-nobi`, and Reader on their existing F1 plan. It has no subscription-wide role. GitHub environment variables contain AZURE_CLIENT_ID, AZURE_TENANT_ID and AZURE_SUBSCRIPTION_ID, which are identifiers, not credentials. Application secrets remain in Azure app settings; CI does not synchronize or print them.
+During backend migration, its service principal has Website Contributor on
+`careeros-api-nobi`, `careeros-demo-ui-nobi`, and the original `careeros` resource,
+and Reader on their existing F1 plan. The replacement backend permission was
+explicitly approved by the user. It has no subscription-wide role. GitHub
+environment variables contain AZURE_CLIENT_ID, AZURE_TENANT_ID and
+AZURE_SUBSCRIPTION_ID, which are identifiers, not credentials. Application
+secrets remain in Azure app settings; CI does not synchronize or print them.
 
 No paid Azure resource is created. GitHub-hosted runs on this private repository consume the account's included Actions allowance; availability depends on that allowance and account billing settings. F1 runtime quotas also continue to apply.
 
@@ -30,7 +36,13 @@ No paid Azure resource is created. GitHub-hosted runs on this private repository
 
 Push changes to the Azure branch, or use GitHub Actions → Azure free demo CI/CD → Run workflow and select that branch.
 
-To rollback, dispatch the workflow on the Azure branch and enter a previous **full 40-character commit SHA from that branch** in `release_sha`. It must be an ancestor and contain the demo packaging code. CI rebuilds it, retests it, and verifies that exact earlier revision after deployment. This changes code only; the isolated SQLite database and app secrets are preserved.
+To rollback, dispatch the workflow on the Azure branch and enter a previous
+**full 40-character commit SHA from that branch** in `release_sha`. It must be an
+ancestor at or after `23b0331d30951246e144b66b8c37073072cc0257`, the tested migration
+recovery baseline. The current workflow rebuilds the selected source against the
+replacement backend, retests it, and verifies that exact earlier revision after
+deployment. Deployment targets come from the current workflow checkout. This
+changes code only; the isolated SQLite database and app secrets are preserved.
 
 Release identity endpoints: `/demo/release` on the backend and `/demo-release.json` on the frontend. These expose only the non-secret Git commit SHA.
 

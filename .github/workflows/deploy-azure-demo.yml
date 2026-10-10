@@ -28,7 +28,7 @@ jobs:
     env:
       JWT_SECRET_KEY: ci-only-secret-with-at-least-32-characters
       NEXT_PUBLIC_FREE_DEMO: 'true'
-      BACKEND_URL: https://careeros-e2f4hhbeh5feefem.indiasouthcentral-01.azurewebsites.net
+      BACKEND_URL: https://careeros-api-nobi-btamg4h3eegbb8cx.indiasouthcentral-01.azurewebsites.net
     steps:
       - uses: actions/checkout@v5
         with:
@@ -40,6 +40,8 @@ jobs:
         run: |
           [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]] || exit 1
           git merge-base --is-ancestor "$RELEASE_SHA" HEAD
+          # Earlier packages predate the supported migration recovery baseline.
+          git merge-base --is-ancestor 23b0331d30951246e144b66b8c37073072cc0257 "$RELEASE_SHA"
           git checkout --detach "$RELEASE_SHA"
       - id: revision
         name: Record release revision
