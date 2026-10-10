@@ -1,8 +1,10 @@
 # Migration plan: careeros.azurewebsites.net
 
 Prepared 11 October 2026 (Asia/Dhaka). Execution started after the user's
-instruction to perform the migration. Production traffic has not moved yet.
-The original backend still exists. See the execution record below.
+instruction to perform the migration. Production traffic now uses the replacement
+backend through the original frontend. The original backend was deleted after
+successful cutover checks. Exact-name frontend creation is currently blocked by
+Azure's naming service; the working original frontend remains the public site.
 
 ## Execution record
 
@@ -19,10 +21,57 @@ The original backend still exists. See the execution record below.
   The production build passed; 44 isolated feature/deployment tests passed.
 - CI target updates, runtime-role guards, a bounded Telegram migration option
   and the guarded PowerShell deployment wrapper are prepared locally.
-- Production traffic cutover, final snapshot, Telegram migration, old backend
-  deletion, exact-name frontend creation and final CI verification remain pending.
-  The user explicitly approved Website Contributor access for the existing CI
-  identity only on the replacement backend; the assignment is now verified.
+- The user explicitly approved Website Contributor access for the existing CI
+  identity only on the replacement backend; the assignment is verified.
+- Telegram delivery was paused without dropping pending updates. With both
+  backends stopped, the final snapshot was restored and checked. The replacement
+  is now the sole writer; the original frontend uses it. Telegram's authenticated
+  webhook points to the replacement backend and is verified.
+- Fresh Google sign-in, account/profile reads, saved-job persistence and the
+  fictional resume preview passed through the original frontend. Local ATS
+  analysis completed and updated the fictional test resume's stored score.
+- Intermediate cutover commit `8490b2bcd7c5c403deb8db8b1f52c9aa93da90d3` was
+  pushed to both branches. Both [main build](https://github.com/Nobi004/Job_apply_agent/actions/runs/38082545571)
+  and [release build/deployment](https://github.com/Nobi004/Job_apply_agent/actions/runs/38082545315)
+  passed. Independent live smoke verification confirmed both revision manifests,
+  health/database, API proxy, demo login and authenticated jobs.
+- The stopped original backend was deleted after those acceptance gates passed.
+  Azure's deleted-app inventory confirms the deletion. Both CLI creation and the
+  documented management create API reject the exact frontend name with
+  `Conflict: Website with given name careeros already exists` (extended code
+  `54001`). Name availability also returns `AlreadyExists`. No additional app,
+  resource group, hosting plan or paid resource was deleted or created to work
+  around this conflict. No name-release time is confirmed.
+- The active workflow still deploys `careeros-api-nobi` and
+  `careeros-demo-ui-nobi`, and the backend retains the working long-origin Google
+  callback. Do not switch either to `careeros` until actual provisioning succeeds.
+  The new Google redirect remains registered in preparation.
+- Short-origin sign-in, legacy redirect and final short-URL CI verification are
+  pending actual name reclamation. `scripts/legacy_frontend_redirect.cjs` is
+  prepared but is not deployed. Existing recovery artifacts and protected
+  rehearsal/final backups remain outside Git; a fresh post-cutover backup is also
+  retained. Local ATS testing changed only the fictional test resume's score to
+  77; no real application or outgoing message was submitted.
+
+## Resume after Azure accepts the exact name
+
+1. Create only `careeros` on the existing F1 plan with Node 22, HTTPS and frontend
+   settings. Require its returned hostname to be exactly `careeros.azurewebsites.net`.
+   Do not restore or recreate the retired backend; the replacement is the sole writer.
+2. Deploy the verified `8490b2b` frontend recovery package, built against the
+   replacement API. Verify health, assets and proxy before changing OAuth settings.
+3. Set the replacement's FRONTEND_URL and GOOGLE_REDIRECT_URI to the short origin,
+   permit only the two known frontend CORS origins, and verify fresh Google login
+   plus persisted account/resume/job data on the short origin.
+4. Verify the existing scoped CI assignment for `careeros`; request explicit
+   app-only permission if a new grant is needed. Change FRONTEND/UI in
+   `scripts/azure_demo_cicd.py`, commit/push both branches, and require both builds
+   and the release deployment to pass.
+5. Only then deploy the prepared legacy redirect, using its file as `server.js`
+   with the existing Node startup command. The redirect restarts old OAuth logins
+   without forwarding authorization codes or state. Retain the tested recovery ZIP
+   for restoring the long frontend if necessary. Remove obsolete CI app access
+   after the redirect is verified, and update README/setup docs to the new live URL.
 
 ## Objective and verified starting state
 

@@ -8,6 +8,10 @@ An AI-powered career agent that discovers, ranks, explains, and tracks job oppor
 
 ## Current free Azure deployment
 
+Live website: **[CareerOS](https://careeros-demo-ui-nobi.azurewebsites.net/)**.
+The backend migration is complete; the exact shorter hostname is pending Azure
+name reclamation. See [migration status](docs/deployment/SHORT_URL_MIGRATION_PLAN.md).
+
 The maintained CareerOS application is synchronized on `main` and
 `codex/azure-free-demo`. Azure deploys from `codex/azure-free-demo`; pushes and
 pull requests on `main` run the same free-app build checks without deploying.

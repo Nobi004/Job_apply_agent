@@ -22,9 +22,10 @@ This gates the limited demo's supported behavior, not the full product. Intentio
 
 Entra application `careeros-github-demo` trusts only `repo:Nobi004@148976917/Job_apply_agent@1345482141:environment:azure-demo`, the repository's actual ID-qualified OIDC subject. The GitHub environment permits only branch `codex/azure-free-demo`.
 
-During backend migration, its service principal has Website Contributor on
-`careeros-api-nobi`, `careeros-demo-ui-nobi`, and the original `careeros` resource,
-and Reader on their existing F1 plan. The replacement backend permission was
+Its service principal has Website Contributor only on `careeros-api-nobi` and
+`careeros-demo-ui-nobi`, and Reader only on their existing F1 plan. The retired
+`careeros` app's assignment disappeared with deletion. Any new grant for a
+future short frontend must receive explicit scoped approval. The replacement backend permission was
 explicitly approved by the user. It has no subscription-wide role. GitHub
 environment variables contain AZURE_CLIENT_ID, AZURE_TENANT_ID and
 AZURE_SUBSCRIPTION_ID, which are identifiers, not credentials. Application
@@ -55,3 +56,11 @@ The first complete successful run is [37975834703](https://github.com/Nobi004/Jo
 Earlier runs caught and blocked an artifact-upload configuration error and an OIDC subject mismatch before deployment. Both were corrected. Manual workflow dispatch was also accepted; its redundant queued run was cancelled to avoid deploying the same release twice.
 
 Documentation-only commits with `[skip ci]` do not deploy; the release endpoints intentionally retain the last deployed code revision.
+
+Backend migration release `8490b2bcd7c5c403deb8db8b1f52c9aa93da90d3` passed both
+the [main build](https://github.com/Nobi004/Job_apply_agent/actions/runs/38082545571)
+and [release build/deployment](https://github.com/Nobi004/Job_apply_agent/actions/runs/38082545315).
+All 44 targeted checks passed. Both live manifests and independent smoke checks
+matched that release after cutover. The workflow remains enabled and targets the
+working long frontend until Azure accepts exact-name creation. The prepared legacy
+redirect is not deployed. See the migration record for the remaining steps.

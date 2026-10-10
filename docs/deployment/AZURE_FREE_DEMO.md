@@ -1,5 +1,12 @@
 # Azure Free F1 demo
 
+Current frontend: https://careeros-demo-ui-nobi.azurewebsites.net (Node).
+Backend: `careeros-api-nobi` at
+https://careeros-api-nobi-btamg4h3eegbb8cx.indiasouthcentral-01.azurewebsites.net.
+The former backend was retired only after its database/files were restored and
+the replacement deployment passed CI. Azure currently rejects recreating its
+name; the exact short frontend is not provisioned. See the migration record.
+
 This deployment provides free personal features for Google-authenticated users:
 profile updates, saved jobs, on-demand Remotive job search, resume uploads,
 local ATS/skill analysis, template-based interview preparation and Telegram.
@@ -41,6 +48,9 @@ Google OAuth settings use the credentials stored on the backend and
 `GOOGLE_REDIRECT_URI=https://careeros-demo-ui-nobi.azurewebsites.net/api/auth/google/callback`.
 Register that exact URI on the corresponding Google OAuth client. Google users
 receive separate accounts; they never share the fictional demo account.
+The new `https://careeros.azurewebsites.net/api/auth/google/callback` is also
+registered in Google, but must not become the backend's configured callback
+until that frontend is actually created and verified.
 
 F1 has a 60 CPU-minute daily limit and shared storage/resource limits. Apps may
 sleep or stop when quota is exhausted. Trial subscriptions can be suspended when
@@ -64,6 +74,10 @@ after deployment to register its authenticated webhook. The script refuses to
 replace a different existing webhook. Connection links are random, single-use,
 and expire after 15 minutes. Users must open Telegram and press Start themselves.
 Test/digest delivery is user-triggered, without paid broadcasting.
+
+The one-time migration flag `--migrate-from` accepts only the recorded retired
+backend URL. Routine CI runs use no migration flag and refuse any unrelated
+webhook. Pending Telegram updates are preserved during migration.
 
 Validation: run `tests/test_free_demo.py`, `tests/test_free_personal_features.py`
 and `tests/test_azure_demo_deployment.py`; verify personal persistence, local
