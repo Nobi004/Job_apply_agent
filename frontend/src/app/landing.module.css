@@ -1,9 +1,9 @@
 .landing {
-  --ink:#182b30;
-  --muted:#59686b;
-  --orange:#d74622;
-  --paper:#faf9f5;
-  background:var(--paper);
+  --ink:#ffffff;
+  --muted:#b5bdd5;
+  --orange:#a5b4fc;
+  --paper:#0a0a1a;
+  background:linear-gradient(135deg, #0a0a1a 0%, #1a1a2e 50%, #16213e 100%);
   color:var(--ink);
   font-family:Inter,Arial,sans-serif;
   line-height:1.6;
@@ -15,7 +15,7 @@
 }
 
 .landing a:focus-visible,.landing summary:focus-visible {
-  outline:3px solid #e55b35;
+  outline:3px solid #a5b4fc;
   outline-offset:5px;
 }
 
@@ -29,7 +29,7 @@
   left:20px;
   z-index:50;
   padding:12px 20px;
-  background:#fff;
+  background:#1a1a2e;
 }
 
 .skip:focus {
@@ -44,7 +44,7 @@
   align-items:center;
   justify-content:space-between;
   gap:25px;
-  border-bottom:1px solid #dfdfd7;
+  border-bottom:1px solid #ffffff18;
 }
 
 .nav {
@@ -70,14 +70,14 @@
   display:inline-flex;
   align-items:center;
   gap:16px;
-  border:1px solid #24383c;
+  border:1px solid #ffffff30;
   padding:11px 18px;
   border-radius:5px;
   transition:background .2s;
 }
 
 .navButton:hover {
-  background:#eeece4;
+  background:#ffffff0c;
 }
 
 .hero {
@@ -103,7 +103,7 @@
 .eyebrow>span {
   height:7px;
   width:7px;
-  background:var(--orange);
+  background:linear-gradient(135deg, #667eea, #764ba2);
   border-radius:100%;
 }
 
@@ -134,7 +134,7 @@
 }
 
 .primaryButton {
-  background:var(--orange);
+  background:linear-gradient(135deg, #667eea, #764ba2);
   color:#fff!important;
   display:inline-flex;
   align-items:center;
@@ -147,7 +147,7 @@
 }
 
 .primaryButton:hover {
-  background:#b93617;
+  background:#764ba2;
   transform:translateY(-2px);
 }
 
@@ -173,7 +173,7 @@
 }
 
 .reassurance svg {
-  color:#37695a;
+  color:#9baafa;
 }
 
 .reassurance>span {
@@ -183,9 +183,9 @@
 .heroVisual {
   position:relative;
   padding:22px 28px 48px;
-  background:#ebece3;
+  background:#ffffff08;
   border-radius:7px;
-  background-image:linear-gradient(#d6d9cd55 1px,transparent 1px),linear-gradient(90deg,#d6d9cd55 1px,transparent 1px);
+  background-image:linear-gradient(#ffffff06 1px,transparent 1px),linear-gradient(90deg,#ffffff06 1px,transparent 1px);
   background-size:28px 28px;
   min-width:0;
 }
@@ -197,15 +197,15 @@
   font-size:8px;
   letter-spacing:1.4px;
   font-weight:650;
-  color:#5d7067;
+  color:#b3bdd3;
   margin-bottom:25px;
 }
 
 .preview {
   position:relative;
-  background:white;
-  border:1px solid #dddcd6;
-  box-shadow:0 18px 45px #20302a12;
+  background:rgba(26,26,46,0.94);
+  border:1px solid #ffffff20;
+  box-shadow:0 18px 45px #00000040;
   border-radius:8px;
   z-index:1;
   overflow:hidden;
@@ -213,21 +213,21 @@
 
 .previewTop {
   padding:15px 19px;
-  border-bottom:1px solid #efefea;
+  border-bottom:1px solid #ffffff12;
   display:flex;
   align-items:center;
   justify-content:space-between;
 }
 
 .previewAvatar {
-  background:#f0e5d5;
+  background:#667eea25;
   font-size:8px;
   border-radius:50%;
   width:28px;
   height:28px;
   display:grid;
   place-items:center;
-  color:#7c674c;
+  color:#b9c3ff;
 }
 
 .previewBody {
@@ -238,7 +238,7 @@
   font-size:9px;
   letter-spacing:1.4px;
   font-weight:650;
-  color:#65766d;
+  color:#b5bdd5;
 }
 
 .preview h2 {
@@ -253,8 +253,8 @@
   display:flex;
   gap:20px;
   font-size:10px;
-  color:#65766d;
-  border-bottom:1px solid #edece6;
+  color:#b5bdd5;
+  border-bottom:1px solid #ffffff14;
   margin-bottom:13px;
 }
 
@@ -273,7 +273,7 @@
   grid-template-columns:34px 1fr 18px;
   gap:10px;
   align-items:center;
-  border:1px solid #ebece6;
+  border:1px solid #ffffff14;
   padding:12px;
   border-radius:6px;
   margin-bottom:10px;
@@ -283,8 +283,8 @@
   width:34px;
   height:34px;
   border-radius:6px;
-  background:#efe5f1;
-  color:#8b588a;
+  background:#764ba233;
+  color:#cfb4fb;
   display:grid;
   place-items:center;
   font-weight:700;
@@ -292,8 +292,8 @@
 }
 
 .companyGreen {
-  background:#e2eee4;
-  color:#4c765d;
+  background:#667eea25;
+  color:#b7c3ff;
 }
 
 .jobCard strong {
@@ -303,18 +303,18 @@
 
 .jobCard p {
   font-size:8px;
-  color:#728078;
+  color:#aeb8ce;
 }
 
 .jobCard>svg {
-  color:#88998e;
+  color:#aeb8ce;
 }
 
 .jobTag {
   grid-column:2;
   font-size:8px;
-  color:#5c6f63;
-  background:#f1f4ee;
+  color:#b8c4ff;
+  background:#667eea18;
   width:max-content;
   padding:1px 7px;
   border-radius:3px;
@@ -324,14 +324,14 @@
   display:flex;
   align-items:center;
   gap:10px;
-  background:#f6f7f1;
+  background:#667eea12;
   padding:12px;
   border-radius:6px;
   margin-top:15px;
 }
 
 .nextStep>span {
-  color:#537564;
+  color:#b7c3ff;
 }
 
 .nextStep strong {
@@ -340,12 +340,12 @@
 
 .nextStep p {
   font-size:8px;
-  color:#728078;
+  color:#aeb8ce;
 }
 
 .nextStep>svg:last-child {
   margin-left:auto;
-  color:#537564;
+  color:#b7c3ff;
 }
 
 .floatingCard {
@@ -355,10 +355,10 @@
   display:flex;
   gap:12px;
   align-items:center;
-  background:white;
-  border:1px solid #e1e2da;
+  background:rgba(26,26,46,0.94);
+  border:1px solid #ffffff20;
   padding:15px 21px;
-  box-shadow:0 12px 32px #152f2414;
+  box-shadow:0 12px 32px #00000040;
   border-radius:7px;
   z-index:2;
   transform:rotate(-3deg);
@@ -369,9 +369,9 @@
   place-items:center;
   width:36px;
   height:36px;
-  background:#e6f0e7;
+  background:#667eea25;
   border-radius:50%;
-  color:#4a7855;
+  color:#b9c3ff;
 }
 
 .floatingCard strong {
@@ -380,13 +380,13 @@
 
 .floatingCard p {
   font-size:10px;
-  color:#758077;
+  color:#b5bdd5;
 }
 
 .previewCaption {
   text-align:right;
   font-size:8px;
-  color:#61715d;
+  color:#aeb8ce;
   margin-top:15px;
 }
 
@@ -397,7 +397,7 @@
   height:63px;
   width:63px;
   border-radius:50%;
-  background:#ef5b35;
+  background:#667eea;
   display:grid;
   place-items:center;
   color:white;
@@ -415,8 +415,8 @@
   align-items:center;
   justify-content:space-between;
   gap:15px;
-  border-top:1px solid #dedfd7;
-  border-bottom:1px solid #dedfd7;
+  border-top:1px solid #ffffff18;
+  border-bottom:1px solid #ffffff18;
   padding:24px max(48px,calc((100vw - 1184px)/2));
   font-size:10px;
 }
@@ -425,7 +425,7 @@
   font-size:8px;
   letter-spacing:1.2px;
   font-weight:650;
-  color:#66756a;
+  color:#b5bdd5;
 }
 
 .benefitStrip p {
@@ -435,7 +435,7 @@
 }
 
 .benefitStrip svg {
-  color:#688171;
+  color:#a5b4fc;
 }
 
 .section {
@@ -478,8 +478,8 @@
 
 .featureCard {
   padding:29px;
-  background:#f0f0e9;
-  border:1px solid #e6e6de;
+  background:#ffffff06;
+  border:1px solid #ffffff14;
   border-radius:6px;
 }
 
@@ -491,12 +491,12 @@
 }
 
 .featureTop svg {
-  color:#ca4829;
+  color:#a5b4fc;
 }
 
 .featureTop>span {
   font-size:11px;
-  color:#8a948a;
+  color:#aeb8ce;
 }
 
 .featureCard .smallLabel {
@@ -519,8 +519,8 @@
 }
 
 .howSection {
-  background:#182f33;
-  color:#fbfaf6;
+  background:#101025;
+  color:#ffffff;
   padding:75px max(48px,calc((100vw - 1184px)/2));
   display:grid;
   grid-template-columns:1fr 1fr;
@@ -528,7 +528,7 @@
 }
 
 .howSection .eyebrow {
-  color:#becfc4;
+  color:#b5bdd5;
 }
 
 .textLink {
@@ -536,7 +536,7 @@
   align-items:center;
   gap:13px;
   font-size:12px;
-  border-bottom:1px solid #738f86;
+  border-bottom:1px solid #667eea80;
   padding-bottom:7px;
   margin-top:32px;
 }
@@ -549,7 +549,7 @@
   display:flex;
   gap:25px;
   padding:20px 0;
-  border-bottom:1px solid #4a626355;
+  border-bottom:1px solid #ffffff18;
 }
 
 .steps li:first-child {
@@ -563,7 +563,7 @@
 
 .steps li>span {
   font-size:11px;
-  color:#f39472;
+  color:#a5b4fc;
   padding-top:5px;
 }
 
@@ -574,7 +574,7 @@
 }
 
 .steps p {
-  color:#bfceca;
+  color:#b5bdd5;
   font-size:12px;
   line-height:1.8;
   max-width:340px;
@@ -600,8 +600,8 @@
 
 .planCard {
   padding:30px 32px;
-  border:1px solid #d8dfd2;
-  background:#edf1e7;
+  border:1px solid #667eea40;
+  background:#667eea10;
   border-radius:8px;
 }
 
@@ -615,7 +615,7 @@
 }
 
 .planHeading svg {
-  color:#527454;
+  color:#a5b4fc;
 }
 
 .planCard .price {
@@ -629,7 +629,7 @@
 .price span {
   font-size:12px;
   letter-spacing:0;
-  color:#637064;
+  color:#b5bdd5;
   font-weight:400;
 }
 
@@ -648,16 +648,16 @@
 
 .planCard li svg {
   flex-shrink:0;
-  color:#527454;
+  color:#a5b4fc;
 }
 
 .planCard .planNote {
-  border-top:1px solid #d6decd;
+  border-top:1px solid #ffffff18;
   padding-top:17px;
   margin:0;
   font-size:10px;
   line-height:1.8;
-  color:#52614e;
+  color:#b5bdd5;
 }
 
 .faqSection {
@@ -678,7 +678,7 @@
 }
 
 .faqs details {
-  border-bottom:1px solid #dfdfd7;
+  border-bottom:1px solid #ffffff18;
   padding:19px 0;
 }
 
@@ -715,7 +715,7 @@
 .closing {
   text-align:center;
   padding:65px 25px;
-  background:#f0e6da;
+  background:#667eea12;
 }
 
 .closing .eyebrow {
@@ -769,8 +769,8 @@
 .footer small {
   flex-basis:100%;
   font-size:9px;
-  color:#657269;
-  border-top:1px solid #dfdfd7;
+  color:#aeb8ce;
+  border-top:1px solid #ffffff18;
   padding-top:20px;
 }
 
