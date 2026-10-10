@@ -2,9 +2,28 @@
 
 An AI-powered career agent that discovers, ranks, explains, and tracks job opportunities personalized to your profile. Not an "apply everywhere" bot — a personal career agent that understands your skills, preferences, and career goals.
 
-[![CI](https://github.com/Nobi004/Job_apply_agent/actions/workflows/ci.yml/badge.svg)](https://github.com/Nobi004/Job_apply_agent/actions/workflows/ci.yml)
+[![CI](https://github.com/Nobi004/Job_apply_agent/actions/workflows/deploy-azure-demo.yml/badge.svg)](https://github.com/Nobi004/Job_apply_agent/actions/workflows/deploy-azure-demo.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+
+## Current free Azure deployment
+
+The maintained CareerOS application is synchronized on `main` and
+`codex/azure-free-demo`. Azure deploys from `codex/azure-free-demo`; pushes and
+pull requests on `main` run the same free-app build checks without deploying.
+AWS and Render deployment workflows are manual-only.
+
+The live app uses Azure F1, SQLite, included local resume storage, on-demand
+Remotive search, local ATS/skill analysis, interview templates and Telegram.
+Paid AI, billing, continuous scheduling and automatic application submission
+are disabled. Free hosting quotas and the documented feature limits apply.
+
+See [Azure setup](docs/deployment/AZURE_FREE_DEMO.md),
+[CI/CD](docs/deployment/AZURE_CICD.md),
+[latest feature audit](docs/deployment/MANUAL_AUDIT_2026-10-11.md), and
+[code comparison](docs/deployment/CODE_PARITY_2026-10-11.md).
+The architecture below also describes full-platform modules that are not
+all enabled in the free Azure deployment.
 
 ## Architecture
 

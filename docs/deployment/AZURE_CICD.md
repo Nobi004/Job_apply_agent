@@ -2,7 +2,9 @@
 
 Workflow: `.github/workflows/deploy-azure-demo.yml`.
 
-The deployment source branch is **`codex/azure-free-demo`**. Remote `main` contains a substantially different application from the Azure version, so it was not overwritten or merged. Changes to the Azure app must be committed and pushed to the Azure branch. Pull requests targeting that branch build and test without Azure access. Pushes deploy only after all workflow build gates pass.
+The maintained application is synchronized on **`main`** and **`codex/azure-free-demo`**, preserving both branches' history. Pushes and pull requests targeting either branch run the free-app tests and frontend build. Only pushes or manual runs on `codex/azure-free-demo` can deploy, after all build gates pass. The Azure environment remains restricted to that release branch.
+
+Legacy AWS and Render deployments and full-platform CI are manual-only. They do not run when the free Azure application is updated.
 
 ## Gates and deployment
 

@@ -1,3 +1,4 @@
+# Legacy hosting is manual-only. Azure F1 is the active free deployment.
 # DEP-011 — Deploy backend to AWS single-host via SSM Run Command.
 #
 # Design (see docs/deployment/AWS.md + AWS_CLOUDFLARE_EXECUTION_PLAN.md §9):
@@ -16,8 +17,6 @@
 name: Deploy to AWS
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
     inputs:
       action:

@@ -56,3 +56,20 @@ def test_artifact_checks_before_deployment(tmp_path, monkeypatch, problem):
             deploy.validate_artifacts('test')
     else:
         deploy.validate_artifacts('test')
+
+
+def test_only_free_release_branch_can_deploy_automatically():
+    import yaml
+
+    workflows = Path(__file__).resolve().parents[1] / '.github' / 'workflows'
+    azure = yaml.safe_load((workflows / 'deploy-azure-demo.yml').read_text(encoding='utf-8'))
+    triggers = azure.get('on', azure.get(True))
+    for event in ('push', 'pull_request'):
+        assert set(triggers[event]['branches']) == {'main', 'codex/azure-free-demo'}
+    condition = azure['jobs']['deploy']['if']
+    assert "github.ref == 'refs/heads/codex/azure-free-demo'" in condition
+    assert "github.event_name != 'pull_request'" in condition
+    for filename in ('deploy.yml', 'deploy-aws.yml', 'ci.yml'):
+        workflow = yaml.safe_load((workflows / filename).read_text(encoding='utf-8'))
+        events = workflow.get('on', workflow.get(True))
+        assert set(events) == {'workflow_dispatch'}

@@ -1,3 +1,4 @@
+# Legacy hosting is manual-only. Azure F1 is the active free deployment.
 # DEPRECATED (DEP-011): Render path is frozen. AWS (`deploy-aws.yml`) is the
 # production deploy path. This workflow stays active only until the first
 # green AWS production deploy, then it is disabled and removed.
@@ -5,8 +6,6 @@
 name: Deploy to Render (DEPRECATED)
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 jobs:

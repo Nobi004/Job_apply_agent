@@ -1,10 +1,9 @@
 name: CI
 
+# Full-stack validation remains available manually. Free-app checks run automatically
+# in deploy-azure-demo.yml on main and the Azure release branch.
 on:
-  push:
-    branches: [main, develop]
-  pull_request:
-    branches: [main, develop]
+  workflow_dispatch:
 
 env:
   PYTHON_VERSION: "3.11"

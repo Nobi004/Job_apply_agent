@@ -22,9 +22,9 @@ def test_workflow_exists():
     assert os.path.exists(SSM_HELPER)
 
 
-def test_triggers_main_and_dispatch(wf):
+def test_legacy_deployment_is_manual_only(wf):
     on = wf[True] if True in wf else wf.get("on")
-    assert "main" in str(on)
+    assert "push" not in on
     assert "workflow_dispatch" in str(on)
 
 

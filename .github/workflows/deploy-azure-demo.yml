@@ -2,9 +2,9 @@ name: Azure free demo CI/CD
 
 on:
   pull_request:
-    branches: [codex/azure-free-demo]
+    branches: [main, codex/azure-free-demo]
   push:
-    branches: [codex/azure-free-demo]
+    branches: [main, codex/azure-free-demo]
   workflow_dispatch:
     inputs:
       release_sha:
