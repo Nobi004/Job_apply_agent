@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Brand from "@/components/Brand";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -50,8 +51,8 @@ export default function GlassSidebar({ onLogout }: GlassSidebarProps) {
     <aside className="glass-sm w-64 h-screen flex flex-col">
       {/* Logo */}
       <div className="p-6 border-b border-white/8">
-        <h1 className="text-lg font-bold gradient-text">CareerOS</h1>
-        <p className="text-xs text-white/40 mt-0.5">AI Career Agent</p>
+        <Link href="/" aria-label="CareerOS home"><Brand compact /></Link>
+        <p className="text-xs text-white/40 mt-0.5">Your career workspace</p>
       </div>
 
       {/* Navigation */}

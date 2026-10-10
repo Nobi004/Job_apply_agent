@@ -1,3 +1,6 @@
+import Link from "next/link";
+import Brand from "@/components/Brand";
+
 export default function AuthLayout({
   children,
 }: {
@@ -8,8 +11,8 @@ export default function AuthLayout({
       <div className="w-full max-w-md">
         {/* Logo */}
         <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold gradient-text">CareerOS</h1>
-          <p className="text-white/50 text-sm mt-2">AI Career Agent</p>
+          <Link href="/" aria-label="CareerOS home"><Brand /></Link>
+          <p className="text-white/50 text-sm mt-2">Your next move starts here</p>
         </div>
 
         {/* Auth Card */}
@@ -17,7 +20,7 @@ export default function AuthLayout({
 
         {/* Footer */}
         <p className="text-center text-white/30 text-xs mt-6">
-          Powered by AI. Built for your career.
+          Free personal tools. Built for your next chapter.
         </p>
       </div>
     </div>
