@@ -26,7 +26,7 @@ function StatCard({
   value,
   sub,
   Icon,
-  color = "text-white",
+  color = "text-ink",
 }: {
   label: string;
   value: string | number;
@@ -37,11 +37,11 @@ function StatCard({
   return (
     <div className="glass p-4">
       <div className="flex items-center gap-2 mb-2">
-        <Icon size={16} className="text-white/30" />
-        <span className="text-xs text-white/40">{label}</span>
+        <Icon size={16} className="text-muted" />
+        <span className="text-xs text-muted">{label}</span>
       </div>
       <p className={`text-2xl font-bold ${color}`}>{value}</p>
-      {sub && <p className="text-xs text-white/30 mt-0.5">{sub}</p>}
+      {sub && <p className="text-xs text-muted mt-0.5">{sub}</p>}
     </div>
   );
 }
@@ -50,14 +50,14 @@ function BarItem({ label, value, max }: { label: string; value: number; max: num
   const pct = max > 0 ? (value / max) * 100 : 0;
   return (
     <div className="flex items-center gap-3">
-      <span className="text-xs text-white/50 w-24 shrink-0 truncate">{label}</span>
-      <div className="flex-1 h-2 rounded-full bg-white/5 overflow-hidden">
+      <span className="text-xs text-muted w-24 shrink-0 truncate">{label}</span>
+      <div className="flex-1 h-2 rounded-full bg-ink/5 overflow-hidden">
         <div
           className="h-full rounded-full bg-gradient-to-r from-accent-blue to-accent-purple transition-all duration-500"
           style={{ width: `${pct}%` }}
         />
       </div>
-      <span className="text-xs text-white/40 w-8 text-right">{value}</span>
+      <span className="text-xs text-muted w-8 text-right">{value}</span>
     </div>
   );
 }
@@ -66,14 +66,14 @@ function FunnelBar({ label, value, total, color }: { label: string; value: numbe
   const pct = total > 0 ? (value / total) * 100 : 0;
   return (
     <div className="flex items-center gap-3">
-      <span className="text-xs text-white/50 w-20 shrink-0">{label}</span>
-      <div className="flex-1 h-3 rounded-full bg-white/5 overflow-hidden">
+      <span className="text-xs text-muted w-20 shrink-0">{label}</span>
+      <div className="flex-1 h-3 rounded-full bg-ink/5 overflow-hidden">
         <div
           className={`h-full rounded-full ${color} transition-all duration-500`}
           style={{ width: `${pct}%` }}
         />
       </div>
-      <span className="text-xs text-white/40 w-8 text-right">{value}</span>
+      <span className="text-xs text-muted w-8 text-right">{value}</span>
     </div>
   );
 }
@@ -110,7 +110,7 @@ export default function AnalyticsPage() {
   if (loading) {
     return (
       <div className="space-y-6 animate-fade-in">
-        <h1 className="text-2xl font-bold text-white">Analytics</h1>
+        <h1 className="text-2xl font-bold text-ink">Analytics</h1>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {[1, 2, 3, 4].map((i) => (
             <div key={i} className="glass p-4 h-24 shimmer rounded-glass" />
@@ -123,8 +123,8 @@ export default function AnalyticsPage() {
   return (
     <div className="space-y-6 animate-fade-in">
       <div>
-        <h1 className="text-2xl font-bold text-white">Analytics</h1>
-        <p className="text-white/40 text-sm">Last 90 days performance overview</p>
+        <h1 className="text-2xl font-bold text-ink">Analytics</h1>
+        <p className="text-muted text-sm">Last 90 days performance overview</p>
       </div>
 
       {/* Overview Stats */}
@@ -160,14 +160,14 @@ export default function AnalyticsPage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Pipeline Funnel */}
         <div className="glass p-6">
-          <h2 className="text-lg font-semibold text-white mb-4">Pipeline Funnel</h2>
+          <h2 className="text-lg font-semibold text-ink mb-4">Pipeline Funnel</h2>
           {funnel ? (
             <div className="space-y-3">
               <FunnelBar
                 label="Discovered"
                 value={funnel.discovered}
                 total={funnel.discovered}
-                color="bg-white/20"
+                color="bg-ink/20"
               />
               <FunnelBar
                 label="Prepared"
@@ -195,13 +195,13 @@ export default function AnalyticsPage() {
               />
             </div>
           ) : (
-            <p className="text-sm text-white/30 italic">No funnel data</p>
+            <p className="text-sm text-muted italic">No funnel data</p>
           )}
         </div>
 
         {/* Source Breakdown */}
         <div className="glass p-6">
-          <h2 className="text-lg font-semibold text-white mb-4">By Status</h2>
+          <h2 className="text-lg font-semibold text-ink mb-4">By Status</h2>
           {lifecycle ? (
             <div className="space-y-3">
               {Object.entries(lifecycle.by_status).map(([status, count]) => (
@@ -214,19 +214,19 @@ export default function AnalyticsPage() {
               ))}
             </div>
           ) : (
-            <p className="text-sm text-white/30 italic">No status data</p>
+            <p className="text-sm text-muted italic">No status data</p>
           )}
         </div>
 
         {/* Conversion Rates */}
         {funnel?.conversion_rates && Object.keys(funnel.conversion_rates).length > 0 && (
           <div className="glass p-6">
-            <h2 className="text-lg font-semibold text-white mb-4">Conversion Rates</h2>
+            <h2 className="text-lg font-semibold text-ink mb-4">Conversion Rates</h2>
             <div className="grid grid-cols-2 gap-3">
               {Object.entries(funnel.conversion_rates).map(([key, val]) => (
-                <div key={key} className="p-3 bg-white/5 rounded-lg">
-                  <p className="text-lg font-bold text-white">{Math.round(val * 100)}%</p>
-                  <p className="text-xs text-white/40 capitalize">
+                <div key={key} className="p-3 bg-ink/5 rounded-lg">
+                  <p className="text-lg font-bold text-ink">{Math.round(val * 100)}%</p>
+                  <p className="text-xs text-muted capitalize">
                     {key.replace(/_/g, " ")}
                   </p>
                 </div>
@@ -237,26 +237,26 @@ export default function AnalyticsPage() {
 
         {/* Feedback Stats */}
         <div className="glass p-6">
-          <h2 className="text-lg font-semibold text-white mb-4">Feedback Summary</h2>
+          <h2 className="text-lg font-semibold text-ink mb-4">Feedback Summary</h2>
           {feedback ? (
             <div className="space-y-4">
               <div className="flex items-center gap-4">
-                <div className="p-3 bg-white/5 rounded-lg text-center">
-                  <p className="text-2xl font-bold text-white">
+                <div className="p-3 bg-ink/5 rounded-lg text-center">
+                  <p className="text-2xl font-bold text-ink">
                     {feedback.average_rating.toFixed(1)}
                   </p>
-                  <p className="text-xs text-white/40">Avg Rating</p>
+                  <p className="text-xs text-muted">Avg Rating</p>
                 </div>
-                <div className="p-3 bg-white/5 rounded-lg text-center">
+                <div className="p-3 bg-ink/5 rounded-lg text-center">
                   <p className="text-2xl font-bold text-accent-green">
                     {Math.round(feedback.recommendation_rate * 100)}%
                   </p>
-                  <p className="text-xs text-white/40">Recommendation Rate</p>
+                  <p className="text-xs text-muted">Recommendation Rate</p>
                 </div>
               </div>
               {Object.keys(feedback.action_distribution).length > 0 && (
                 <div>
-                  <h4 className="text-xs text-white/40 mb-2">Action Distribution</h4>
+                  <h4 className="text-xs text-muted mb-2">Action Distribution</h4>
                   <div className="space-y-2">
                     {Object.entries(feedback.action_distribution).map(([action, count]) => (
                       <BarItem
@@ -271,7 +271,7 @@ export default function AnalyticsPage() {
               )}
             </div>
           ) : (
-            <p className="text-sm text-white/30 italic">No feedback yet</p>
+            <p className="text-sm text-muted italic">No feedback yet</p>
           )}
         </div>
       </div>
@@ -279,27 +279,27 @@ export default function AnalyticsPage() {
       {/* Career Analytics */}
       {analytics && (
         <div className="glass p-6">
-          <h2 className="text-lg font-semibold text-white mb-4">Career Overview</h2>
+          <h2 className="text-lg font-semibold text-ink mb-4">Career Overview</h2>
           <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-            <div className="p-3 bg-white/5 rounded-lg text-center">
-              <p className="text-xl font-bold text-white">{analytics.total_applications}</p>
-              <p className="text-xs text-white/40">Total Apps</p>
+            <div className="p-3 bg-ink/5 rounded-lg text-center">
+              <p className="text-xl font-bold text-ink">{analytics.total_applications}</p>
+              <p className="text-xs text-muted">Total Apps</p>
             </div>
-            <div className="p-3 bg-white/5 rounded-lg text-center">
+            <div className="p-3 bg-ink/5 rounded-lg text-center">
               <p className="text-xl font-bold text-accent-green">{analytics.applied}</p>
-              <p className="text-xs text-white/40">Applied</p>
+              <p className="text-xs text-muted">Applied</p>
             </div>
-            <div className="p-3 bg-white/5 rounded-lg text-center">
+            <div className="p-3 bg-ink/5 rounded-lg text-center">
               <p className="text-xl font-bold text-accent-blue">{analytics.interviews}</p>
-              <p className="text-xs text-white/40">Interviews</p>
+              <p className="text-xs text-muted">Interviews</p>
             </div>
-            <div className="p-3 bg-white/5 rounded-lg text-center">
+            <div className="p-3 bg-ink/5 rounded-lg text-center">
               <p className="text-xl font-bold text-accent-amber">{analytics.offers}</p>
-              <p className="text-xs text-white/40">Offers</p>
+              <p className="text-xs text-muted">Offers</p>
             </div>
-            <div className="p-3 bg-white/5 rounded-lg text-center">
+            <div className="p-3 bg-ink/5 rounded-lg text-center">
               <p className="text-xl font-bold text-red-400">{analytics.rejected}</p>
-              <p className="text-xs text-white/40">Rejected</p>
+              <p className="text-xs text-muted">Rejected</p>
             </div>
           </div>
         </div>

@@ -35,26 +35,26 @@ export default function SignupPage() {
 
   return (
     <>
-      <h2 className="text-xl font-semibold text-white mb-6">
+      <h2 className="text-xl font-semibold text-ink mb-6">
         Create your account
       </h2>
 
       <AuthForm mode="signup" onSubmit={handleSubmit} error={error} />
 
       <div className="flex items-center gap-3 my-6">
-        <div className="flex-1 h-px bg-white/10" />
-        <span className="text-white/30 text-xs">or</span>
-        <div className="flex-1 h-px bg-white/10" />
+        <div className="flex-1 h-px bg-ink/10" />
+        <span className="text-muted text-xs">or</span>
+        <div className="flex-1 h-px bg-ink/10" />
       </div>
 
       <a
         href={googleLoginUrl()}
-        className="block text-center w-full py-3 bg-white/10 text-white rounded-lg font-medium hover:bg-white/15 transition-colors"
+        className="block text-center w-full py-3 bg-ink/10 text-ink rounded-lg font-medium hover:bg-ink/10 transition-colors"
       >
         Continue with Google
       </a>
 
-      <p className="text-center text-white/40 text-sm mt-6">
+      <p className="text-center text-muted text-sm mt-6">
         Already have an account?{" "}
         <Link
           href="/login"

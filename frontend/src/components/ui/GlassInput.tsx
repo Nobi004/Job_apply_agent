@@ -16,20 +16,20 @@ export default function GlassInput({
   return (
     <div className="w-full">
       {label && (
-        <label className="block text-sm font-medium text-white/70 mb-1.5">
+        <label className="block text-sm font-medium text-muted mb-1.5">
           {label}
         </label>
       )}
       <div className="relative">
         {icon && (
-          <div className="absolute left-3 top-1/2 -translate-y-1/2 text-white/40">
+          <div className="absolute left-3 top-1/2 -translate-y-1/2 text-muted">
             {icon}
           </div>
         )}
         <input
           className={`
-            w-full glass-sm px-4 py-2.5 text-sm text-white
-            placeholder:text-white/30
+            w-full glass-sm px-4 py-2.5 text-sm text-ink
+            placeholder:text-muted
             focus:outline-none focus:ring-2 focus:ring-accent-blue/50 focus:border-accent-blue/50
             transition-all duration-200
             ${icon ? "pl-10" : ""}

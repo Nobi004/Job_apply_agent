@@ -13,7 +13,7 @@ export default function StrategyCard({ strategy }: StrategyCardProps) {
   if (!strategy) {
     return (
       <GlassCard>
-        <p className="text-white/40 text-sm">Loading strategy...</p>
+        <p className="text-muted text-sm">Loading strategy...</p>
       </GlassCard>
     );
   }
@@ -24,7 +24,7 @@ export default function StrategyCard({ strategy }: StrategyCardProps) {
       <GlassCard>
         <div className="flex items-center gap-2 mb-4">
           <Lightbulb size={16} className="text-accent-amber" />
-          <h3 className="text-sm font-semibold text-white/80">
+          <h3 className="text-sm font-semibold text-muted">
             AI Insights
           </h3>
         </div>
@@ -33,7 +33,7 @@ export default function StrategyCard({ strategy }: StrategyCardProps) {
             strategy.insights.map((insight, i) => (
               <div
                 key={i}
-                className="flex items-start gap-2 text-xs text-white/60"
+                className="flex items-start gap-2 text-xs text-muted"
               >
                 <ArrowRight
                   size={12}
@@ -43,7 +43,7 @@ export default function StrategyCard({ strategy }: StrategyCardProps) {
               </div>
             ))
           ) : (
-            <p className="text-xs text-white/40">
+            <p className="text-xs text-muted">
               Apply to more jobs to unlock AI insights
             </p>
           )}
@@ -54,13 +54,13 @@ export default function StrategyCard({ strategy }: StrategyCardProps) {
       <GlassCard>
         <div className="flex items-center gap-2 mb-4">
           <Clock size={16} className="text-accent-green" />
-          <h3 className="text-sm font-semibold text-white/80">
+          <h3 className="text-sm font-semibold text-muted">
             Best Time to Apply
           </h3>
         </div>
         <div className="space-y-3">
           <div>
-            <p className="text-[10px] text-white/40 uppercase tracking-wider mb-1">
+            <p className="text-[10px] text-muted uppercase tracking-wider mb-1">
               Best Days
             </p>
             <div className="flex gap-1.5">
@@ -72,7 +72,7 @@ export default function StrategyCard({ strategy }: StrategyCardProps) {
             </div>
           </div>
           <div>
-            <p className="text-[10px] text-white/40 uppercase tracking-wider mb-1">
+            <p className="text-[10px] text-muted uppercase tracking-wider mb-1">
               Best Hours
             </p>
             <div className="flex gap-1.5">
@@ -83,7 +83,7 @@ export default function StrategyCard({ strategy }: StrategyCardProps) {
               ))}
             </div>
           </div>
-          <p className="text-[10px] text-white/30 italic">
+          <p className="text-[10px] text-muted italic">
             {strategy.timing_recommendation.note}
           </p>
         </div>
@@ -94,7 +94,7 @@ export default function StrategyCard({ strategy }: StrategyCardProps) {
         <GlassCard>
           <div className="flex items-center gap-2 mb-4">
             <Target size={16} className="text-accent-purple" />
-            <h3 className="text-sm font-semibold text-white/80">
+            <h3 className="text-sm font-semibold text-muted">
               Action Items
             </h3>
           </div>
@@ -102,7 +102,7 @@ export default function StrategyCard({ strategy }: StrategyCardProps) {
             {strategy.action_items.map((item, i) => (
               <div
                 key={i}
-                className="flex items-start gap-2 text-xs text-white/60"
+                className="flex items-start gap-2 text-xs text-muted"
               >
                 <span className="text-accent-purple font-bold">{i + 1}.</span>
                 <span>{item}</span>

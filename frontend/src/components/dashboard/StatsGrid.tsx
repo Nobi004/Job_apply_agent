@@ -12,15 +12,15 @@ interface StatCardProps {
 
 function StatCard({ label, value, icon, color, subtitle }: StatCardProps) {
   return (
-    <div className="glass p-5 group hover:bg-white/12 transition-all duration-200">
+    <div className="glass p-5 group hover:bg-ink/10 transition-all duration-200">
       <div className="flex items-start justify-between">
         <div>
-          <p className="text-white/50 text-xs font-medium uppercase tracking-wider">
+          <p className="text-muted text-xs font-medium uppercase tracking-wider">
             {label}
           </p>
           <p className={`text-3xl font-bold mt-2 ${color}`}>{value}</p>
           {subtitle && (
-            <p className="text-white/40 text-xs mt-1">{subtitle}</p>
+            <p className="text-muted text-xs mt-1">{subtitle}</p>
           )}
         </div>
         <div
@@ -52,7 +52,7 @@ export default function StatsGrid({
         label="Applications"
         value={totalApplications}
         icon={<Briefcase size={20} className="text-accent-blue" />}
-        color="text-white"
+        color="text-ink"
       />
       <StatCard
         label="Interviews"

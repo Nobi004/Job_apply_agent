@@ -12,14 +12,14 @@ export default function AuthLayout({
         {/* Logo */}
         <div className="text-center mb-8">
           <Link href="/" aria-label="CareerOS home"><Brand /></Link>
-          <p className="text-white/50 text-sm mt-2">Your next move starts here</p>
+          <p className="text-muted text-sm mt-2">Your next move starts here</p>
         </div>
 
         {/* Auth Card */}
         <div className="glass p-8">{children}</div>
 
         {/* Footer */}
-        <p className="text-center text-white/30 text-xs mt-6">
+        <p className="text-center text-muted text-xs mt-6">
           Free personal tools. Built for your next chapter.
         </p>
       </div>

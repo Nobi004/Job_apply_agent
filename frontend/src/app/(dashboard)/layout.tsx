@@ -29,7 +29,7 @@ export default function DashboardLayout({
       <div className="min-h-screen flex items-center justify-center">
         <div className="glass p-8 text-center">
           <div className="w-8 h-8 border-2 border-accent-blue border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="mt-4 text-white/50 text-sm">Loading...</p>
+          <p className="mt-4 text-muted text-sm">Loading...</p>
         </div>
       </div>
     );
@@ -46,9 +46,9 @@ export default function DashboardLayout({
         className="fixed top-4 left-4 z-50 glass-sm p-2 rounded-xl lg:hidden"
       >
         {sidebarOpen ? (
-          <X size={20} className="text-white/70" />
+          <X size={20} className="text-muted" />
         ) : (
-          <Menu size={20} className="text-white/70" />
+          <Menu size={20} className="text-muted" />
         )}
       </button>
 
@@ -77,19 +77,19 @@ export default function DashboardLayout({
         {/* Top bar */}
         <header className="glass-sm sticky top-0 z-20 px-4 sm:px-8 py-4 flex items-center justify-between">
           <div className="ml-10 lg:ml-0">
-            <h2 className="text-lg font-semibold text-white">
+            <h2 className="text-lg font-semibold text-ink">
               Welcome, {user.full_name || user.username}
             </h2>
-            <p className="text-xs text-white/40">{user.email}</p>
+            <p className="text-xs text-muted">{user.email}</p>
           </div>
 
           <div className="flex items-center gap-4">
-            <button onClick={() => router.push('/settings')} aria-label="Notification settings" className="glass-sm p-2 rounded-xl hover:bg-white/12 transition-colors relative">
-              <Bell size={18} className="text-white/60" />
+            <button onClick={() => router.push('/settings')} aria-label="Notification settings" className="glass-sm p-2 rounded-xl hover:bg-ink/10 transition-colors relative">
+              <Bell size={18} className="text-muted" />
               <span className="absolute top-1 right-1 w-2 h-2 bg-accent-red rounded-full" />
             </button>
 
-            <div className="w-9 h-9 rounded-full bg-gradient-to-br from-accent-blue to-accent-purple flex items-center justify-center text-sm font-bold">
+            <div className="w-9 h-9 rounded-full bg-accent-blue text-white flex items-center justify-center text-sm font-bold">
               {(user.full_name || user.username).charAt(0).toUpperCase()}
             </div>
           </div>

@@ -18,7 +18,7 @@ const stageColors: Record<string, string> = {
 };
 
 const stageTextColors: Record<string, string> = {
-  discovered: "text-white/70",
+  discovered: "text-muted",
   qualified: "text-accent-blue",
   prepared: "text-accent-purple",
   applied: "text-accent-blue",
@@ -32,7 +32,7 @@ export default function PipelineFunnel({ stages }: PipelineFunnelProps) {
 
   return (
     <GlassCard>
-      <h3 className="text-sm font-semibold text-white/80 mb-4">
+      <h3 className="text-sm font-semibold text-muted mb-4">
         Application Pipeline
       </h3>
       <div className="space-y-3">
@@ -41,16 +41,16 @@ export default function PipelineFunnel({ stages }: PipelineFunnelProps) {
           return (
             <div key={stage.stage}>
               <div className="flex items-center justify-between mb-1">
-                <span className="text-xs text-white/50 capitalize">
+                <span className="text-xs text-muted capitalize">
                   {stage.stage}
                 </span>
                 <span
-                  className={`text-xs font-bold ${stageTextColors[stage.stage] || "text-white/70"}`}
+                  className={`text-xs font-bold ${stageTextColors[stage.stage] || "text-muted"}`}
                 >
                   {stage.count}
                 </span>
               </div>
-              <div className="h-3 rounded-full bg-white/5 overflow-hidden">
+              <div className="h-3 rounded-full bg-ink/5 overflow-hidden">
                 <div
                   className={`h-full rounded-full bg-gradient-to-r ${stageColors[stage.stage] || "from-white/20 to-white/10"} transition-all duration-700 ease-out`}
                   style={{ width: `${width}%` }}

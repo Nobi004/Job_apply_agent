@@ -29,10 +29,10 @@ export default class ErrorBoundary extends React.Component<
       return (
         <div className="glass p-8 text-center">
           <AlertTriangle size={32} className="text-accent-amber mx-auto mb-4" />
-          <h3 className="text-lg font-semibold text-white mb-2">
+          <h3 className="text-lg font-semibold text-ink mb-2">
             Something went wrong
           </h3>
-          <p className="text-sm text-white/50 mb-4">
+          <p className="text-sm text-muted mb-4">
             {this.state.error?.message || "An unexpected error occurred"}
           </p>
           <GlassButton

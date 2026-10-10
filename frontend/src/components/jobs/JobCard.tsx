@@ -19,41 +19,41 @@ function ScoreBar({ label, value }: { label: string; value: number }) {
       ? "bg-accent-green"
       : value >= 40
         ? "bg-accent-amber"
-        : "bg-white/20";
+        : "bg-ink/20";
   return (
     <div className="flex items-center gap-2">
-      <span className="text-[10px] text-white/40 w-12 shrink-0">{label}</span>
-      <div className="flex-1 h-1.5 rounded-full bg-white/5 overflow-hidden">
+      <span className="text-[10px] text-muted w-12 shrink-0">{label}</span>
+      <div className="flex-1 h-1.5 rounded-full bg-ink/5 overflow-hidden">
         <div
           className={`h-full rounded-full ${color} transition-all duration-500`}
           style={{ width: `${Math.min(value, 100)}%` }}
         />
       </div>
-      <span className="text-[10px] text-white/50 w-7 text-right">{value}</span>
+      <span className="text-[10px] text-muted w-7 text-right">{value}</span>
     </div>
   );
 }
 
 export default function JobCard({ job, onApply, onSave, onIgnore, saved }: JobCardProps) {
   return (
-    <div className="glass p-5 hover:bg-white/12 transition-all duration-200 group">
+    <div className="glass p-5 hover:bg-ink/10 transition-all duration-200 group">
       <div className="flex items-start justify-between mb-3">
         <div className="flex-1 min-w-0">
           <Link
             href={`/jobs/${job.id}`}
-            className="text-base font-semibold text-white hover:text-accent-blue transition-colors truncate block"
+            className="text-base font-semibold text-ink hover:text-accent-blue transition-colors truncate block"
           >
             {job.title}
           </Link>
           <div className="flex items-center gap-2 mt-1">
             {job.company_name && (
-              <span className="text-xs text-white/50 flex items-center gap-1">
+              <span className="text-xs text-muted flex items-center gap-1">
                 <Building2 size={12} />
                 {job.company_name}
               </span>
             )}
             {job.location && (
-              <span className="text-xs text-white/40 flex items-center gap-1">
+              <span className="text-xs text-muted flex items-center gap-1">
                 <MapPin size={12} />
                 {job.location}
               </span>
@@ -63,9 +63,9 @@ export default function JobCard({ job, onApply, onSave, onIgnore, saved }: JobCa
         <div className="text-right shrink-0 ml-4">
           <div className="flex items-center gap-1">
             <Zap size={14} className="text-accent-amber" />
-            <span className="text-lg font-bold text-white">{Math.round(job.total_score)}</span>
+            <span className="text-lg font-bold text-ink">{Math.round(job.total_score)}</span>
           </div>
-          <span className="text-[10px] text-white/40">match</span>
+          <span className="text-[10px] text-muted">match</span>
         </div>
       </div>
 
@@ -90,13 +90,13 @@ export default function JobCard({ job, onApply, onSave, onIgnore, saved }: JobCa
       </div>
 
       {/* Footer */}
-      <div className="flex items-center justify-between pt-3 border-t border-white/5">
+      <div className="flex items-center justify-between pt-3 border-t border-ink/10">
         {job.url ? (
           <a
             href={job.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-xs text-white/40 hover:text-white/60 flex items-center gap-1"
+            className="text-xs text-muted hover:text-muted flex items-center gap-1"
           >
             <ExternalLink size={12} />
             View original
@@ -108,7 +108,7 @@ export default function JobCard({ job, onApply, onSave, onIgnore, saved }: JobCa
           {onSave && !saved && (
             <button
               onClick={() => onSave(job.id)}
-              className="text-xs px-2 py-1.5 rounded-lg bg-white/8 text-white/60 hover:bg-accent-blue/20 hover:text-white transition-colors flex items-center gap-1"
+              className="text-xs px-2 py-1.5 rounded-lg bg-ink/5 text-muted hover:bg-accent-blue/20 hover:text-ink transition-colors flex items-center gap-1"
               title="Save job"
             >
               <Bookmark size={12} />
@@ -117,7 +117,7 @@ export default function JobCard({ job, onApply, onSave, onIgnore, saved }: JobCa
           {onIgnore && (
             <button
               onClick={() => onIgnore(job.id)}
-              className="text-xs px-2 py-1.5 rounded-lg bg-white/8 text-white/40 hover:bg-accent-red/20 hover:text-accent-red transition-colors opacity-0 group-hover:opacity-100"
+              className="text-xs px-2 py-1.5 rounded-lg bg-ink/5 text-muted hover:bg-accent-red/20 hover:text-accent-red transition-colors opacity-0 group-hover:opacity-100"
               title="Ignore job"
             >
               <X size={12} />
@@ -126,7 +126,7 @@ export default function JobCard({ job, onApply, onSave, onIgnore, saved }: JobCa
           {!job.applied && onApply && (
             <button
               onClick={() => onApply(job.id)}
-              className="text-xs px-3 py-1.5 rounded-lg bg-gradient-to-r from-accent-blue to-accent-purple text-white font-medium hover:opacity-90 transition-opacity"
+              className="text-xs px-3 py-1.5 rounded-lg bg-accent-blue text-white font-medium hover:opacity-90 transition-opacity"
             >
               Apply
             </button>

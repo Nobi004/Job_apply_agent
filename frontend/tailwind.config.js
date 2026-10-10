@@ -6,33 +6,36 @@ module.exports = {
   theme: {
     extend: {
       colors: {
+        ink: "#182b30",
+        muted: "#59686b",
+        paper: "#faf9f5",
         navy: {
-          900: "#0a0a1a",
-          800: "#1a1a2e",
-          700: "#16213e",
-          600: "#1f2b47",
+          900: "#faf9f5",
+          800: "#f0f0e9",
+          700: "#eeece4",
+          600: "#e6e6de",
         },
         glass: {
-          bg: "rgba(255, 255, 255, 0.08)",
-          border: "rgba(255, 255, 255, 0.12)",
-          hover: "rgba(255, 255, 255, 0.12)",
-          active: "rgba(255, 255, 255, 0.16)",
+          bg: "#ffffff",
+          border: "#dedfd7",
+          hover: "#dedfd7",
+          active: "#eeece4",
         },
         accent: {
-          blue: "#667eea",
-          purple: "#764ba2",
-          green: "#4ade80",
-          amber: "#fbbf24",
-          red: "#f87171",
+          blue: "#d74622",
+          purple: "#c43e1e",
+          green: "#34724e",
+          amber: "#98640f",
+          red: "#b72f36",
         },
       },
       backdropBlur: {
         glass: "20px",
       },
       boxShadow: {
-        glass: "0 8px 32px rgba(0, 0, 0, 0.37)",
-        "glass-sm": "0 4px 16px rgba(0, 0, 0, 0.25)",
-        "glass-lg": "0 12px 48px rgba(0, 0, 0, 0.5)",
+        glass: "0 8px 32px rgba(24, 43, 48, 0.06)",
+        "glass-sm": "0 4px 16px rgba(24, 43, 48, 0.04)",
+        "glass-lg": "0 12px 48px rgba(24, 43, 48, 0.08)",
       },
       borderRadius: {
         glass: "16px",

@@ -71,14 +71,14 @@ export default function ResumeDetailPage() {
   };
 
   if (!resume && !error) {
-    return <p className="text-white/40 text-sm">Loading resume...</p>;
+    return <p className="text-muted text-sm">Loading resume...</p>;
   }
 
   const parsed = (resume?.parsed as Record<string, any>) || {};
 
   return (
     <>
-      <h2 className="text-xl font-semibold text-white mb-6">
+      <h2 className="text-xl font-semibold text-ink mb-6">
         {resume?.label || resume?.original_filename || `Resume ${id}`}
       </h2>
 
@@ -86,8 +86,8 @@ export default function ResumeDetailPage() {
       {info && <p className="text-accent-green text-sm mb-4">{info}</p>}
 
       <div className="glass p-6 mb-6">
-        <h3 className="text-sm font-semibold text-white/70 mb-3">Parsed preview ({resume?.parse_source})</h3>
-        <pre className="text-xs text-white/60 whitespace-pre-wrap max-h-64 overflow-y-auto">
+        <h3 className="text-sm font-semibold text-muted mb-3">Parsed preview ({resume?.parse_source})</h3>
+        <pre className="text-xs text-muted whitespace-pre-wrap max-h-64 overflow-y-auto">
           {JSON.stringify(
             {
               contact: parsed.contact,
@@ -102,14 +102,14 @@ export default function ResumeDetailPage() {
         <button
           onClick={handleConfirm}
           disabled={busy}
-          className="mt-4 px-4 py-2 bg-gradient-to-r from-accent-blue to-accent-purple text-white rounded-lg text-sm font-medium disabled:opacity-50"
+          className="mt-4 px-4 py-2 bg-accent-blue text-white rounded-lg text-sm font-medium disabled:opacity-50"
         >
           {busy ? "Working..." : "Confirm import to profile"}
         </button>
       </div>
 
       <div className="glass p-6">
-        <h3 className="text-sm font-semibold text-white/70 mb-3">
+        <h3 className="text-sm font-semibold text-muted mb-3">
           ATS check{resume?.ats_last_score != null ? ` (last: ${Math.round(resume.ats_last_score)})` : ""}
         </h3>
         <textarea
@@ -117,22 +117,22 @@ export default function ResumeDetailPage() {
           value={jdText}
           onChange={(e) => setJdText(e.target.value)}
           rows={5}
-          className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white placeholder-white/20 focus:outline-none focus:border-accent-blue/50 transition-colors text-sm"
+          className="w-full px-4 py-3 bg-ink/5 border border-ink/10 rounded-lg text-ink placeholder-white/20 focus:outline-none focus:border-accent-blue/50 transition-colors text-sm"
         />
         <button
           onClick={handleAts}
           disabled={busy || !jdText.trim()}
-          className="mt-3 px-4 py-2 bg-white/10 text-white rounded-lg text-sm font-medium hover:bg-white/15 disabled:opacity-50"
+          className="mt-3 px-4 py-2 bg-ink/10 text-ink rounded-lg text-sm font-medium hover:bg-ink/10 disabled:opacity-50"
         >
           {busy ? "Scoring..." : "Check score"}
         </button>
         {ats && (
           <div className="mt-4 space-y-2 text-sm">
-            <p className="text-white text-lg font-semibold">Score: {Math.round(ats.score)}</p>
+            <p className="text-ink text-lg font-semibold">Score: {Math.round(ats.score)}</p>
             {ats.gaps.length > 0 && (
               <div>
-                <p className="text-white/60">Gaps:</p>
-                <ul className="list-disc list-inside text-white/80">
+                <p className="text-muted">Gaps:</p>
+                <ul className="list-disc list-inside text-muted">
                   {ats.gaps.slice(0, 10).map((g, i) => (
                     <li key={i}>{g}</li>
                   ))}
@@ -141,8 +141,8 @@ export default function ResumeDetailPage() {
             )}
             {ats.suggestions.length > 0 && (
               <div>
-                <p className="text-white/60">Suggestions:</p>
-                <ul className="list-disc list-inside text-white/80">
+                <p className="text-muted">Suggestions:</p>
+                <ul className="list-disc list-inside text-muted">
                   {ats.suggestions.slice(0, 10).map((s, i) => (
                     <li key={i}>{s}</li>
                   ))}

@@ -22,13 +22,13 @@ function CallbackInner() {
   if (error) {
     return (
       <>
-        <h2 className="text-xl font-semibold text-white mb-6">
+        <h2 className="text-xl font-semibold text-ink mb-6">
           Sign-in failed
         </h2>
         <p className="text-red-400 text-sm mb-6">{error}</p>
         <Link
           href="/login"
-          className="block text-center w-full py-3 bg-white/10 text-white rounded-lg font-medium"
+          className="block text-center w-full py-3 bg-ink/10 text-ink rounded-lg font-medium"
         >
           Back to sign in
         </Link>
@@ -38,10 +38,10 @@ function CallbackInner() {
 
   return (
     <>
-      <h2 className="text-xl font-semibold text-white mb-6">
+      <h2 className="text-xl font-semibold text-ink mb-6">
         Signing you in...
       </h2>
-      <p className="text-white/50 text-sm">Finishing up, one moment.</p>
+      <p className="text-muted text-sm">Finishing up, one moment.</p>
     </>
   );
 }

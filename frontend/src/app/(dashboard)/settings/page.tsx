@@ -167,7 +167,7 @@ export default function SettingsPage() {
   return (
     <div className="space-y-6 animate-fade-in">
       <div>
-        <h1 className="text-2xl font-bold text-white">Settings</h1>
+        <h1 className="text-2xl font-bold text-ink">Settings</h1>
       </div>
 
       {/* Tabs */}
@@ -178,8 +178,8 @@ export default function SettingsPage() {
             onClick={() => setTab(t.key)}
             className={`px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 flex items-center gap-2 ${
               tab === t.key
-                ? "bg-white/15 text-white"
-                : "bg-white/5 text-white/40 hover:bg-white/10"
+                ? "bg-ink/10 text-ink"
+                : "bg-ink/5 text-muted hover:bg-ink/10"
             }`}
           >
             <t.icon size={16} />
@@ -191,7 +191,7 @@ export default function SettingsPage() {
       {/* Policy Tab */}
       {tab === "policy" && (
         <div className="glass p-6 space-y-5">
-          <h2 className="text-lg font-semibold text-white">Application Policy</h2>
+          <h2 className="text-lg font-semibold text-ink">Application Policy</h2>
           {policyLoading ? (
             <div className="space-y-3">
               {[1, 2, 3].map((i) => <div key={i} className="h-10 shimmer rounded-glass" />)}
@@ -200,7 +200,7 @@ export default function SettingsPage() {
             <>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div>
-                  <label className="block text-xs text-white/50 mb-1.5">Max Applications/Day</label>
+                  <label className="block text-xs text-muted mb-1.5">Max Applications/Day</label>
                   <GlassInput
                     type="number"
                     value={policyDraft.max_applications_per_day ?? 20}
@@ -208,7 +208,7 @@ export default function SettingsPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-white/50 mb-1.5">Min Match Score</label>
+                  <label className="block text-xs text-muted mb-1.5">Min Match Score</label>
                   <GlassInput
                     type="number"
                     value={policyDraft.min_match_score ?? 70}
@@ -216,7 +216,7 @@ export default function SettingsPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-white/50 mb-1.5">Min Salary</label>
+                  <label className="block text-xs text-muted mb-1.5">Min Salary</label>
                   <GlassInput
                     type="number"
                     value={policyDraft.min_salary ?? ""}
@@ -232,9 +232,9 @@ export default function SettingsPage() {
                       onChange={(e) => setPolicyDraft((p) => ({ ...p, remote_only: e.target.checked }))}
                       className="sr-only peer"
                     />
-                    <div className="w-10 h-5 bg-white/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white/40 after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-accent-blue/50 peer-checked:after:bg-white" />
+                    <div className="w-10 h-5 bg-ink/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-ink/20 after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-accent-blue/50 peer-checked:after:bg-white" />
                   </label>
-                  <span className="text-sm text-white/60">Remote Only</span>
+                  <span className="text-sm text-muted">Remote Only</span>
                 </div>
                 <div className="flex items-center gap-3 pt-5">
                   <label className="relative inline-flex items-center cursor-pointer">
@@ -244,24 +244,24 @@ export default function SettingsPage() {
                       onChange={(e) => setPolicyDraft((p) => ({ ...p, require_human_approval: e.target.checked }))}
                       className="sr-only peer"
                     />
-                    <div className="w-10 h-5 bg-white/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white/40 after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-accent-blue/50 peer-checked:after:bg-white" />
+                    <div className="w-10 h-5 bg-ink/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-ink/20 after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-accent-blue/50 peer-checked:after:bg-white" />
                   </label>
-                  <span className="text-sm text-white/60">Require Human Approval</span>
+                  <span className="text-sm text-muted">Require Human Approval</span>
                 </div>
               </div>
               <div>
-                <label className="block text-xs text-white/50 mb-1.5">Excluded Companies (comma-separated)</label>
+                <label className="block text-xs text-muted mb-1.5">Excluded Companies (comma-separated)</label>
                 <textarea
                   value={policyDraft.excluded_companies ?? ""}
                   onChange={(e) => setPolicyDraft((p) => ({ ...p, excluded_companies: e.target.value }))}
                   placeholder="Company A, Company B..."
-                  className="w-full h-20 px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white placeholder-white/20 focus:outline-none focus:border-accent-blue/50 transition-colors resize-none text-sm"
+                  className="w-full h-20 px-4 py-3 bg-ink/5 border border-ink/10 rounded-lg text-ink placeholder-white/20 focus:outline-none focus:border-accent-blue/50 transition-colors resize-none text-sm"
                 />
               </div>
               <GlassButton
                 onClick={handleSavePolicy}
                 disabled={policySaving}
-                className="bg-gradient-to-r from-accent-blue to-accent-purple text-white"
+                className="bg-accent-blue text-white"
               >
                 {policySaving ? "Saving..." : "Save Policy"}
               </GlassButton>
@@ -273,7 +273,7 @@ export default function SettingsPage() {
       {/* Notifications Tab */}
       {tab === "notifications" && (
         <div className="glass p-6 space-y-5">
-          <h2 className="text-lg font-semibold text-white">Notification Preferences</h2>
+          <h2 className="text-lg font-semibold text-ink">Notification Preferences</h2>
           {prefsLoading ? (
             <div className="space-y-3">
               {[1, 2, 3].map((i) => <div key={i} className="h-10 shimmer rounded-glass" />)}
@@ -290,13 +290,13 @@ export default function SettingsPage() {
                       onChange={(e) => setPrefsDraft((p) => p ? { ...p, email_enabled: e.target.checked } : p)}
                       className="sr-only peer"
                     />
-                    <div className="w-10 h-5 bg-white/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white/40 after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-accent-blue/50 peer-checked:after:bg-white" />
+                    <div className="w-10 h-5 bg-ink/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-ink/20 after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-accent-blue/50 peer-checked:after:bg-white" />
                   </label>
-                  <span className="text-sm text-white/60">Email Notifications</span>
+                  <span className="text-sm text-muted">Email Notifications</span>
                 </div>
                 {prefsDraft.email_enabled && (
                   <div>
-                    <label className="block text-xs text-white/50 mb-1.5">Email Address</label>
+                    <label className="block text-xs text-muted mb-1.5">Email Address</label>
                     <GlassInput
                       type="email"
                       value={prefsDraft.email_address}
@@ -315,13 +315,13 @@ export default function SettingsPage() {
                       onChange={(e) => setPrefsDraft((p) => p ? { ...p, webhook_enabled: e.target.checked } : p)}
                       className="sr-only peer"
                     />
-                    <div className="w-10 h-5 bg-white/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white/40 after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-accent-blue/50 peer-checked:after:bg-white" />
+                    <div className="w-10 h-5 bg-ink/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-ink/20 after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-accent-blue/50 peer-checked:after:bg-white" />
                   </label>
-                  <span className="text-sm text-white/60">Webhook Notifications</span>
+                  <span className="text-sm text-muted">Webhook Notifications</span>
                 </div>
                 {prefsDraft.webhook_enabled && (
                   <div>
-                    <label className="block text-xs text-white/50 mb-1.5">Webhook URL</label>
+                    <label className="block text-xs text-muted mb-1.5">Webhook URL</label>
                     <GlassInput
                       value={prefsDraft.webhook_url}
                       onChange={(e) => setPrefsDraft((p) => p ? { ...p, webhook_url: e.target.value } : p)}
@@ -332,11 +332,11 @@ export default function SettingsPage() {
 
                 {/* Digest */}
                 <div>
-                  <label className="block text-xs text-white/50 mb-1.5">Digest Frequency</label>
+                  <label className="block text-xs text-muted mb-1.5">Digest Frequency</label>
                   <select
                     value={prefsDraft.digest_frequency}
                     onChange={(e) => setPrefsDraft((p) => p ? { ...p, digest_frequency: e.target.value } : p)}
-                    className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-white text-sm focus:outline-none"
+                    className="w-full px-3 py-2 bg-ink/5 border border-ink/10 rounded-lg text-ink text-sm focus:outline-none"
                   >
                     <option value="realtime">Real-time</option>
                     <option value="daily">Daily</option>
@@ -360,9 +360,9 @@ export default function SettingsPage() {
                           onChange={(e) => setPrefsDraft((p) => p ? { ...p, [item.key]: e.target.checked } : p)}
                           className="sr-only peer"
                         />
-                        <div className="w-10 h-5 bg-white/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white/40 after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-accent-blue/50 peer-checked:after:bg-white" />
+                        <div className="w-10 h-5 bg-ink/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-ink/20 after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-accent-blue/50 peer-checked:after:bg-white" />
                       </label>
-                      <span className="text-sm text-white/60">{item.label}</span>
+                      <span className="text-sm text-muted">{item.label}</span>
                     </div>
                   ))}
                 </div>
@@ -372,7 +372,7 @@ export default function SettingsPage() {
                 <GlassButton
                   onClick={handleSavePrefs}
                   disabled={prefsSaving}
-                  className="bg-gradient-to-r from-accent-blue to-accent-purple text-white"
+                  className="bg-accent-blue text-white"
                 >
                   {prefsSaving ? "Saving..." : "Save Preferences"}
                 </GlassButton>
@@ -386,7 +386,7 @@ export default function SettingsPage() {
               )}
             </>
           ) : (
-            <p className="text-sm text-white/30">Loading preferences...</p>
+            <p className="text-sm text-muted">Loading preferences...</p>
           )}
         </div>
       )}
@@ -396,25 +396,25 @@ export default function SettingsPage() {
         <div className="space-y-6">
           {/* Current Plan */}
           <div className="glass p-6">
-            <h2 className="text-lg font-semibold text-white mb-4">Current Plan</h2>
+            <h2 className="text-lg font-semibold text-ink mb-4">Current Plan</h2>
             {subLoading ? (
               <div className="h-20 shimmer rounded-glass" />
             ) : sub ? (
               <div className="space-y-3">
                 <div className="flex items-center gap-3">
-                  <span className="text-xl font-bold text-white capitalize">{sub.plan}</span>
+                  <span className="text-xl font-bold text-ink capitalize">{sub.plan}</span>
                   <GlassBadge variant={sub.status === "active" ? "success" : "danger"}>
                     {sub.status}
                   </GlassBadge>
                 </div>
-                <div className="flex items-center gap-4 text-sm text-white/50">
+                <div className="flex items-center gap-4 text-sm text-muted">
                   <span>
                     {sub.monthly_applications}/{sub.max_applications_per_month === -1 ? "∞" : sub.max_applications_per_month} applications used
                   </span>
                   {sub.price_monthly > 0 && <span>${sub.price_monthly}/mo</span>}
                 </div>
                 {sub.max_applications_per_month !== -1 && sub.max_applications_per_month > 0 && (
-                  <div className="w-full h-2 rounded-full bg-white/5 overflow-hidden">
+                  <div className="w-full h-2 rounded-full bg-ink/5 overflow-hidden">
                     <div
                       className="h-full rounded-full bg-gradient-to-r from-accent-blue to-accent-purple transition-all duration-500"
                       style={{
@@ -430,7 +430,7 @@ export default function SettingsPage() {
                 )}
               </div>
             ) : (
-              <p className="text-sm text-white/30">Free plan</p>
+              <p className="text-sm text-muted">Free plan</p>
             )}
           </div>
 
@@ -443,12 +443,12 @@ export default function SettingsPage() {
                   key={plan.key}
                   className={`glass p-6 flex flex-col ${isCurrent ? "border border-accent-blue/30" : ""}`}
                 >
-                  <h3 className="text-lg font-semibold text-white">{plan.name}</h3>
-                  <p className="text-3xl font-bold text-white mt-2">
+                  <h3 className="text-lg font-semibold text-ink">{plan.name}</h3>
+                  <p className="text-3xl font-bold text-ink mt-2">
                     ${plan.price}
-                    <span className="text-sm font-normal text-white/40">/mo</span>
+                    <span className="text-sm font-normal text-muted">/mo</span>
                   </p>
-                  <p className="text-sm text-white/40 mt-1">
+                  <p className="text-sm text-muted mt-1">
                     {plan.apps === -1 ? "Unlimited" : plan.apps} applications/month
                   </p>
                   <div className="mt-4">
@@ -462,7 +462,7 @@ export default function SettingsPage() {
                         disabled={subAction === plan.key}
                         className={`w-full ${
                           plan.key === "pro"
-                            ? "bg-gradient-to-r from-accent-blue to-accent-purple text-white"
+                            ? "bg-accent-blue text-white"
                             : ""
                         }`}
                       >

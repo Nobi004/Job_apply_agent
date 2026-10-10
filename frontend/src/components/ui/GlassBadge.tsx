@@ -7,7 +7,7 @@ interface GlassBadgeProps {
 }
 
 const variantStyles = {
-  default: "bg-white/10 text-white/70 border-white/15",
+  default: "bg-ink/10 text-muted border-ink/10",
   success: "bg-accent-green/15 text-accent-green border-accent-green/25",
   warning: "bg-accent-amber/15 text-accent-amber border-accent-amber/25",
   danger: "bg-accent-red/15 text-accent-red border-accent-red/25",

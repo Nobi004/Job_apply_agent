@@ -50,9 +50,9 @@ export default function GlassSidebar({ onLogout }: GlassSidebarProps) {
   return (
     <aside className="glass-sm w-64 h-screen flex flex-col">
       {/* Logo */}
-      <div className="p-6 border-b border-white/8">
+      <div className="p-6 border-b border-ink/10">
         <Link href="/" aria-label="CareerOS home"><Brand compact /></Link>
-        <p className="text-xs text-white/40 mt-0.5">Your career workspace</p>
+        <p className="text-xs text-muted mt-0.5">Your career workspace</p>
       </div>
 
       {/* Navigation */}
@@ -70,8 +70,8 @@ export default function GlassSidebar({ onLogout }: GlassSidebarProps) {
                 transition-all duration-200
                 ${
                   isActive
-                    ? "bg-white/12 text-white"
-                    : "text-white/50 hover:text-white hover:bg-white/6"
+                    ? "bg-ink/10 text-ink"
+                    : "text-muted hover:text-ink hover:bg-ink/5"
                 }
               `}
             >
@@ -83,10 +83,10 @@ export default function GlassSidebar({ onLogout }: GlassSidebarProps) {
       </nav>
 
       {/* Logout */}
-      <div className="p-3 border-t border-white/8">
+      <div className="p-3 border-t border-ink/10">
         <button
           onClick={onLogout}
-          className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-white/50 hover:text-accent-red hover:bg-white/6 transition-all duration-200 w-full"
+          className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-muted hover:text-accent-red hover:bg-ink/5 transition-all duration-200 w-full"
         >
           <LogOut size={20} />
           Log out

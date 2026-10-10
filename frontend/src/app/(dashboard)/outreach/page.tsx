@@ -165,8 +165,8 @@ export default function OutreachPage() {
   return (
     <div className="space-y-6 animate-fade-in">
       <div>
-        <h1 className="text-2xl font-bold text-white">Outreach</h1>
-        <p className="text-white/40 text-sm">Contacts, follow-ups, and interview prep</p>
+        <h1 className="text-2xl font-bold text-ink">Outreach</h1>
+        <p className="text-muted text-sm">Contacts, follow-ups, and interview prep</p>
       </div>
 
       {/* Tabs */}
@@ -177,8 +177,8 @@ export default function OutreachPage() {
             onClick={() => setTab(t.key)}
             className={`px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 flex items-center gap-2 ${
               tab === t.key
-                ? "bg-white/15 text-white"
-                : "bg-white/5 text-white/40 hover:bg-white/10"
+                ? "bg-ink/10 text-ink"
+                : "bg-ink/5 text-muted hover:bg-ink/10"
             }`}
           >
             <t.icon size={16} />
@@ -191,7 +191,7 @@ export default function OutreachPage() {
       {tab === "contacts" && (
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <span className="text-sm text-white/40">{contacts.length} contacts</span>
+            <span className="text-sm text-muted">{contacts.length} contacts</span>
             <GlassButton size="sm" onClick={() => setShowAddContact(!showAddContact)}>
               <UserPlus size={14} />
               Add Contact
@@ -203,23 +203,23 @@ export default function OutreachPage() {
             <div className="glass p-4 space-y-3">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs text-white/50 mb-1">Name *</label>
+                  <label className="block text-xs text-muted mb-1">Name *</label>
                   <GlassInput value={newContact.name} onChange={(e) => setNewContact((p) => ({ ...p, name: e.target.value }))} placeholder="John Smith" />
                 </div>
                 <div>
-                  <label className="block text-xs text-white/50 mb-1">Role</label>
+                  <label className="block text-xs text-muted mb-1">Role</label>
                   <GlassInput value={newContact.role} onChange={(e) => setNewContact((p) => ({ ...p, role: e.target.value }))} placeholder="Software Engineer" />
                 </div>
                 <div>
-                  <label className="block text-xs text-white/50 mb-1">Company</label>
+                  <label className="block text-xs text-muted mb-1">Company</label>
                   <GlassInput value={newContact.company_name} onChange={(e) => setNewContact((p) => ({ ...p, company_name: e.target.value }))} placeholder="Google" />
                 </div>
                 <div>
-                  <label className="block text-xs text-white/50 mb-1">Email</label>
+                  <label className="block text-xs text-muted mb-1">Email</label>
                   <GlassInput value={newContact.email} onChange={(e) => setNewContact((p) => ({ ...p, email: e.target.value }))} placeholder="john@example.com" />
                 </div>
               </div>
-              <GlassButton onClick={handleAddContact} className="bg-gradient-to-r from-accent-blue to-accent-purple text-white">
+              <GlassButton onClick={handleAddContact} className="bg-accent-blue text-white">
                 Save Contact
               </GlassButton>
             </div>
@@ -235,23 +235,23 @@ export default function OutreachPage() {
             <div className="glass overflow-hidden">
               <table className="w-full">
                 <thead>
-                  <tr className="border-b border-white/5">
-                    <th className="text-left text-xs text-white/40 px-4 py-3 font-medium">Name</th>
-                    <th className="text-left text-xs text-white/40 px-4 py-3 font-medium">Role</th>
-                    <th className="text-left text-xs text-white/40 px-4 py-3 font-medium">Company</th>
-                    <th className="text-left text-xs text-white/40 px-4 py-3 font-medium">Email</th>
-                    <th className="text-right text-xs text-white/40 px-4 py-3 font-medium w-12"></th>
+                  <tr className="border-b border-ink/10">
+                    <th className="text-left text-xs text-muted px-4 py-3 font-medium">Name</th>
+                    <th className="text-left text-xs text-muted px-4 py-3 font-medium">Role</th>
+                    <th className="text-left text-xs text-muted px-4 py-3 font-medium">Company</th>
+                    <th className="text-left text-xs text-muted px-4 py-3 font-medium">Email</th>
+                    <th className="text-right text-xs text-muted px-4 py-3 font-medium w-12"></th>
                   </tr>
                 </thead>
                 <tbody>
                   {contacts.map((c) => (
-                    <tr key={c.id} className="border-b border-white/5 hover:bg-white/5 transition-colors">
-                      <td className="px-4 py-3 text-sm text-white">{c.name}</td>
-                      <td className="px-4 py-3 text-sm text-white/50">{c.role || "—"}</td>
-                      <td className="px-4 py-3 text-sm text-white/50">{c.company_name || "—"}</td>
-                      <td className="px-4 py-3 text-sm text-white/40">{c.email || "—"}</td>
+                    <tr key={c.id} className="border-b border-ink/10 hover:bg-ink/5 transition-colors">
+                      <td className="px-4 py-3 text-sm text-ink">{c.name}</td>
+                      <td className="px-4 py-3 text-sm text-muted">{c.role || "—"}</td>
+                      <td className="px-4 py-3 text-sm text-muted">{c.company_name || "—"}</td>
+                      <td className="px-4 py-3 text-sm text-muted">{c.email || "—"}</td>
                       <td className="px-4 py-3 text-right">
-                        <button onClick={() => handleDeleteContact(c.id)} className="text-white/20 hover:text-red-400 transition-colors">
+                        <button onClick={() => handleDeleteContact(c.id)} className="text-muted hover:text-red-400 transition-colors">
                           <Trash2 size={14} />
                         </button>
                       </td>
@@ -268,7 +268,7 @@ export default function OutreachPage() {
       {tab === "followups" && (
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <span className="text-sm text-white/40">{followups.length} follow-ups</span>
+            <span className="text-sm text-muted">{followups.length} follow-ups</span>
             <GlassButton size="sm" onClick={() => setShowAddFollowup(!showAddFollowup)}>
               <Plus size={14} />
               Schedule Follow-up
@@ -280,23 +280,23 @@ export default function OutreachPage() {
             <div className="glass p-4 space-y-3">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs text-white/50 mb-1">Contact Name *</label>
+                  <label className="block text-xs text-muted mb-1">Contact Name *</label>
                   <GlassInput value={newFollowup.contact_name} onChange={(e) => setNewFollowup((p) => ({ ...p, contact_name: e.target.value }))} placeholder="John Smith" />
                 </div>
                 <div>
-                  <label className="block text-xs text-white/50 mb-1">Company</label>
+                  <label className="block text-xs text-muted mb-1">Company</label>
                   <GlassInput value={newFollowup.company} onChange={(e) => setNewFollowup((p) => ({ ...p, company: e.target.value }))} placeholder="Google" />
                 </div>
                 <div>
-                  <label className="block text-xs text-white/50 mb-1">Job Title</label>
+                  <label className="block text-xs text-muted mb-1">Job Title</label>
                   <GlassInput value={newFollowup.job_title} onChange={(e) => setNewFollowup((p) => ({ ...p, job_title: e.target.value }))} placeholder="SWE role" />
                 </div>
                 <div>
-                  <label className="block text-xs text-white/50 mb-1">Priority</label>
+                  <label className="block text-xs text-muted mb-1">Priority</label>
                   <select
                     value={newFollowup.priority}
                     onChange={(e) => setNewFollowup((p) => ({ ...p, priority: e.target.value }))}
-                    className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-white text-sm focus:outline-none"
+                    className="w-full px-3 py-2 bg-ink/5 border border-ink/10 rounded-lg text-ink text-sm focus:outline-none"
                   >
                     <option value="low">Low</option>
                     <option value="medium">Medium</option>
@@ -304,7 +304,7 @@ export default function OutreachPage() {
                   </select>
                 </div>
               </div>
-              <GlassButton onClick={handleAddFollowup} className="bg-gradient-to-r from-accent-blue to-accent-purple text-white">
+              <GlassButton onClick={handleAddFollowup} className="bg-accent-blue text-white">
                 Save Follow-up
               </GlassButton>
             </div>
@@ -322,10 +322,10 @@ export default function OutreachPage() {
                 <div key={f.id} className="glass p-4 flex items-center gap-4">
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="text-sm font-medium text-white">{f.contact_name}</span>
-                      {f.company && <span className="text-xs text-white/40">at {f.company}</span>}
+                      <span className="text-sm font-medium text-ink">{f.contact_name}</span>
+                      {f.company && <span className="text-xs text-muted">at {f.company}</span>}
                     </div>
-                    {f.job_title && <p className="text-xs text-white/30 mt-0.5">{f.job_title}</p>}
+                    {f.job_title && <p className="text-xs text-muted mt-0.5">{f.job_title}</p>}
                   </div>
                   <GlassBadge variant={f.priority === "high" ? "danger" : f.priority === "medium" ? "warning" : "default"}>
                     {f.priority}
@@ -344,21 +344,21 @@ export default function OutreachPage() {
       {tab === "interview" && (
         <div className="space-y-6">
           <div className="glass p-6 space-y-4">
-            <h2 className="text-lg font-semibold text-white">Generate Interview Prep</h2>
+            <h2 className="text-lg font-semibold text-ink">Generate Interview Prep</h2>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs text-white/50 mb-1">Company *</label>
+                <label className="block text-xs text-muted mb-1">Company *</label>
                 <GlassInput value={prepCompany} onChange={(e) => setPrepCompany(e.target.value)} placeholder="Google" />
               </div>
               <div>
-                <label className="block text-xs text-white/50 mb-1">Role *</label>
+                <label className="block text-xs text-muted mb-1">Role *</label>
                 <GlassInput value={prepRole} onChange={(e) => setPrepRole(e.target.value)} placeholder="Software Engineer" />
               </div>
             </div>
             <GlassButton
               onClick={handleGeneratePrep}
               disabled={prepLoading || !prepCompany.trim() || !prepRole.trim()}
-              className="bg-gradient-to-r from-accent-blue to-accent-purple text-white"
+              className="bg-accent-blue text-white"
             >
               <MessageSquare size={16} />
               {prepLoading ? "Generating..." : "Generate Prep Kit"}
@@ -367,31 +367,31 @@ export default function OutreachPage() {
 
           {prepResult && (
             <div className="glass p-6 space-y-4">
-              <h3 className="text-lg font-semibold text-white">
+              <h3 className="text-lg font-semibold text-ink">
                 {prepResult.company} — {prepResult.role}
               </h3>
-              <p className="text-sm text-white/60">{prepResult.method}</p>
+              <p className="text-sm text-muted">{prepResult.method}</p>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <div className="p-3 bg-white/5 rounded-lg text-center">
-                  <p className="text-2xl font-bold text-white">{prepResult.behavioral_count}</p>
-                  <p className="text-xs text-white/40">Behavioral Qs</p>
+                <div className="p-3 bg-ink/5 rounded-lg text-center">
+                  <p className="text-2xl font-bold text-ink">{prepResult.behavioral_count}</p>
+                  <p className="text-xs text-muted">Behavioral Qs</p>
                 </div>
-                <div className="p-3 bg-white/5 rounded-lg text-center">
-                  <p className="text-2xl font-bold text-white">{prepResult.technical_count}</p>
-                  <p className="text-xs text-white/40">Technical Qs</p>
+                <div className="p-3 bg-ink/5 rounded-lg text-center">
+                  <p className="text-2xl font-bold text-ink">{prepResult.technical_count}</p>
+                  <p className="text-xs text-muted">Technical Qs</p>
                 </div>
-                <div className="p-3 bg-white/5 rounded-lg text-center">
-                  <p className="text-2xl font-bold text-white">{prepResult.checklist_count}</p>
-                  <p className="text-xs text-white/40">Checklist Items</p>
+                <div className="p-3 bg-ink/5 rounded-lg text-center">
+                  <p className="text-2xl font-bold text-ink">{prepResult.checklist_count}</p>
+                  <p className="text-xs text-muted">Checklist Items</p>
                 </div>
-                <div className="p-3 bg-white/5 rounded-lg text-center">
-                  <p className="text-2xl font-bold text-white">{prepResult.tips_count}</p>
-                  <p className="text-xs text-white/40">Tips</p>
+                <div className="p-3 bg-ink/5 rounded-lg text-center">
+                  <p className="text-2xl font-bold text-ink">{prepResult.tips_count}</p>
+                  <p className="text-xs text-muted">Tips</p>
                 </div>
               </div>
               {prepResult.technical_topics?.length > 0 && (
                 <div>
-                  <h4 className="text-sm font-medium text-white/60 mb-2">Technical Topics</h4>
+                  <h4 className="text-sm font-medium text-muted mb-2">Technical Topics</h4>
                   <div className="flex flex-wrap gap-1.5">
                     {prepResult.technical_topics.map((t: string, i: number) => (
                       <GlassBadge key={i} variant="info">{t}</GlassBadge>
@@ -400,34 +400,34 @@ export default function OutreachPage() {
                 </div>
               )}
               {prepResult.questions?.map((q: any, i: number) => (
-                <div key={i} className="p-3 bg-white/5 rounded-lg">
-                  <h4 className="font-medium text-white">{q.question}</h4>
-                  <p className="text-sm text-white/60 mt-1">{q.answer_framework}</p>
+                <div key={i} className="p-3 bg-ink/5 rounded-lg">
+                  <h4 className="font-medium text-ink">{q.question}</h4>
+                  <p className="text-sm text-muted mt-1">{q.answer_framework}</p>
                 </div>
               ))}
-              {prepResult.checklist?.length > 0 && <ul className="list-disc pl-5 text-sm text-white/70">{prepResult.checklist.map((item: string, i: number) => <li key={i}>{item}</li>)}</ul>}
-              {prepResult.day_of_tips?.length > 0 && <ul className="list-disc pl-5 text-sm text-white/70">{prepResult.day_of_tips.map((item: string, i: number) => <li key={i}>{item}</li>)}</ul>}
+              {prepResult.checklist?.length > 0 && <ul className="list-disc pl-5 text-sm text-muted">{prepResult.checklist.map((item: string, i: number) => <li key={i}>{item}</li>)}</ul>}
+              {prepResult.day_of_tips?.length > 0 && <ul className="list-disc pl-5 text-sm text-muted">{prepResult.day_of_tips.map((item: string, i: number) => <li key={i}>{item}</li>)}</ul>}
             </div>
           )}
 
           {/* Outreach Generator */}
           <div className="glass p-6 space-y-4">
-            <h2 className="text-lg font-semibold text-white">Generate Outreach Message</h2>
+            <h2 className="text-lg font-semibold text-ink">Generate Outreach Message</h2>
             <div>
-              <label className="block text-xs text-white/50 mb-1">Contact Name *</label>
+              <label className="block text-xs text-muted mb-1">Contact Name *</label>
               <GlassInput value={outreachTarget} onChange={(e) => setOutreachTarget(e.target.value)} placeholder="John Smith at Google" />
             </div>
             <GlassButton
               onClick={handleGenerateOutreach}
               disabled={outreachLoading || !outreachTarget.trim()}
-              className="bg-gradient-to-r from-accent-blue to-accent-purple text-white"
+              className="bg-accent-blue text-white"
             >
               <Send size={16} />
               {outreachLoading ? "Generating..." : "Generate Message"}
             </GlassButton>
             {outreachResult && (
-              <div className="p-4 bg-white/5 rounded-lg">
-                <p className="text-sm text-white/70 whitespace-pre-wrap leading-relaxed">{outreachResult}</p>
+              <div className="p-4 bg-ink/5 rounded-lg">
+                <p className="text-sm text-muted whitespace-pre-wrap leading-relaxed">{outreachResult}</p>
               </div>
             )}
           </div>

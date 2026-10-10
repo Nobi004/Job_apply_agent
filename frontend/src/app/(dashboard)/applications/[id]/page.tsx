@@ -151,7 +151,7 @@ export default function ApplicationDetailPage() {
         <GlassButton variant="ghost" onClick={() => router.back()}>
           <ArrowLeft size={16} /> Back
         </GlassButton>
-        <div className="glass p-8 text-center text-white/40">
+        <div className="glass p-8 text-center text-muted">
           Application not found
         </div>
       </div>
@@ -168,11 +168,11 @@ export default function ApplicationDetailPage() {
       <div className="glass p-6">
         <div className="flex items-start justify-between mb-4">
           <div>
-            <h1 className="text-2xl font-bold text-white">
+            <h1 className="text-2xl font-bold text-ink">
               {app.job_title || `Job #${app.job_id}`}
             </h1>
             {app.company_name && (
-              <p className="text-white/50 text-sm mt-1">{app.company_name}</p>
+              <p className="text-muted text-sm mt-1">{app.company_name}</p>
             )}
           </div>
           <GlassBadge variant="info" size="md">
@@ -180,11 +180,11 @@ export default function ApplicationDetailPage() {
           </GlassBadge>
         </div>
 
-        <div className="flex items-center gap-4 text-sm text-white/40 mb-4">
+        <div className="flex items-center gap-4 text-sm text-muted mb-4">
           {app.quality_score != null && (
             <span>
               Quality Score:{" "}
-              <span className="text-white font-medium">
+              <span className="text-ink font-medium">
                 {Math.round(app.quality_score)}/100
               </span>
             </span>
@@ -237,12 +237,12 @@ export default function ApplicationDetailPage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Documents */}
         <div className="glass p-6">
-          <h2 className="text-lg font-semibold text-white mb-4">Documents</h2>
+          <h2 className="text-lg font-semibold text-ink mb-4">Documents</h2>
 
           {/* Source resume picker */}
           {resumes.length > 0 && (
             <div className="mb-4">
-              <label className="block text-xs text-white/50 mb-1">
+              <label className="block text-xs text-muted mb-1">
                 Source resume for generation
               </label>
               <select
@@ -250,7 +250,7 @@ export default function ApplicationDetailPage() {
                 onChange={(e) =>
                   setSelectedResumeId(e.target.value ? Number(e.target.value) : null)
                 }
-                className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-white focus:outline-none focus:border-accent-blue/50"
+                className="w-full px-3 py-2 bg-ink/5 border border-ink/10 rounded-lg text-sm text-ink focus:outline-none focus:border-accent-blue/50"
               >
                 <option value="">Profile data (default)</option>
                 {resumes.map((r) => (
@@ -327,20 +327,20 @@ export default function ApplicationDetailPage() {
 
           {/* Document list */}
           {documents.length === 0 ? (
-            <p className="text-sm text-white/30 italic">No documents yet</p>
+            <p className="text-sm text-muted italic">No documents yet</p>
           ) : (
             <div className="space-y-3">
               {documents.map((doc) => (
                 <div
                   key={doc.id}
-                  className="flex items-center gap-3 p-3 bg-white/5 rounded-lg"
+                  className="flex items-center gap-3 p-3 bg-ink/5 rounded-lg"
                 >
-                  <FileText size={16} className="text-white/40 shrink-0" />
+                  <FileText size={16} className="text-muted shrink-0" />
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm text-white/70 truncate">
+                    <p className="text-sm text-muted truncate">
                       {doc.file_path}
                     </p>
-                    <p className="text-xs text-white/30">
+                    <p className="text-xs text-muted">
                       {doc.doc_type}
                       {doc.quality_score != null &&
                         ` — ${Math.round(doc.quality_score)}%`}
@@ -357,8 +357,8 @@ export default function ApplicationDetailPage() {
       {/* Notes */}
       {app.notes && (
         <div className="glass p-6">
-          <h2 className="text-lg font-semibold text-white mb-3">Notes</h2>
-          <p className="text-sm text-white/60 whitespace-pre-wrap">
+          <h2 className="text-lg font-semibold text-ink mb-3">Notes</h2>
+          <p className="text-sm text-muted whitespace-pre-wrap">
             {app.notes}
           </p>
         </div>

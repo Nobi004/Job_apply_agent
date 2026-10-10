@@ -97,25 +97,25 @@ export default function SearchSettingsPage() {
   return (
     <div className="space-y-6 animate-fade-in">
       <div>
-        <h1 className="text-2xl font-bold text-white">Search Settings</h1>
-        <p className="text-white/40 text-sm">Configure your personalized job search</p>
-        {freeMode && <p className="text-sm text-white/60 mt-2">Free search uses Remotive remote listings, delayed by 24 hours. The public feed refreshes at most every six hours; keywords are matched locally. Use Search Now to run a search. Automatic schedules are unavailable on this free host.</p>}
+        <h1 className="text-2xl font-bold text-ink">Search Settings</h1>
+        <p className="text-muted text-sm">Configure your personalized job search</p>
+        {freeMode && <p className="text-sm text-muted mt-2">Free search uses Remotive remote listings, delayed by 24 hours. The public feed refreshes at most every six hours; keywords are matched locally. Use Search Now to run a search. Automatic schedules are unavailable on this free host.</p>}
       </div>
 
       {/* Schedule Settings */}
       {settings && (
         <div className="glass p-6 space-y-5">
-          <h2 className="text-lg font-semibold text-white flex items-center gap-2">
+          <h2 className="text-lg font-semibold text-ink flex items-center gap-2">
             <Clock size={18} /> Schedule
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             <div>
-              <label className="block text-xs text-white/50 mb-1.5">Frequency</label>
+              <label className="block text-xs text-muted mb-1.5">Frequency</label>
               <select
                 value={settings.frequency}
                 disabled={freeMode}
                 onChange={(e) => setSettings({ ...settings, frequency: e.target.value })}
-                className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-white text-sm focus:outline-none"
+                className="w-full px-3 py-2 bg-ink/5 border border-ink/10 rounded-lg text-ink text-sm focus:outline-none"
               >
                 {freeMode && <option value="manual">On demand (free)</option>}
                 <option value="daily">Daily</option>
@@ -123,7 +123,7 @@ export default function SearchSettingsPage() {
               </select>
             </div>
             <div>
-              <label className="block text-xs text-white/50 mb-1.5">Preferred Hour</label>
+              <label className="block text-xs text-muted mb-1.5">Preferred Hour</label>
               <GlassInput
                 type="number"
                 disabled={freeMode}
@@ -134,7 +134,7 @@ export default function SearchSettingsPage() {
               />
             </div>
             <div>
-              <label className="block text-xs text-white/50 mb-1.5">Timezone</label>
+              <label className="block text-xs text-muted mb-1.5">Timezone</label>
               <GlassInput
                 value={settings.timezone}
                 disabled={freeMode}
@@ -145,7 +145,7 @@ export default function SearchSettingsPage() {
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div>
-              <label className="block text-xs text-white/50 mb-1.5">Keywords (comma-separated)</label>
+              <label className="block text-xs text-muted mb-1.5">Keywords (comma-separated)</label>
               <GlassInput
                 value={settings.keywords}
                 onChange={(e) => setSettings({ ...settings, keywords: e.target.value })}
@@ -153,7 +153,7 @@ export default function SearchSettingsPage() {
               />
             </div>
             <div>
-              <label className="block text-xs text-white/50 mb-1.5">Min Match Score</label>
+              <label className="block text-xs text-muted mb-1.5">Min Match Score</label>
               <GlassInput
                 type="number"
                 min={0}
@@ -163,7 +163,7 @@ export default function SearchSettingsPage() {
               />
             </div>
             <div>
-              <label className="block text-xs text-white/50 mb-1.5">Max Results per Search</label>
+              <label className="block text-xs text-muted mb-1.5">Max Results per Search</label>
               <GlassInput
                 type="number"
                 min={1}
@@ -178,7 +178,7 @@ export default function SearchSettingsPage() {
             <GlassButton
               onClick={handleSave}
               disabled={saving}
-              className="bg-gradient-to-r from-accent-blue to-accent-purple text-white"
+              className="bg-accent-blue text-white"
             >
               {saving ? "Saving..." : "Save Settings"}
             </GlassButton>
@@ -201,12 +201,12 @@ export default function SearchSettingsPage() {
           {/* Schedule Info */}
           <div className="flex gap-6 text-sm">
             <div>
-              <span className="text-white/40">Last run: </span>
-              <span className="text-white/70">{formatTime(settings.last_run_at)}</span>
+              <span className="text-muted">Last run: </span>
+              <span className="text-muted">{formatTime(settings.last_run_at)}</span>
             </div>
             <div>
-              <span className="text-white/40">Next run: </span>
-              <span className="text-white/70">{formatTime(settings.next_run_at)}</span>
+              <span className="text-muted">Next run: </span>
+              <span className="text-muted">{formatTime(settings.next_run_at)}</span>
             </div>
           </div>
         </div>
@@ -215,37 +215,37 @@ export default function SearchSettingsPage() {
       {/* Metrics */}
       {metrics && (
         <div className="glass p-6">
-          <h2 className="text-lg font-semibold text-white mb-4">Search Metrics</h2>
+          <h2 className="text-lg font-semibold text-ink mb-4">Search Metrics</h2>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div className="text-center">
-              <div className="text-2xl font-bold text-white">{metrics.total_runs}</div>
-              <div className="text-xs text-white/40">Total Runs</div>
+              <div className="text-2xl font-bold text-ink">{metrics.total_runs}</div>
+              <div className="text-xs text-muted">Total Runs</div>
             </div>
             <div className="text-center">
               <div className="text-2xl font-bold text-accent-green">{metrics.completed_runs}</div>
-              <div className="text-xs text-white/40">Completed</div>
+              <div className="text-xs text-muted">Completed</div>
             </div>
             <div className="text-center">
               <div className="text-2xl font-bold text-accent-red">{metrics.failed_runs}</div>
-              <div className="text-xs text-white/40">Failed</div>
+              <div className="text-xs text-muted">Failed</div>
             </div>
             <div className="text-center">
-              <div className="text-2xl font-bold text-white">{metrics.total_jobs_matched}</div>
-              <div className="text-xs text-white/40">Jobs Matched</div>
+              <div className="text-2xl font-bold text-ink">{metrics.total_jobs_matched}</div>
+              <div className="text-xs text-muted">Jobs Matched</div>
             </div>
           </div>
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mt-4 pt-4 border-t border-white/10">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mt-4 pt-4 border-t border-ink/10">
             <div className="text-center">
-              <div className="text-lg font-bold text-white">{metrics.success_rate?.toFixed(0) ?? "—"}%</div>
-              <div className="text-xs text-white/40">Success Rate</div>
+              <div className="text-lg font-bold text-ink">{metrics.success_rate?.toFixed(0) ?? "—"}%</div>
+              <div className="text-xs text-muted">Success Rate</div>
             </div>
             <div className="text-center">
-              <div className="text-lg font-bold text-white">{formatDuration(metrics.avg_duration_ms)}</div>
-              <div className="text-xs text-white/40">Avg Duration</div>
+              <div className="text-lg font-bold text-ink">{formatDuration(metrics.avg_duration_ms)}</div>
+              <div className="text-xs text-muted">Avg Duration</div>
             </div>
             <div className="text-center">
-              <div className="text-lg font-bold text-white">{metrics.total_jobs_discovered}</div>
-              <div className="text-xs text-white/40">Total Discovered</div>
+              <div className="text-lg font-bold text-ink">{metrics.total_jobs_discovered}</div>
+              <div className="text-xs text-muted">Total Discovered</div>
             </div>
           </div>
         </div>
@@ -253,13 +253,13 @@ export default function SearchSettingsPage() {
 
       {/* Recent Runs */}
       <div className="glass p-6">
-        <h2 className="text-lg font-semibold text-white mb-4">Recent Runs</h2>
+        <h2 className="text-lg font-semibold text-ink mb-4">Recent Runs</h2>
         {runs.length === 0 ? (
-          <p className="text-sm text-white/30">No search runs yet. Click &quot;Search Now&quot; to start.</p>
+          <p className="text-sm text-muted">No search runs yet. Click &quot;Search Now&quot; to start.</p>
         ) : (
           <div className="space-y-2">
             {runs.map((run) => (
-              <div key={run.id} className="flex items-center justify-between p-3 bg-white/5 rounded-lg">
+              <div key={run.id} className="flex items-center justify-between p-3 bg-ink/5 rounded-lg">
                 <div className="flex items-center gap-3">
                   {run.status === "completed" ? (
                     <CheckCircle size={16} className="text-accent-green" />
@@ -269,11 +269,11 @@ export default function SearchSettingsPage() {
                     <Loader size={16} className="text-accent-amber animate-spin" />
                   )}
                   <div>
-                    <span className="text-sm text-white/80">{formatTime(run.started_at)}</span>
-                    <span className="text-xs text-white/40 ml-2">({formatDuration(run.duration_ms)})</span>
+                    <span className="text-sm text-muted">{formatTime(run.started_at)}</span>
+                    <span className="text-xs text-muted ml-2">({formatDuration(run.duration_ms)})</span>
                   </div>
                 </div>
-                <div className="flex items-center gap-4 text-xs text-white/50">
+                <div className="flex items-center gap-4 text-xs text-muted">
                   <span>{run.jobs_discovered} found</span>
                   <span>{run.jobs_matched} matched</span>
                   <GlassBadge variant={run.status === "completed" ? "success" : run.status === "failed" ? "danger" : "warning"}>

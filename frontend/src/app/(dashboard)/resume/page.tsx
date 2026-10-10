@@ -53,7 +53,7 @@ function ScoreRing({ score }: { score: number }) {
           transform="rotate(-90 44 44)"
         />
       </svg>
-      <span className="absolute text-xl font-bold text-white">{score}</span>
+      <span className="absolute text-xl font-bold text-ink">{score}</span>
     </div>
   );
 }
@@ -108,8 +108,8 @@ export default function ResumePage() {
   return (
     <div className="space-y-6 animate-fade-in">
       <div>
-        <h1 className="text-2xl font-bold text-white">Resume Tools</h1>
-        <p className="text-white/40 text-sm">
+        <h1 className="text-2xl font-bold text-ink">Resume Tools</h1>
+        <p className="text-muted text-sm">
           ATS scanning, optimization, and skill gap analysis
         </p>
       </div>
@@ -120,8 +120,8 @@ export default function ResumePage() {
           onClick={() => setActiveTab("scan")}
           className={`px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 flex items-center gap-2 ${
             activeTab === "scan"
-              ? "bg-white/15 text-white"
-              : "bg-white/5 text-white/40 hover:bg-white/10"
+              ? "bg-ink/10 text-ink"
+              : "bg-ink/5 text-muted hover:bg-ink/10"
           }`}
         >
           <Search size={16} />
@@ -131,8 +131,8 @@ export default function ResumePage() {
           onClick={() => setActiveTab("gap")}
           className={`px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 flex items-center gap-2 ${
             activeTab === "gap"
-              ? "bg-white/15 text-white"
-              : "bg-white/5 text-white/40 hover:bg-white/10"
+              ? "bg-ink/10 text-ink"
+              : "bg-ink/5 text-muted hover:bg-ink/10"
           }`}
         >
           <BarChart3 size={16} />
@@ -144,35 +144,35 @@ export default function ResumePage() {
       {activeTab === "scan" && (
         <div className="space-y-6">
           <div className="glass p-6 space-y-4">
-            <h2 className="text-lg font-semibold text-white">
+            <h2 className="text-lg font-semibold text-ink">
               ATS Compatibility Scan
             </h2>
             <div>
-              <label className="block text-xs text-white/50 mb-1.5">
+              <label className="block text-xs text-muted mb-1.5">
                 Resume Text *
               </label>
               <textarea
                 value={resumeText}
                 onChange={(e) => setResumeText(e.target.value)}
                 placeholder="Paste your resume text here..."
-                className="w-full h-40 px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white placeholder-white/20 focus:outline-none focus:border-accent-blue/50 transition-colors resize-none text-sm"
+                className="w-full h-40 px-4 py-3 bg-ink/5 border border-ink/10 rounded-lg text-ink placeholder-white/20 focus:outline-none focus:border-accent-blue/50 transition-colors resize-none text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs text-white/50 mb-1.5">
+              <label className="block text-xs text-muted mb-1.5">
                 Job Description (optional)
               </label>
               <textarea
                 value={jobDesc}
                 onChange={(e) => setJobDesc(e.target.value)}
                 placeholder="Paste the job description for targeted analysis..."
-                className="w-full h-28 px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white placeholder-white/20 focus:outline-none focus:border-accent-blue/50 transition-colors resize-none text-sm"
+                className="w-full h-28 px-4 py-3 bg-ink/5 border border-ink/10 rounded-lg text-ink placeholder-white/20 focus:outline-none focus:border-accent-blue/50 transition-colors resize-none text-sm"
               />
             </div>
             <GlassButton
               onClick={handleScan}
               disabled={scanLoading || !resumeText.trim()}
-              className="bg-gradient-to-r from-accent-blue to-accent-purple text-white"
+              className="bg-accent-blue text-white"
             >
               <Search size={16} />
               {scanLoading ? "Scanning..." : "Scan Resume"}
@@ -185,10 +185,10 @@ export default function ResumePage() {
               <div className="flex items-center gap-6">
                 <ScoreRing score={scanResult.overall_score} />
                 <div>
-                  <h3 className="text-lg font-semibold text-white">
+                  <h3 className="text-lg font-semibold text-ink">
                     Overall Score
                   </h3>
-                  <p className="text-sm text-white/40">
+                  <p className="text-sm text-muted">
                     {scanResult.overall_score >= 70
                       ? "Good — your resume should pass most ATS filters"
                       : scanResult.overall_score >= 40
@@ -200,7 +200,7 @@ export default function ResumePage() {
 
               {scanResult.sections.length > 0 && (
                 <div>
-                  <h4 className="text-sm font-medium text-white/60 mb-3">Detected Sections</h4>
+                  <h4 className="text-sm font-medium text-muted mb-3">Detected Sections</h4>
                   <div className="flex flex-wrap gap-2">
                     {scanResult.sections.map((sec, i) => <GlassBadge key={i} variant="success">{sec.name}</GlassBadge>)}
                   </div>
@@ -209,7 +209,7 @@ export default function ResumePage() {
               {/* Keywords */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <h4 className="text-sm font-medium text-white/60 mb-2 flex items-center gap-1">
+                  <h4 className="text-sm font-medium text-muted mb-2 flex items-center gap-1">
                     <CheckCircle size={14} className="text-accent-green" />
                     Matched Keywords ({scanResult.keywords.found_count})
                   </h4>
@@ -217,7 +217,7 @@ export default function ResumePage() {
                   </div>
                 </div>
                 <div>
-                  <h4 className="text-sm font-medium text-white/60 mb-2 flex items-center gap-1">
+                  <h4 className="text-sm font-medium text-muted mb-2 flex items-center gap-1">
                     <XCircle size={14} className="text-red-400" />
                     Missing Keywords ({scanResult.keywords.missing.length})
                   </h4>
@@ -234,13 +234,13 @@ export default function ResumePage() {
               {/* Formatting Issues */}
               {scanResult.formatting_issues.length > 0 && (
                 <div>
-                  <h4 className="text-sm font-medium text-white/60 mb-2 flex items-center gap-1">
+                  <h4 className="text-sm font-medium text-muted mb-2 flex items-center gap-1">
                     <AlertTriangle size={14} className="text-accent-amber" />
                     Formatting Issues
                   </h4>
                   <ul className="space-y-1">
                     {scanResult.formatting_issues.map((issue, i) => (
-                      <li key={i} className="text-sm text-white/40 flex items-start gap-2">
+                      <li key={i} className="text-sm text-muted flex items-start gap-2">
                         <span className="text-accent-amber mt-0.5">•</span>
                         {issue}
                       </li>
@@ -252,12 +252,12 @@ export default function ResumePage() {
               {/* Recommendations */}
               {scanResult.recommendations.length > 0 && (
                 <div>
-                  <h4 className="text-sm font-medium text-white/60 mb-2">
+                  <h4 className="text-sm font-medium text-muted mb-2">
                     Recommendations
                   </h4>
                   <ul className="space-y-1">
                     {scanResult.recommendations.map((rec, i) => (
-                      <li key={i} className="text-sm text-white/40 flex items-start gap-2">
+                      <li key={i} className="text-sm text-muted flex items-start gap-2">
                         <span className="text-accent-blue mt-0.5">→</span>
                         {rec}
                       </li>
@@ -274,11 +274,11 @@ export default function ResumePage() {
       {activeTab === "gap" && (
         <div className="space-y-6">
           <div className="glass p-6 space-y-4">
-            <h2 className="text-lg font-semibold text-white">
+            <h2 className="text-lg font-semibold text-ink">
               Skill Gap Analysis
             </h2>
             <div>
-              <label className="block text-xs text-white/50 mb-1.5">
+              <label className="block text-xs text-muted mb-1.5">
                 Your Skills (comma-separated) *
               </label>
               <GlassInput
@@ -288,20 +288,20 @@ export default function ResumePage() {
               />
             </div>
             <div>
-              <label className="block text-xs text-white/50 mb-1.5">
+              <label className="block text-xs text-muted mb-1.5">
                 Job Description *
               </label>
               <textarea
                 value={gapJobDesc}
                 onChange={(e) => setGapJobDesc(e.target.value)}
                 placeholder="Paste the job description to analyze your skill coverage..."
-                className="w-full h-32 px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white placeholder-white/20 focus:outline-none focus:border-accent-blue/50 transition-colors resize-none text-sm"
+                className="w-full h-32 px-4 py-3 bg-ink/5 border border-ink/10 rounded-lg text-ink placeholder-white/20 focus:outline-none focus:border-accent-blue/50 transition-colors resize-none text-sm"
               />
             </div>
             <GlassButton
               onClick={handleGap}
               disabled={gapLoading || !skills.trim() || !gapJobDesc.trim()}
-              className="bg-gradient-to-r from-accent-blue to-accent-purple text-white"
+              className="bg-accent-blue text-white"
             >
               <BarChart3 size={16} />
               {gapLoading ? "Analyzing..." : "Analyze Gap"}
@@ -353,21 +353,21 @@ export default function ResumePage() {
               {/* Learning Suggestions */}
               {gapResult.learning_suggestions.length > 0 && (
                 <div>
-                  <h4 className="text-sm font-medium text-white/60 mb-3">
+                  <h4 className="text-sm font-medium text-muted mb-3">
                     Learning Suggestions
                   </h4>
                   <div className="space-y-3">
                     {gapResult.learning_suggestions.map((s, i) => (
                       <div
                         key={i}
-                        className="p-3 bg-white/5 rounded-lg border border-white/5"
+                        className="p-3 bg-ink/5 rounded-lg border border-ink/10"
                       >
                         <div className="flex items-center gap-2 mb-1">
-                          <span className="text-sm font-medium text-white">
+                          <span className="text-sm font-medium text-ink">
                             {s.skill}
                           </span>
-                          <span className="text-xs text-white/30">—</span>
-                          <span className="text-xs text-white/40">{s.reason}</span>
+                          <span className="text-xs text-muted">—</span>
+                          <span className="text-xs text-muted">{s.reason}</span>
                         </div>
                         {s.resources.length > 0 && (
                           <div className="flex flex-wrap gap-1 mt-2">

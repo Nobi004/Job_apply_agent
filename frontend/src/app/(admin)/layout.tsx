@@ -25,11 +25,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       <header className="px-6 py-3 flex items-center justify-between border-b border-amber-400/30 bg-amber-400/10">
         <span className="text-sm font-semibold text-amber-200">ADMIN · staff session · masked by default</span>
         <div className="flex items-center gap-3">
-          <button className="text-xs text-white/60 hover:text-white" onClick={() => setStepUpOpen((v) => !v)}>
+          <button className="text-xs text-muted hover:text-ink" onClick={() => setStepUpOpen((v) => !v)}>
             Step up
           </button>
           <button
-            className="text-xs text-white/60 hover:text-white"
+            className="text-xs text-muted hover:text-ink"
             onClick={async () => {
               await staffLogout();
               router.replace("/admin/login");
@@ -41,7 +41,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       </header>
       {stepUpOpen && (
         <form
-          className="px-6 py-3 flex items-center gap-2 bg-white/5"
+          className="px-6 py-3 flex items-center gap-2 bg-ink/5"
           onSubmit={async (e) => {
             e.preventDefault();
             setStepError("");
@@ -58,20 +58,20 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         >
           <input
             type="password"
-            className="px-3 py-1 rounded bg-white/10 text-white text-sm"
+            className="px-3 py-1 rounded bg-ink/10 text-ink text-sm"
             placeholder="Confirm password for sensitive actions"
             value={stepPassword}
             onChange={(e) => setStepPassword(e.target.value)}
           />
           <input
-            className="px-3 py-1 rounded bg-white/10 text-white text-sm w-28"
+            className="px-3 py-1 rounded bg-ink/10 text-ink text-sm w-28"
             placeholder="MFA code (if enrolled)"
             value={stepTotp}
             onChange={(e) => setStepTotp(e.target.value)}
             inputMode="numeric"
           />
           <input
-            className="px-3 py-1 rounded bg-white/10 text-white text-sm w-32"
+            className="px-3 py-1 rounded bg-ink/10 text-ink text-sm w-32"
             placeholder="Recovery code (alt.)"
             value={stepRecovery}
             onChange={(e) => setStepRecovery(e.target.value)}
@@ -82,7 +82,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           {stepError && <span className="text-xs text-red-400">{stepError}</span>}
         </form>
       )}
-      <nav className="px-6 py-2 flex gap-4 text-sm text-white/60">
+      <nav className="px-6 py-2 flex gap-4 text-sm text-muted">
         <a href="/admin/users">Users</a>
         <a href="/admin/cases">Cases</a>
         <a href="/admin/dashboards">Dashboards</a>

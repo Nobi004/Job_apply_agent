@@ -9,13 +9,13 @@ interface GlassButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement>
 
 const variantStyles = {
   default:
-    "bg-white/8 border border-white/12 text-white hover:bg-white/12 active:bg-white/16",
+    "bg-ink/5 border border-ink/10 text-ink hover:bg-ink/10 active:bg-ink/10",
   primary:
-    "bg-gradient-to-r from-accent-blue to-accent-purple text-white hover:opacity-90 active:opacity-80",
+    "bg-accent-blue text-white hover:opacity-90 active:opacity-80",
   danger:
     "bg-accent-red/20 border border-accent-red/30 text-accent-red hover:bg-accent-red/30",
   ghost:
-    "bg-transparent text-white/70 hover:bg-white/8 hover:text-white",
+    "bg-transparent text-muted hover:bg-ink/5 hover:text-ink",
 };
 
 const sizeStyles = {
