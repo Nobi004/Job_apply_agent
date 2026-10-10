@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: azure-free-demo-${{ github.event_name == 'pull_request' && github.ref || 'production' }}
+  group: azure-free-demo-${{ github.ref == 'refs/heads/codex/azure-free-demo' && github.event_name != 'pull_request' && 'production' || github.ref }}
   cancel-in-progress: false
 
 jobs:

@@ -66,6 +66,9 @@ def test_only_free_release_branch_can_deploy_automatically():
     triggers = azure.get('on', azure.get(True))
     for event in ('push', 'pull_request'):
         assert set(triggers[event]['branches']) == {'main', 'codex/azure-free-demo'}
+    queue = azure['concurrency']['group']
+    assert "github.ref == 'refs/heads/codex/azure-free-demo'" in queue
+    assert "'production' || github.ref" in queue
     condition = azure['jobs']['deploy']['if']
     assert "github.ref == 'refs/heads/codex/azure-free-demo'" in condition
     assert "github.event_name != 'pull_request'" in condition

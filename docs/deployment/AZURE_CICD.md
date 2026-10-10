@@ -14,7 +14,7 @@ Legacy AWS and Render deployments and full-platform CI are manual-only. They do 
 - Authenticate with Azure OIDC, without storing a client password or publish profile in GitHub.
 - Validate both existing apps use F1 and HTTPS, and backend safety settings match the isolated demo. The workflow cannot change the plan or create resources.
 - Deploy backend and frontend sequentially. Verify exact package revisions, health/database, frontend proxy, public demo login and authenticated jobs read. A failed check marks the run failed.
-- Serialize releases so one deployment does not race another. F1 has no deployment slots: there may be downtime or a temporary mixed version while both apps restart. A failed release requires manual rollback; no database restore is automated.
+- Serialize Azure releases so one deployment does not race another. Main builds use a separate queue so publishing both branches cannot cancel a pending release. F1 has no deployment slots: there may be downtime or a temporary mixed version while both apps restart. A failed release requires manual rollback; no database restore is automated.
 
 This gates the limited demo's supported behavior, not the full product. Intentionally disabled features remain disabled.
 
