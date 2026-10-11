@@ -9,24 +9,79 @@ An AI-powered career agent that discovers, ranks, explains, and tracks job oppor
 ## Current free Azure deployment
 
 Live website: **[CareerOS](https://careeros-app.azurewebsites.net/)**.
-The backend migration is complete and the alternative short frontend is deployed.
-See [migration status](docs/deployment/CAREEROS_APP_MIGRATION.md) for the remaining
-app-only CI permission and legacy redirect cutover.
+
+| Entry point | Link | Access |
+| --- | --- | --- |
+| Landing page | [careeros-app.azurewebsites.net](https://careeros-app.azurewebsites.net/) | Public |
+| Customer login | [Sign in](https://careeros-app.azurewebsites.net/login) | Google account |
+| Career workspace | [Career Home](https://careeros-app.azurewebsites.net/career-home) | Signed-in customer |
+| Staff panel | [Admin login](https://careeros-app.azurewebsites.net/admin/login) | Separate staff credentials; customer Google login does not grant staff access |
+
+Use this address when sharing the platform. Earlier `careeros` and
+`careeros-demo-ui-nobi` addresses are historical; a legacy redirect cutover has
+not been verified. The backend app is `careeros-api-nobi`; the frontend proxies
+customer API requests through `/api`.
 
 The maintained CareerOS application is synchronized on `main` and
 `codex/azure-free-demo`. Azure deploys from `codex/azure-free-demo`; pushes and
 pull requests on `main` run the same free-app build checks without deploying.
 AWS and Render deployment workflows are manual-only.
 
+GitHub Actions uses passwordless Azure OIDC and deploys the existing backend and
+`careeros-app` frontend. The current frontend's scoped Website Contributor
+permission is configured. Application secrets stay in Azure app settings and
+are excluded from repository artifacts. The workflow checks F1 hosting, HTTPS,
+disabled billing, tests, lint, types and production builds before deployment,
+then restarts the apps and verifies release revisions and health.
+
 The live app uses Azure F1, SQLite, included local resume storage, on-demand
 Remotive search, local ATS/skill analysis, interview templates and Telegram.
 Paid AI, billing, continuous scheduling and automatic application submission
 are disabled. Free hosting quotas and the documented feature limits apply.
 
+### What works in the live free app
+
+- Google sign-in, personal profile and preference updates.
+- Job browsing/details, saved jobs, unsaving and ignored-job persistence.
+- On-demand Remotive searches and connected Telegram test messages/digests.
+- Resume uploads/parsing, local heuristic ATS and skill-gap analysis.
+- Interview preparation templates, outreach drafts, contacts and follow-ups.
+- Manual application tracking, lifecycle views and scoped personal analytics.
+
+Tracking an application does **not** submit it to an employer. Apply through the
+listing's original source. Free searches use a cached Remotive feed, with listings
+delayed by 24 hours and public-feed refreshes at most every six hours. Analysis
+uses local rules/templates rather than a paid AI model. Resume files use the
+app's persistent local storage; Azure Blob Storage is not used by this deployment.
+
+Email/password customer registration, password recovery, email delivery, paid
+AI resume/cover-letter generation, continuous workers and automatic schedules
+remain unavailable. Azure F1 and GitHub Actions allowances have quotas; this is
+not a guarantee of unlimited capacity or uninterrupted availability.
+
+### Latest verified release — October 11, 2026
+
+Application commit `ed23e1d72037b02c7a491a0d923edb7634198999` passed
+[build and deployment](https://github.com/Nobi004/Job_apply_agent/actions/runs/38126074197).
+Both live release markers matched that commit and API health passed. Validation
+included 51 Python and 15 frontend regression cases, lint, type checks and a
+production build. Browser checks exercised the customer workflows above,
+including populated analytics, a fictional resume upload and Telegram delivery
+requests. Authenticated staff browser testing remains pending. These checks do
+not establish perfect reliability or exhaustive coverage of all source modules.
+
+Documentation-only commits may be newer than the deployed application revision.
+Use [the frontend release marker](https://careeros-app.azurewebsites.net/demo-release.json)
+and [the proxied backend release marker](https://careeros-app.azurewebsites.net/api/demo/release)
+to identify the deployed code.
+
 See [Azure setup](docs/deployment/AZURE_FREE_DEMO.md),
 [CI/CD](docs/deployment/AZURE_CICD.md),
-[latest feature audit](docs/deployment/MANUAL_AUDIT_2026-10-11.md), and
+[earlier feature audit](docs/deployment/MANUAL_AUDIT_2026-10-11.md), and
 [code comparison](docs/deployment/CODE_PARITY_2026-10-11.md).
+The earlier audit and migration records describe historical states; the verified
+release summary above records the later fixes and current frontend CI target.
+For reusable context in another AI tool, see [the project memory prompt](docs/PROJECT_CONTEXT.md).
 The architecture below also describes full-platform modules that are not
 all enabled in the free Azure deployment.
 
@@ -93,7 +148,10 @@ all enabled in the free Azure deployment.
                  Application Tracker
 ```
 
-## Features
+## Full-platform features (source modules)
+
+This section describes the broader codebase. It is not the live free feature
+list; use **What works in the live free app** above for deployment availability.
 
 ### Personalized Search Engine
 - **8 Job Sources** — LinkedIn, Remotive, Wellfound, YC Work at a Startup, RemoteOK, StartupJobs, Facebook Groups, BDTechJobs
@@ -172,7 +230,10 @@ npm install
 npm run dev
 ```
 
-## API Reference
+## Full-platform API Reference
+
+These routes describe full-platform interfaces. Some are disabled or replaced
+in free mode; their presence here does not establish live availability.
 
 ### Authentication
 | Endpoint | Method | Description |
@@ -416,7 +477,7 @@ docker-compose down
 | Component | Technology |
 |-----------|-----------|
 | Backend | FastAPI + SQLAlchemy 2.x + Pydantic v2 |
-| Database | PostgreSQL 16 (prod) / SQLite (dev) |
+| Database | SQLite (live Azure F1); PostgreSQL 16 supported by full-platform Docker setup |
 | Migrations | Alembic |
 | Frontend | Next.js 14 + React 18 + Tailwind CSS |
 | Auth | JWT (python-jose) + PBKDF2 password hashing |
