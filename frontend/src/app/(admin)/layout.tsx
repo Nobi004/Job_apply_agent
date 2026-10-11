@@ -1,10 +1,11 @@
 "use client";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { getAdminToken, staffLogout, staffStepUp } from "@/lib/admin";
 import { useEffect, useState } from "react";
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [ready, setReady] = useState(false);
   const [stepUpOpen, setStepUpOpen] = useState(false);
   const [stepPassword, setStepPassword] = useState("");
@@ -13,12 +14,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const [stepError, setStepError] = useState("");
   useEffect(() => {
     const publicPaths = ["/admin/login"];
-    if (!getAdminToken() && !publicPaths.includes(window.location.pathname)) {
+    if (!getAdminToken() && !publicPaths.includes(pathname)) {
+      setReady(false);
       router.replace("/admin/login");
       return;
     }
     setReady(true);
-  }, [router]);
+  }, [router, pathname]);
   if (!ready) return null;
   return (
     <div className="min-h-screen">

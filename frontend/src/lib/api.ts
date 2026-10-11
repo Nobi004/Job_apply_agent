@@ -51,6 +51,7 @@ async function apiFetch<T>(
         const path = window.location.pathname;
         const isPublic =
           path === "/" ||
+          path === "/admin" || path.startsWith("/admin/") ||
           ["/login", "/signup", "/verify", "/forgot", "/reset", "/callback"].some(
             (p) => path === p || path.startsWith(p + "/")
           );

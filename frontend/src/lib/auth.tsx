@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
+import { usePathname } from "next/navigation";
 import { User, getMe, login as apiLogin, register as apiRegister, removeToken } from "./api";
 
 interface AuthContextType {
@@ -29,20 +30,34 @@ function setCandidateId(id: number | null): void {
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const staffPage = pathname === "/admin" || pathname.startsWith("/admin/");
   const [user, setUser] = useState<User | null>(null);
   const [candidateId, setCandidateIdState] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    // Staff authenticate independently. A missing customer session must never
+    // redirect a staff login or an authenticated admin page to /login.
+    if (staffPage) {
+      setUser(null);
+      setCandidateIdState(null);
+      setLoading(false);
+      return;
+    }
+    let active = true;
+    setLoading(true);
     setCandidateIdState(getCandidateId());
     getMe()
-      .then(setUser)
+      .then((currentUser) => { if (active) setUser(currentUser); })
       .catch(() => {
+        if (!active) return;
         removeToken();
         setUser(null);
       })
-      .finally(() => setLoading(false));
-  }, []);
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [staffPage]);
 
   const login = useCallback(async (email: string, password: string) => {
     const res = await apiLogin({ email, password });
