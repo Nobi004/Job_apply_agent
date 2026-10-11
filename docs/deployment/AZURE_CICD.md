@@ -13,7 +13,7 @@ Legacy AWS and Render deployments and full-platform CI are manual-only. They do 
 - Package source and standalone assets, excluding environment files and local user data. Retain ZIP artifacts for seven days.
 - Authenticate with Azure OIDC, without storing a client password or publish profile in GitHub.
 - Validate both existing apps use F1 and HTTPS, and backend safety settings match the isolated demo. The workflow cannot change the plan or create resources.
-- Deploy backend and frontend sequentially. Verify exact package revisions, health/database, frontend proxy, public demo login and authenticated jobs read. A failed check marks the run failed.
+- Deploy `careeros-api-nobi` and the current `careeros-app` frontend sequentially, restarting each runtime to load the uploaded code. Verify exact package revisions, health/database, frontend proxy, public demo login and authenticated jobs read. A failed check marks the run failed.
 - Serialize Azure releases so one deployment does not race another. Main builds use a separate queue so publishing both branches cannot cancel a pending release. F1 has no deployment slots: there may be downtime or a temporary mixed version while both apps restart. A failed release requires manual rollback; no database restore is automated.
 
 This gates the limited demo's supported behavior, not the full product. Intentionally disabled features remain disabled.
@@ -22,8 +22,8 @@ This gates the limited demo's supported behavior, not the full product. Intentio
 
 Entra application `careeros-github-demo` trusts only `repo:Nobi004@148976917/Job_apply_agent@1345482141:environment:azure-demo`, the repository's actual ID-qualified OIDC subject. The GitHub environment permits only branch `codex/azure-free-demo`.
 
-Its service principal has Website Contributor only on `careeros-api-nobi` and
-`careeros-demo-ui-nobi`, and Reader only on their existing F1 plan. The retired
+Its service principal has Website Contributor only on `careeros-api-nobi`,
+`careeros-app`, and the legacy `careeros-demo-ui-nobi`, and Reader only on their existing F1 plan. The current frontend's scoped grant was explicitly approved on 2026-10-11. The retired
 `careeros` app's assignment disappeared with deletion. Any new grant for a
 future short frontend must receive explicit scoped approval. The replacement backend permission was
 explicitly approved by the user. It has no subscription-wide role. GitHub

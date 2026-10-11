@@ -13,9 +13,9 @@ from pathlib import Path
 
 GROUP = 'careeros-free-demo'
 BACKEND = 'careeros-api-nobi'
-FRONTEND = 'careeros-demo-ui-nobi'
+FRONTEND = 'careeros-app'
 API = 'https://careeros-api-nobi-btamg4h3eegbb8cx.indiasouthcentral-01.azurewebsites.net'
-UI = 'https://careeros-demo-ui-nobi.azurewebsites.net'
+UI = 'https://careeros-app.azurewebsites.net'
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -117,6 +117,8 @@ def main():
             az('webapp', 'deploy', '-g', GROUP, '-n', name, '--src-path', str(path),
                '--type', 'zip', '--async', 'false', '--track-status', 'false', '--timeout', '600000')
             print(f'Uploaded {archive}')
+            az('webapp', 'restart', '-g', GROUP, '-n', name)
+            print(f'Restarted {name} to load the deployed runtime')
     verify(args.release)
 
 

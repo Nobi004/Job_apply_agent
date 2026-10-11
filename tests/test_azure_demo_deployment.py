@@ -109,3 +109,30 @@ def test_only_free_release_branch_can_deploy_automatically():
         workflow = yaml.safe_load((workflows / filename).read_text(encoding='utf-8'))
         events = workflow.get('on', workflow.get(True))
         assert set(events) == {'workflow_dispatch'}
+
+
+def test_deployment_targets_current_frontend_and_restarts_runtime(monkeypatch):
+    calls = []
+    monkeypatch.setattr(deploy, 'validate_artifacts', lambda release: None)
+    monkeypatch.setattr(deploy, 'verify', lambda release: calls.append(('verify', release)))
+    def fake_az(*args):
+        calls.append(args)
+        if args[:2] == ('webapp', 'show'):
+            return {'httpsOnly': True, 'serverFarmId': 'free-plan'}
+        if args[:2] == ('appservice', 'plan'):
+            return {'sku': {'name': 'F1'}}
+        if 'appsettings' in args:
+            return [{'name': key, 'value': value} for key, value in SAFE.items()]
+        if args[:3] == ('webapp', 'config', 'show'):
+            return {'linuxFxVersion': 'PYTHON|3.11' if args[-1] == deploy.BACKEND else 'NODE|22-lts'}
+        return {}
+    monkeypatch.setattr(deploy, 'az', fake_az)
+    monkeypatch.setattr('sys.argv', ['deploy', '--release', 'test'])
+    deploy.main()
+    mutations = [call for call in calls if call[:2] in [('webapp', 'deploy'), ('webapp', 'restart')]]
+    assert [(call[1], call[call.index('-n') + 1]) for call in mutations] == [
+        ('deploy', 'careeros-api-nobi'), ('restart', 'careeros-api-nobi'),
+        ('deploy', 'careeros-app'), ('restart', 'careeros-app'),
+    ]
+    assert deploy.UI == 'https://careeros-app.azurewebsites.net'
+    assert calls[-1] == ('verify', 'test')

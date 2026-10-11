@@ -1,6 +1,6 @@
 // Recovery app redirect after the short frontend has passed deployment checks.
 const http = require('node:http');
-const destination = 'https://careeros.azurewebsites.net';
+const destination = 'https://careeros-app.azurewebsites.net';
 
 http.createServer((request, response) => {
   response.setHeader('Cache-Control', 'no-store');
