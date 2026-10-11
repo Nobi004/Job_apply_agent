@@ -1,5 +1,7 @@
 "use client";
 
+import { parseUtcTimestamp } from "@/lib/utils";
+
 import GlassCard from "@/components/ui/GlassCard";
 import GlassBadge from "@/components/ui/GlassBadge";
 import { ActivityItem } from "@/lib/api";
@@ -19,7 +21,7 @@ const statusConfig: Record<string, { color: "success" | "warning" | "danger" | "
 };
 
 function timeAgo(dateStr: string): string {
-  const date = new Date(dateStr);
+  const date = parseUtcTimestamp(dateStr);
   const now = new Date();
   const diffMs = now.getTime() - date.getTime();
   const diffMins = Math.floor(diffMs / 60000);

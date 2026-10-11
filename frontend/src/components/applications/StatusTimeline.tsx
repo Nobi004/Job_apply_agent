@@ -1,5 +1,7 @@
 "use client";
 
+import { parseUtcTimestamp } from "@/lib/utils";
+
 import { AppEvent } from "@/lib/api";
 import {
   Clock,
@@ -72,7 +74,7 @@ function formatStatus(status: string): string {
 
 function formatDate(dateStr: string | null): string {
   if (!dateStr) return "";
-  const d = new Date(dateStr);
+  const d = parseUtcTimestamp(dateStr);
   return d.toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
