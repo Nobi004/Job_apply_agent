@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { resetPassword } from "@/lib/api";
+import FreeAccountAccess from "@/components/auth/FreeAccountAccess";
 
 export default function ResetPage() {
   const router = useRouter();
@@ -29,6 +30,7 @@ export default function ResetPage() {
     }
   };
 
+  if (process.env.NEXT_PUBLIC_FREE_DEMO === 'true') return <FreeAccountAccess />;
   return (
     <>
       <h2 className="text-xl font-semibold text-white mb-6">

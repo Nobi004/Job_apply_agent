@@ -39,13 +39,13 @@ export default function SignupPage() {
         Create your account
       </h2>
 
-      <AuthForm mode="signup" onSubmit={handleSubmit} error={error} />
+      {process.env.NEXT_PUBLIC_FREE_DEMO === 'true' ? <p className="text-sm text-white/60 mb-6">Create your free workspace with Google. Email registration is unavailable on this deployment.</p> : <AuthForm mode="signup" onSubmit={handleSubmit} error={error} />}
 
-      <div className="flex items-center gap-3 my-6">
+      {process.env.NEXT_PUBLIC_FREE_DEMO !== 'true' && <div className="flex items-center gap-3 my-6">
         <div className="flex-1 h-px bg-white/10" />
         <span className="text-white/30 text-xs">or</span>
         <div className="flex-1 h-px bg-white/10" />
-      </div>
+      </div>}
 
       <a
         href={googleLoginUrl()}

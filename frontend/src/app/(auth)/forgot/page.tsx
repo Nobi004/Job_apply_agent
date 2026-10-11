@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { forgotPassword } from "@/lib/api";
+import FreeAccountAccess from "@/components/auth/FreeAccountAccess";
 
 export default function ForgotPage() {
   const [email, setEmail] = useState("");
@@ -24,6 +25,7 @@ export default function ForgotPage() {
     }
   };
 
+  if (process.env.NEXT_PUBLIC_FREE_DEMO === 'true') return <FreeAccountAccess />;
   return (
     <>
       <h2 className="text-xl font-semibold text-white mb-6">
