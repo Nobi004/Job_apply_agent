@@ -23,6 +23,7 @@ type Tab = "policy" | "notifications" | "billing";
 
 // Reversible free-mode kill switch — kept for future billing work (no deletions).
 // Live builds hide Billing unless explicitly enabled; dev can opt in via env.
+const FREE_MODE = process.env.NEXT_PUBLIC_FREE_DEMO === "true";
 const BILLING_ENABLED = process.env.NEXT_PUBLIC_BILLING_ENABLED === "true";
 
 const PLANS = [
@@ -274,6 +275,7 @@ export default function SettingsPage() {
       {tab === "notifications" && (
         <div className="glass p-6 space-y-5">
           <h2 className="text-lg font-semibold text-white">Notification Preferences</h2>
+          {FREE_MODE && <p className="text-sm text-white/50">Email and webhook delivery are unavailable on this free host. Use the Telegram page for on-demand notifications.</p>}
           {prefsLoading ? (
             <div className="space-y-3">
               {[1, 2, 3].map((i) => <div key={i} className="h-10 shimmer rounded-glass" />)}
@@ -286,6 +288,7 @@ export default function SettingsPage() {
                   <label className="relative inline-flex items-center cursor-pointer">
                     <input
                       type="checkbox"
+                      disabled={FREE_MODE}
                       checked={prefsDraft.email_enabled}
                       onChange={(e) => setPrefsDraft((p) => p ? { ...p, email_enabled: e.target.checked } : p)}
                       className="sr-only peer"
@@ -311,6 +314,7 @@ export default function SettingsPage() {
                   <label className="relative inline-flex items-center cursor-pointer">
                     <input
                       type="checkbox"
+                      disabled={FREE_MODE}
                       checked={prefsDraft.webhook_enabled}
                       onChange={(e) => setPrefsDraft((p) => p ? { ...p, webhook_enabled: e.target.checked } : p)}
                       className="sr-only peer"
@@ -376,7 +380,7 @@ export default function SettingsPage() {
                 >
                   {prefsSaving ? "Saving..." : "Save Preferences"}
                 </GlassButton>
-                <GlassButton onClick={handleTestNotification} variant="ghost">
+                <GlassButton onClick={handleTestNotification} disabled={FREE_MODE} variant="ghost">
                   <Bell size={14} />
                   Send Test
                 </GlassButton>

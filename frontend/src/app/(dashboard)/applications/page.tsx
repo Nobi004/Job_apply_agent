@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import ManualStatus from "@/components/applications/ManualStatus";
 import ApplicationCard from "@/components/applications/ApplicationCard";
 import EmptyState from "@/components/ui/EmptyState";
 import {
@@ -17,12 +18,13 @@ const STATUS_FILTERS = [
   { key: "waiting_for_review", label: "Waiting" },
   { key: "approved", label: "Approved" },
   { key: "submitted", label: "Submitted" },
-  { key: "interview_scheduled", label: "Interview" },
-  { key: "offer_received", label: "Offer" },
+  { key: "interview", label: "Interview" },
+  { key: "offer", label: "Offer" },
   { key: "rejected", label: "Rejected" },
 ];
 
 export default function ApplicationsPage() {
+  const freeMode = process.env.NEXT_PUBLIC_FREE_DEMO === "true";
   const [applications, setApplications] = useState<Application[]>([]);
   const [filter, setFilter] = useState("");
   const [loading, setLoading] = useState(true);
@@ -98,17 +100,19 @@ export default function ApplicationsPage() {
         <EmptyState
           icon={<FileText size={40} />}
           title="No applications"
-          description="Applications will appear here when you approve jobs"
+          description="Use Track application on a job to create a progress record"
         />
       ) : (
         <div className="space-y-3">
           {applications.map((app) => (
+            <div key={app.id}>
             <ApplicationCard
-              key={app.id}
               application={app}
-              onAction={handleAction}
+              onAction={freeMode ? undefined : handleAction}
               acting={acting === app.id}
             />
+            {freeMode && <ManualStatus application={app} onChange={(updated) => setApplications((items) => items.map((item) => item.id === updated.id ? updated : item))} />}
+            </div>
           ))}
         </div>
       )}

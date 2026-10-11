@@ -62,6 +62,14 @@ def test_live_search_save_and_shared_feed_cache(personal, monkeypatch):
     assert api.post(f'/search/jobs/{job_id}/save', headers=headers[0]).status_code == 200
     assert api.get('/search/jobs/saved', headers=headers[0]).json()[0]['id'] == job_id
     assert api.get('/search/jobs/saved', headers=headers[1]).json() == []
+    assert api.post(f'/search/jobs/{job_id}/unsave', headers=headers[1]).status_code == 404
+    assert api.post(f'/search/jobs/{job_id}/unsave', headers=headers[0]).status_code == 200
+    assert api.get('/search/jobs/saved', headers=headers[0]).json() == []
+    assert api.get('/jobs', headers=headers[0]).json()['items'][0]['id'] == job_id
+    from src.models.user_job_state import UserJobState
+    with free_demo.create_session() as db:
+        state = db.query(UserJobState).filter_by(user_id=personal[2][0], job_id=job_id).one()
+        assert not state.saved and not state.ignored
     assert api.get('/jobs', headers=headers[1]).json()['items'] == []
     assert api.post('/profile/skills', headers=headers[1], json={'name': 'Rust'}).status_code == 201
     assert api.put('/profile/search-settings', headers=headers[1], json={'min_match_score': 0}).status_code == 200
@@ -78,6 +86,7 @@ def test_offline_analysis_and_real_interview_content(personal, monkeypatch):
     response = api.post('/ats/scan', headers=headers[0], json={'resume_text': 'Test Candidate\nExperience\nPython SQL developer\nEducation\nSkills\nPython SQL', 'job_description': 'Python developer with SQL'})
     assert response.status_code == 200, response.text
     assert response.json()['source'] == 'fallback'
+    assert set(response.json()['matched_keywords']) == {'python', 'developer', 'sql'}
     gap = api.post('/ats/skill-gap', headers=headers[0], json={'candidate_skills': ['Python'], 'job_description': 'Python SQL developer'})
     assert gap.status_code == 200, gap.text
     assert 'r' not in [item['skill'] for item in gap.json()['missing_skills']]

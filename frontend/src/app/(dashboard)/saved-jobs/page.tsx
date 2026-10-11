@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import JobCard from "@/components/jobs/JobCard";
 import EmptyState from "@/components/ui/EmptyState";
 import GlassButton from "@/components/ui/GlassButton";
-import { getSavedJobs, ignoreJobAction, JobHistoryItem } from "@/lib/api";
+import { getSavedJobs, unsaveJobAction, JobHistoryItem } from "@/lib/api";
 import { Bookmark, X } from "lucide-react";
 
 export default function SavedJobsPage() {
@@ -29,7 +29,7 @@ export default function SavedJobsPage() {
 
   const handleUnsave = async (jobId: number) => {
     try {
-      await ignoreJobAction(jobId);
+      await unsaveJobAction(jobId);
       setJobs((prev) => prev.filter((j) => j.id !== jobId));
     } catch (err: any) {
       alert(err.message || "Failed to unsave job");

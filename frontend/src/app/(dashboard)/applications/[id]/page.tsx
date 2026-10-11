@@ -16,6 +16,7 @@ import {
   Document as AppDocument,
   ResumeItem,
 } from "@/lib/api";
+import ManualStatus from "@/components/applications/ManualStatus";
 import GlassButton from "@/components/ui/GlassButton";
 import GlassBadge from "@/components/ui/GlassBadge";
 import { ArrowLeft, FileText, CheckCircle, Send, XCircle, Loader2, FileDown } from "lucide-react";
@@ -39,6 +40,7 @@ function formatDate(dateStr: string | null): string {
 }
 
 export default function ApplicationDetailPage() {
+  const freeMode = process.env.NEXT_PUBLIC_FREE_DEMO === "true";
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const [app, setApp] = useState<Application | null>(null);
@@ -57,7 +59,7 @@ export default function ApplicationDetailPage() {
       try {
         const [appData, docsData, resumeList] = await Promise.all([
           getApplication(Number(id)),
-          getApplicationDocuments(Number(id)),
+          freeMode ? Promise.resolve([] as AppDocument[]) : getApplicationDocuments(Number(id)),
           listResumes().catch(() => [] as ResumeItem[]),
         ]);
         setApp(appData);
@@ -74,7 +76,7 @@ export default function ApplicationDetailPage() {
       }
     }
     load();
-  }, [id]);
+  }, [id, freeMode]);
 
   const handleAction = async (action: string) => {
     if (!app) return;
@@ -194,8 +196,9 @@ export default function ApplicationDetailPage() {
         </div>
 
         {/* Actions */}
+        {freeMode && <ManualStatus application={app} onChange={setApp} />}
         <div className="flex gap-3">
-          {app.status === "waiting_for_review" && (
+          {!freeMode && app.status === "waiting_for_review" && (
             <GlassButton
               onClick={() => handleAction("approve")}
               disabled={acting !== null}
@@ -205,7 +208,7 @@ export default function ApplicationDetailPage() {
               {acting === "approve" ? "Approving..." : "Approve"}
             </GlassButton>
           )}
-          {app.status === "approved" && (
+          {!freeMode && app.status === "approved" && (
             <GlassButton
               onClick={() => handleAction("submit")}
               disabled={acting !== null}
@@ -215,7 +218,7 @@ export default function ApplicationDetailPage() {
               {acting === "submit" ? "Submitting..." : "Submit"}
             </GlassButton>
           )}
-          {![
+          {!freeMode && ![
             "rejected",
             "withdrawn",
             "offer_accepted",
@@ -264,10 +267,11 @@ export default function ApplicationDetailPage() {
           )}
 
           {/* Generate buttons */}
+          {freeMode && <p className="text-sm text-white/50 mb-3">Paid AI document generation is disabled. Use Resume Library and Resume tools for free local analysis.</p>}
           <div className="flex flex-wrap gap-2 mb-4">
             <GlassButton
               onClick={handleGenerateResume}
-              disabled={generatingResume || resumeReady}
+              disabled={freeMode || generatingResume || resumeReady}
               variant="ghost"
               className="text-sm"
             >
@@ -286,7 +290,7 @@ export default function ApplicationDetailPage() {
             </GlassButton>
             <GlassButton
               onClick={handleGenerateCoverLetter}
-              disabled={generatingCover || coverReady}
+              disabled={freeMode || generatingCover || coverReady}
               variant="ghost"
               className="text-sm"
             >

@@ -244,7 +244,7 @@ class OutreachGenerator:
             "{contact_name}": context.contact_name or "there",
             "{contact_role}": context.contact_role or "",
             "{company}": context.company or "your company",
-            "{job_title}": context.job_title or "the open position",
+            "{job_title}": context.job_title or "open",
             "{user_name}": context.user_name or "Applicant",
             "{user_title}": context.user_title or "Software Engineer",
             "{shared_interest}": shared_interest,

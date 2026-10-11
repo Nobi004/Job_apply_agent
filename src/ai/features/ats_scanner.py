@@ -29,6 +29,7 @@ class ATSScanResult:
     sections_found: List[str] = field(default_factory=list)
     sections_missing: List[str] = field(default_factory=list)
     keyword_matches: int = 0
+    matched_keywords: List[str] = field(default_factory=list)
     keyword_gaps: List[str] = field(default_factory=list)
     experience_years_detected: float = 0.0
     education_level: str = ""  # high_school, bachelors, masters, phd
@@ -45,6 +46,7 @@ class ATSScanResult:
             "sections_found": self.sections_found,
             "sections_missing": self.sections_missing,
             "keyword_matches": self.keyword_matches,
+            "matched_keywords": self.matched_keywords,
             "keyword_gaps": self.keyword_gaps,
             "experience_years_detected": self.experience_years_detected,
             "education_level": self.education_level,
@@ -204,6 +206,7 @@ class ATSScanner:
         if job_description:
             kw_result = self._match_keywords(resume_text, job_description)
             result.keyword_matches = kw_result["matches"]
+            result.matched_keywords = kw_result["matched"]
             result.keyword_gaps = kw_result["gaps"]
 
         # 6. Formatting issues
@@ -377,7 +380,7 @@ class ATSScanner:
         matched = [kw for kw in jd_keywords[:30] if kw in resume_lower]
         gaps = [kw for kw in jd_keywords[:30] if kw not in resume_lower]
 
-        return {"matches": len(matched), "gaps": gaps[:10]}
+        return {"matches": len(matched), "matched": matched, "gaps": gaps[:10]}
 
     def _check_formatting(self, text: str) -> List[str]:
         issues = []

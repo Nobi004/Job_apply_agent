@@ -235,6 +235,21 @@ def ignore_job(
     )
 
 
+@router.post("/jobs/{job_id}/unsave", response_model=JobActionResponse)
+def unsave_job(
+    job_id: int,
+    user_id: int = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+):
+    """Remove an owned bookmark without hiding the listing from discovery."""
+    state = db.query(UserJobState).filter_by(user_id=user_id, job_id=job_id).first()
+    if not state:
+        raise HTTPException(status_code=404, detail="Saved job not found")
+    state.saved = False
+    db.commit()
+    return JobActionResponse(status="unsaved", job_id=job_id, action="unsave", message="Bookmark removed")
+
+
 @router.post("/jobs/{job_id}/open", response_model=JobActionResponse)
 def open_job(
     job_id: int,

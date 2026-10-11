@@ -214,6 +214,7 @@ export default function ResumePage() {
                     Matched Keywords ({scanResult.keywords.found_count})
                   </h4>
                   <div className="flex flex-wrap gap-1.5">
+                    {scanResult.keywords.found.map((keyword) => <GlassBadge key={keyword} variant="success">{keyword}</GlassBadge>)}
                   </div>
                 </div>
                 <div>

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import JobCard from "@/components/jobs/JobCard";
 import GlassButton from "@/components/ui/GlassButton";
 import EmptyState from "@/components/ui/EmptyState";
-import { getJobs, createApplication, saveJobAction, ignoreJobAction, Job } from "@/lib/api";
+import { getJobs, getSavedJobs, createApplication, saveJobAction, ignoreJobAction, Job } from "@/lib/api";
 import { Briefcase, ChevronLeft, ChevronRight } from "lucide-react";
 
 export default function JobsPage() {
@@ -21,7 +21,8 @@ export default function JobsPage() {
     async function load() {
       setLoading(true);
       try {
-        const res = await getJobs(page, limit);
+        const [res, bookmarks] = await Promise.all([getJobs(page, limit), getSavedJobs(500)]);
+        setSavedIds(new Set(bookmarks.map((item) => item.id)));
         setJobs(res.items);
         setTotal(res.total);
       } catch {

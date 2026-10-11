@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { getJob, createApplication, saveJobAction, ignoreJobAction, generateResume, generateCoverLetter, downloadDocument, Job } from "@/lib/api";
+import { getJob, getSavedJobs, createApplication, saveJobAction, ignoreJobAction, generateResume, generateCoverLetter, downloadDocument, Job } from "@/lib/api";
 import GlassButton from "@/components/ui/GlassButton";
 import GlassBadge from "@/components/ui/GlassBadge";
 import {
@@ -43,6 +43,7 @@ function ScoreBar({ label, value }: { label: string; value: number }) {
 }
 
 export default function JobDetailPage() {
+  const freeMode = process.env.NEXT_PUBLIC_FREE_DEMO === "true";
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const [job, setJob] = useState<Job | null>(null);
@@ -58,7 +59,8 @@ export default function JobDetailPage() {
   useEffect(() => {
     async function load() {
       try {
-        const data = await getJob(Number(id));
+        const [data, bookmarks] = await Promise.all([getJob(Number(id)), getSavedJobs(500)]);
+        setSaved(bookmarks.some((item) => item.id === Number(id)));
         setJob(data);
       } catch {
         setJob(null);
@@ -213,7 +215,7 @@ export default function JobDetailPage() {
         <div className="flex flex-wrap gap-2 mb-4">
           {job.remote && <GlassBadge variant="success">Remote</GlassBadge>}
           {job.source && <GlassBadge variant="info">{job.source}</GlassBadge>}
-          {job.applied && <GlassBadge variant="warning">Applied</GlassBadge>}
+          {job.applied && <GlassBadge variant="warning">{freeMode ? "Tracked" : "Applied"}</GlassBadge>}
           {saved && <GlassBadge variant="success">Saved</GlassBadge>}
           {job.interview_probability != null && (
             <GlassBadge variant="default">
@@ -231,12 +233,12 @@ export default function JobDetailPage() {
               className="bg-gradient-to-r from-accent-blue to-accent-purple text-white"
             >
               <Briefcase size={16} />
-              {applying ? "Creating..." : "Apply Now"}
+              {applying ? "Creating..." : freeMode ? "Track application" : "Apply Now"}
             </GlassButton>
           ) : (
             <GlassButton disabled>
               <Briefcase size={16} />
-              Already Applied
+              {freeMode ? "Already tracked" : "Already Applied"}
             </GlassButton>
           )}
           {!saved ? (
@@ -265,7 +267,7 @@ export default function JobDetailPage() {
         </div>
 
         {/* Generate documents — visible after applying */}
-        {job.applied && (
+        {job.applied && !freeMode && (
           <div className="mt-4 pt-4 border-t border-white/10">
             <p className="text-xs text-white/40 mb-3">Generate tailored documents:</p>
             <div className="flex flex-wrap gap-2">

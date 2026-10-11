@@ -51,6 +51,7 @@ export default function OutreachPage() {
   const [followupsLoading, setFollowupsLoading] = useState(true);
   const [showAddFollowup, setShowAddFollowup] = useState(false);
   const [newFollowup, setNewFollowup] = useState({
+    contact_id: 0,
     contact_name: "",
     company: "",
     job_title: "",
@@ -71,7 +72,7 @@ export default function OutreachPage() {
 
   useEffect(() => {
     if (tab === "contacts") loadContacts();
-    if (tab === "followups") loadFollowups();
+    if (tab === "followups") { loadFollowups(); loadContacts(); }
   }, [tab]);
 
   async function loadContacts() {
@@ -119,11 +120,11 @@ export default function OutreachPage() {
   };
 
   const handleAddFollowup = async () => {
-    if (!newFollowup.contact_name.trim()) return;
+    if (!newFollowup.contact_id) return;
     try {
       const f = await createFollowup(newFollowup);
       setFollowups((prev) => [f, ...prev]);
-      setNewFollowup({ contact_name: "", company: "", job_title: "", priority: "medium", notes: "" });
+      setNewFollowup({ contact_id: 0, contact_name: "", company: "", job_title: "", priority: "medium", notes: "" });
       setShowAddFollowup(false);
     } catch (err: any) {
       alert(err.message || "Failed to add follow-up");
@@ -281,7 +282,14 @@ export default function OutreachPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs text-white/50 mb-1">Contact Name *</label>
-                  <GlassInput value={newFollowup.contact_name} onChange={(e) => setNewFollowup((p) => ({ ...p, contact_name: e.target.value }))} placeholder="John Smith" />
+                  <select aria-label="Follow-up contact" value={newFollowup.contact_id} onChange={(e) => {
+                    const contact = contacts.find((item) => item.id === Number(e.target.value));
+                    setNewFollowup((p) => ({ ...p, contact_id: contact?.id ?? 0, contact_name: contact?.name ?? "", company: contact?.company_name ?? "" }));
+                  }} className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-white text-sm">
+                    <option value={0}>Select a saved contact</option>
+                    {contacts.map((contact) => <option key={contact.id} value={contact.id}>{contact.name}</option>)}
+                  </select>
+                  {contacts.length === 0 && <p className="text-xs text-white/50 mt-1">Add a contact in the Contacts tab first.</p>}
                 </div>
                 <div>
                   <label className="block text-xs text-white/50 mb-1">Company</label>
@@ -304,7 +312,7 @@ export default function OutreachPage() {
                   </select>
                 </div>
               </div>
-              <GlassButton onClick={handleAddFollowup} className="bg-gradient-to-r from-accent-blue to-accent-purple text-white">
+              <GlassButton onClick={handleAddFollowup} disabled={!newFollowup.contact_id} className="bg-gradient-to-r from-accent-blue to-accent-purple text-white">
                 Save Follow-up
               </GlassButton>
             </div>

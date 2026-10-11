@@ -35,6 +35,7 @@ function ScoreBar({ label, value }: { label: string; value: number }) {
 }
 
 export default function JobCard({ job, onApply, onSave, onIgnore, saved }: JobCardProps) {
+  const freeMode = process.env.NEXT_PUBLIC_FREE_DEMO === "true";
   return (
     <div className="glass p-5 hover:bg-white/12 transition-all duration-200 group">
       <div className="flex items-start justify-between mb-3">
@@ -73,7 +74,7 @@ export default function JobCard({ job, onApply, onSave, onIgnore, saved }: JobCa
       <div className="flex flex-wrap gap-1.5 mb-3">
         {job.remote && <GlassBadge variant="success">Remote</GlassBadge>}
         {job.source && <GlassBadge variant="info">{job.source}</GlassBadge>}
-        {job.applied && <GlassBadge variant="warning">Applied</GlassBadge>}
+        {job.applied && <GlassBadge variant="warning">{freeMode ? "Tracked" : "Applied"}</GlassBadge>}
         {saved && <GlassBadge variant="success">Saved</GlassBadge>}
         {job.interview_probability != null && (
           <GlassBadge variant="default">
@@ -83,11 +84,11 @@ export default function JobCard({ job, onApply, onSave, onIgnore, saved }: JobCa
       </div>
 
       {/* Score breakdown */}
-      <div className="space-y-1 mb-3">
+      {freeMode ? <p className="text-xs text-white/50 mb-3">Keyword match estimate; 70 is neutral without listed skills.</p> : <div className="space-y-1 mb-3">
         <ScoreBar label="Role" value={Math.round(job.role_fit)} />
         <ScoreBar label="Skills" value={Math.round(job.skill_fit)} />
         <ScoreBar label="Exp" value={Math.round(job.experience_fit)} />
-      </div>
+      </div>}
 
       {/* Footer */}
       <div className="flex items-center justify-between pt-3 border-t border-white/5">
@@ -128,7 +129,7 @@ export default function JobCard({ job, onApply, onSave, onIgnore, saved }: JobCa
               onClick={() => onApply(job.id)}
               className="text-xs px-3 py-1.5 rounded-lg bg-gradient-to-r from-accent-blue to-accent-purple text-white font-medium hover:opacity-90 transition-opacity"
             >
-              Apply
+              {freeMode ? "Track application" : "Apply"}
             </button>
           )}
         </div>

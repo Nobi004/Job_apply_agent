@@ -604,7 +604,7 @@ export async function recordOutcome(
 export interface ATSScanResult {
   overall_score: number;
   sections: { name: string }[];
-  keywords: { found_count: number; missing: string[] };
+  keywords: { found_count: number; found: string[]; missing: string[] };
   formatting_issues: string[];
   recommendations: string[];
 }
@@ -626,6 +626,7 @@ export async function scanResume(data: {
     sections_found: string[];
     sections_missing: string[];
     keyword_matches: number;
+    matched_keywords?: string[];
     keyword_gaps: string[];
     formatting_issues: string[];
     content_issues: string[];
@@ -636,7 +637,7 @@ export async function scanResume(data: {
   return {
     overall_score: report.overall_score,
     sections: report.sections_found.map((name) => ({ name })),
-    keywords: { found_count: report.keyword_matches, missing: report.keyword_gaps },
+    keywords: { found_count: report.keyword_matches, found: report.matched_keywords ?? [], missing: report.keyword_gaps },
     formatting_issues: report.formatting_issues,
     recommendations: [...report.content_issues, ...report.sections_missing.map((name) => `Consider adding a ${name} section`)],
   };
@@ -1135,6 +1136,10 @@ export async function saveJobAction(jobId: number): Promise<void> {
 
 export async function ignoreJobAction(jobId: number): Promise<void> {
   await apiFetch(`/search/jobs/${jobId}/ignore`, { method: "POST" });
+}
+
+export async function unsaveJobAction(jobId: number): Promise<void> {
+  await apiFetch(`/search/jobs/${jobId}/unsave`, { method: "POST" });
 }
 
 export async function openJobAction(jobId: number): Promise<void> {
