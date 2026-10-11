@@ -16,6 +16,13 @@ function load(file, globals) {
   return module.exports;
 }
 
+test('SQLite UTC timestamps and explicit timezone offsets identify the same instant', () => {
+  const utils = load('utils.ts', { Date });
+  for (const timestamp of ['2026-10-11T08:30:00', '2026-10-11T08:30:00Z', '2026-10-11T14:30:00+06:00']) {
+    assert.equal(utils.parseUtcTimestamp(timestamp).toISOString(), '2026-10-11T08:30:00.000Z');
+  }
+});
+
 for (const pathname of ['/admin', '/admin/login', '/admin/users', '/admin/cases', '/admin/dashboards', '/admin/audit', '/login', '/', '/career-home', '/administrator']) {
   test(`customer 401 redirect handling on ${pathname}`, async () => {
     const location = { pathname, href: pathname };

@@ -1,5 +1,7 @@
 "use client";
 
+import { parseUtcTimestamp } from "@/lib/utils";
+
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import {
@@ -30,7 +32,7 @@ function formatStatus(status: string): string {
 
 function formatDate(dateStr: string | null): string {
   if (!dateStr) return "—";
-  return new Date(dateStr).toLocaleDateString("en-US", {
+  return parseUtcTimestamp(dateStr).toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
     year: "numeric",

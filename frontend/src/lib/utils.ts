@@ -5,9 +5,15 @@ export function formatStatus(status: string): string {
     .join(" ");
 }
 
+export function parseUtcTimestamp(value: string): Date {
+  // SQLite drops timezone information from server-generated UTC timestamps.
+  const utc = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?$/.test(value) ? `${value}Z` : value;
+  return new Date(utc);
+}
+
 export function formatDate(dateStr: string | null): string {
   if (!dateStr) return "—";
-  return new Date(dateStr).toLocaleDateString("en-US", {
+  return parseUtcTimestamp(dateStr).toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
     year: "numeric",
@@ -18,7 +24,7 @@ export function formatDate(dateStr: string | null): string {
 
 export function timeAgo(iso: string | null): string {
   if (!iso) return "Never";
-  const d = new Date(iso);
+  const d = parseUtcTimestamp(iso);
   const now = new Date();
   const diffMs = now.getTime() - d.getTime();
   const diffMins = Math.floor(diffMs / 60000);

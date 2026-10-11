@@ -1,5 +1,7 @@
 "use client";
 
+import { parseUtcTimestamp } from "@/lib/utils";
+
 import { useEffect, useState } from "react";
 import { getSearchMetrics, getSearchSettings, SearchMetrics, SearchSettings } from "@/lib/api";
 import { Search, Clock, CheckCircle, Zap } from "lucide-react";
@@ -19,7 +21,7 @@ export default function SearchMetricsCard() {
 
   const formatTime = (iso: string | null) => {
     if (!iso) return "Never";
-    const d = new Date(iso);
+    const d = parseUtcTimestamp(iso);
     const now = new Date();
     const diffMs = now.getTime() - d.getTime();
     const diffMins = Math.floor(diffMs / 60000);

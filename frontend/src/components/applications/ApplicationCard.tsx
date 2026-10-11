@@ -1,5 +1,7 @@
 "use client";
 
+import { parseUtcTimestamp } from "@/lib/utils";
+
 import GlassBadge from "@/components/ui/GlassBadge";
 import GlassButton from "@/components/ui/GlassButton";
 import { Application } from "@/lib/api";
@@ -27,7 +29,7 @@ function formatStatus(status: string): string {
 
 function formatDate(dateStr: string | null): string {
   if (!dateStr) return "—";
-  return new Date(dateStr).toLocaleDateString("en-US", {
+  return parseUtcTimestamp(dateStr).toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
     year: "numeric",

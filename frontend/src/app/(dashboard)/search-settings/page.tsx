@@ -1,5 +1,7 @@
 "use client";
 
+import { parseUtcTimestamp } from "@/lib/utils";
+
 import { useEffect, useState } from "react";
 import GlassButton from "@/components/ui/GlassButton";
 import GlassInput from "@/components/ui/GlassInput";
@@ -79,7 +81,7 @@ export default function SearchSettingsPage() {
 
   const formatTime = (iso: string | null) => {
     if (!iso) return "—";
-    return new Date(iso).toLocaleString();
+    return parseUtcTimestamp(iso).toLocaleString();
   };
 
   const formatDuration = (ms: number | null) => {

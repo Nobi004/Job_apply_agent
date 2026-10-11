@@ -1,5 +1,7 @@
 "use client";
 
+import { parseUtcTimestamp } from "@/lib/utils";
+
 import { useEffect, useState } from "react";
 import GlassButton from "@/components/ui/GlassButton";
 import GlassBadge from "@/components/ui/GlassBadge";
@@ -149,7 +151,7 @@ export default function TelegramPage() {
             )}
             {status?.connected_at && (
               <p className="text-sm text-white/50">
-                Connected: {new Date(status.connected_at).toLocaleString()}
+                Connected: {parseUtcTimestamp(status.connected_at).toLocaleString()}
               </p>
             )}
 
