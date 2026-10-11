@@ -3,9 +3,8 @@
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
-from ...db import get_db
 from ...tracking.analytics import TrackingAnalytics
-from ..deps import get_current_user_id
+from ..deps import get_current_user_id, get_db
 
 router = APIRouter()
 

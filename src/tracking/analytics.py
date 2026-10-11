@@ -55,9 +55,9 @@ class TrackingAnalytics:
             1
             for a in apps
             if a.applied_at
-            and a.applied_at >= cutoff
             or a.status
             in (
+                ApplicationStatus.APPLIED,
                 ApplicationStatus.SUBMITTED,
                 ApplicationStatus.VERIFIED,
                 ApplicationStatus.SCREENING,
@@ -82,7 +82,7 @@ class TrackingAnalytics:
             "offers": offers,
             "rejected": rejected,
             "waiting_review": waiting,
-            "response_rate": round((applied - rejected) / max(applied, 1) * 100, 1),
+            "response_rate": round(sum(a.response_at is not None for a in apps) / max(applied, 1) * 100, 1),
             "interview_rate": round(interviewed / max(applied, 1) * 100, 1),
             "offer_rate": round(offers / max(applied, 1) * 100, 1),
         }
@@ -199,9 +199,9 @@ class TrackingAnalytics:
             1
             for a in apps
             if a.applied_at
-            and a.applied_at >= cutoff
             or a.status
             in (
+                ApplicationStatus.APPLIED,
                 ApplicationStatus.SUBMITTED,
                 ApplicationStatus.VERIFIED,
                 ApplicationStatus.SCREENING,

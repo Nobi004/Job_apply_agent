@@ -136,21 +136,21 @@ export default function AnalyticsPage() {
         />
         <StatCard
           label="Response Rate"
-          value={`${Math.round((lifecycle?.response_rate ?? 0) * 100)}%`}
+          value={`${Math.round((lifecycle?.response_rate ?? 0))}%`}
           sub={`${lifecycle?.applied ?? 0} applied`}
           Icon={TrendingUp}
           color="text-accent-green"
         />
         <StatCard
           label="Interview Rate"
-          value={`${Math.round((lifecycle?.interview_rate ?? 0) * 100)}%`}
+          value={`${Math.round((lifecycle?.interview_rate ?? 0))}%`}
           sub={`${lifecycle?.interviewed ?? 0} interviews`}
           Icon={Users}
           color="text-accent-blue"
         />
         <StatCard
           label="Offer Rate"
-          value={`${Math.round((lifecycle?.offer_rate ?? 0) * 100)}%`}
+          value={`${Math.round((lifecycle?.offer_rate ?? 0))}%`}
           sub={`${lifecycle?.offers ?? 0} offers`}
           Icon={Zap}
           color="text-accent-amber"
@@ -225,7 +225,7 @@ export default function AnalyticsPage() {
             <div className="grid grid-cols-2 gap-3">
               {Object.entries(funnel.conversion_rates).map(([key, val]) => (
                 <div key={key} className="p-3 bg-white/5 rounded-lg">
-                  <p className="text-lg font-bold text-white">{Math.round(val * 100)}%</p>
+                  <p className="text-lg font-bold text-white">{Math.round(val)}%</p>
                   <p className="text-xs text-white/40 capitalize">
                     {key.replace(/_/g, " ")}
                   </p>

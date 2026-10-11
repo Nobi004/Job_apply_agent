@@ -82,6 +82,22 @@ def test_live_search_save_and_shared_feed_cache(personal, monkeypatch):
     assert api.post(f'/search/jobs/{job_id}/save', headers=headers[0]).status_code == 200
     assert api.get('/jobs', headers=headers[0]).json()['items'][0]['id'] == job_id
     assert len(calls) == 1
+    app = api.post('/applications', headers=headers[0], json={'job_id': job_id}).json()
+    aid = app['id']
+    summary = api.get('/tracking/lifecycle', headers=headers[0]).json()
+    assert summary['total_applications'] == 1 and summary['by_status'] == {'discovered': 1}
+    assert summary['response_rate'] == 0
+    assert api.get('/tracking/lifecycle', headers=headers[1]).json()['total_applications'] == 0
+    assert api.get('/tracking/funnel', headers=headers[0]).json()['discovered'] == 1
+    assert api.get(f'/tracking/applications/{aid}/timeline', headers=headers[0]).status_code == 200
+    assert api.get(f'/tracking/applications/{aid}/timeline', headers=headers[1]).status_code == 404
+    assert api.get('/career/feedback/stats', headers=headers[0]).status_code == 200
+    # SQLite returns naive timestamps; analytics must still read applied records.
+    for status in ('qualified', 'prepared', 'ready_to_apply', 'applied', 'submitted'):
+        response = api.patch(f'/applications/{aid}/status', headers=headers[0], json={'status': status})
+        assert response.status_code == 200, response.text
+    assert api.get('/tracking/lifecycle', headers=headers[0]).json()['applied'] == 1
+    assert api.get('/tracking/funnel', headers=headers[0]).json()['applied'] == 1
 
 
 def test_offline_analysis_and_real_interview_content(personal, monkeypatch):

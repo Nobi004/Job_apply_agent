@@ -16,7 +16,7 @@ from ..models.job import Job
 from ..models.user import Subscription, User
 from .deps import require_verified
 from .middleware import SecurityHeadersMiddleware
-from .routes import auth, dashboard, health, jobs, profile, applications, ats, networking, resumes, search, policy, notifications
+from .routes import auth, dashboard, health, jobs, profile, applications, ats, networking, resumes, search, policy, notifications, tracking, feedback
 from .free_features import router as free_features_router
 from .free_admin import router as free_admin_router
 
@@ -111,7 +111,14 @@ free_notifications = APIRouter()
 for route in notifications.router.routes:
     if route.path != '/notifications/test':
         free_notifications.routes.append(route)
-for router in (dashboard.router, jobs.router, profile.router, free_applications, ats.router, networking.router, resumes.router, free_search, policy.router, free_notifications):
+free_analytics = APIRouter()
+for route in tracking.router.routes:
+    if route.path in {'/tracking/lifecycle', '/tracking/funnel', '/tracking/outcomes', '/tracking/applications/{application_id}/timeline'}:
+        free_analytics.routes.append(route)
+for route in feedback.router.routes:
+    if route.path == '/career/feedback/stats':
+        free_analytics.routes.append(route)
+for router in (dashboard.router, jobs.router, profile.router, free_applications, ats.router, networking.router, resumes.router, free_search, policy.router, free_notifications, free_analytics):
     app.include_router(router, dependencies=[Depends(require_verified)])
 
 

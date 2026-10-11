@@ -6,11 +6,10 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from ...db import get_db
 from ...events.triggers import Events, event_bus
 from ...learning.calibration import CalibrationEngine
 from ...repositories.feedback_repo import FeedbackRepository
-from ..deps import get_current_candidate_id, get_current_user_id
+from ..deps import get_current_candidate_id, get_current_user_id, get_db
 
 router = APIRouter()
 
