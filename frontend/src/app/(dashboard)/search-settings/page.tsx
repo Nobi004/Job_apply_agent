@@ -65,10 +65,11 @@ export default function SearchSettingsPage() {
     try {
       const res = await triggerSearch();
       setSearchResult(res.message);
-      // Reload runs and metrics
-      const [r, m] = await Promise.allSettled([getSearchRuns(10), getSearchMetrics()]);
+      // Refresh timestamps without discarding unsaved search form edits.
+      const [r, m, s] = await Promise.allSettled([getSearchRuns(10), getSearchMetrics(), getSearchSettings()]);
       if (r.status === "fulfilled") setRuns(r.value);
       if (m.status === "fulfilled") setMetrics(m.value);
+      if (s.status === "fulfilled") setSettings((current) => current ? { ...current, last_run_at: s.value.last_run_at, next_run_at: s.value.next_run_at } : s.value);
     } catch (err: any) {
       setSearchResult(err.message || "Search failed");
     } finally {

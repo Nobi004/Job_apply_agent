@@ -239,7 +239,7 @@ def telegram_digest(user: User = Depends(private_user), db: Session = Depends(ge
     config = db.query(UserTelegramConfig).filter_by(user_id=user.id, connected=True).first()
     if not config:
         raise HTTPException(400, 'Connect Telegram first.')
-    jobs = db.query(Job).join(UserJobState).filter(UserJobState.user_id == user.id).order_by(Job.id.desc()).limit(5).all()
+    jobs = db.query(Job).join(UserJobState).filter(UserJobState.user_id == user.id, UserJobState.ignored.is_(False)).order_by(Job.id.desc()).limit(5).all()
     if not jobs:
         raise HTTPException(400, 'Run a search or save jobs first.')
     text = 'CareerOS job digest\n\n' + '\n\n'.join(f'{j.title}\n{j.company_name}\nSource: {j.source}\n{j.url}' for j in jobs)

@@ -76,6 +76,11 @@ def test_live_search_save_and_shared_feed_cache(personal, monkeypatch):
     assert api.post('/search/now', headers=headers[1]).status_code == 200
     assert api.get('/jobs', headers=headers[1]).json()['items'][0]['total_score'] == 0
     assert api.get('/jobs', headers=headers[0]).json()['items'][0]['total_score'] == 100
+    assert api.post(f'/search/jobs/{job_id}/ignore', headers=headers[0]).status_code == 200
+    assert api.get('/jobs', headers=headers[0]).json()['items'] == []
+    assert api.get('/jobs', headers=headers[1]).json()['items'][0]['id'] == job_id
+    assert api.post(f'/search/jobs/{job_id}/save', headers=headers[0]).status_code == 200
+    assert api.get('/jobs', headers=headers[0]).json()['items'][0]['id'] == job_id
     assert len(calls) == 1
 
 

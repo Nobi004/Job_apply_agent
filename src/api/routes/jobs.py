@@ -30,7 +30,7 @@ def list_jobs(
         user = repo.session.get(User, user_id)
         query = repo.session.query(Job)
         if user.email != 'demo@example.com':
-            query = query.join(UserJobState).filter(UserJobState.user_id == user_id, Job.source != 'demo')
+            query = query.join(UserJobState).filter(UserJobState.user_id == user_id, UserJobState.ignored.is_(False), Job.source != 'demo')
         total = query.count()
         jobs = query.order_by(Job.created_at.desc()).offset((page - 1) * limit).limit(limit).all()
     else:
