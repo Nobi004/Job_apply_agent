@@ -14,6 +14,54 @@ export function removeToken(): void {
   localStorage.removeItem("careeros_token");
 }
 
+// ── Shared error + auth helpers ───────────────────────────────────────
+// FastAPI error bodies vary: string | {message} | [{loc,msg,type}] | missing.
+function extractDetailMessage(detail: unknown, fallback: string): string {
+  if (typeof detail === "string" && detail) return detail;
+  if (Array.isArray(detail)) {
+    const msgs = detail
+      .map((d) => (typeof d === "string" ? d : (d as { msg?: unknown } | null)?.msg))
+      .filter((m): m is string => typeof m === "string" && m.length > 0);
+    if (msgs.length > 0) return msgs.join("; ");
+  } else if (detail && typeof detail === "object") {
+    const msg = (detail as { message?: unknown }).message;
+    if (typeof msg === "string" && msg) return msg;
+  }
+  return fallback;
+}
+
+async function readErrorBody(res: Response): Promise<unknown> {
+  return res.json().catch(() => null);
+}
+
+function handleUnauthorized(): never {
+  removeToken();
+  if (typeof window !== "undefined") {
+    // Never redirect when already on a public page: assigning the
+    // same URL reloads the page, remounts the auth provider, refires
+    // getMe, and loops forever — flooding the API into rate limits.
+    const path = window.location.pathname;
+    const isPublic =
+      path === "/" ||
+      path === "/admin" || path.startsWith("/admin/") ||
+      ["/login", "/signup", "/verify", "/forgot", "/reset", "/callback"].some(
+        (p) => path === p || path.startsWith(p + "/")
+      );
+    if (!isPublic) {
+      window.location.href = "/login";
+    }
+  }
+  throw new Error("Unauthorized");
+}
+
+function toFriendlyError(err: unknown): Error {
+  if (typeof DOMException !== "undefined" && err instanceof DOMException && err.name === "AbortError") {
+    return new Error("Request timed out, please retry");
+  }
+  if (err instanceof Error) return err;
+  return new Error("Unexpected error, please retry");
+}
+
 // ── API Fetch with JWT ────────────────────────────────────────────────
 async function apiFetch<T>(
   path: string,
@@ -43,43 +91,28 @@ async function apiFetch<T>(
     clearTimeout(timeoutId);
 
     if (res.status === 401) {
-      removeToken();
-      if (typeof window !== "undefined") {
-        // Never redirect when already on a public page: assigning the
-        // same URL reloads the page, remounts the auth provider, refires
-        // getMe, and loops forever — flooding the API into rate limits.
-        const path = window.location.pathname;
-        const isPublic =
-          path === "/" ||
-          path === "/admin" || path.startsWith("/admin/") ||
-          ["/login", "/signup", "/verify", "/forgot", "/reset", "/callback"].some(
-            (p) => path === p || path.startsWith(p + "/")
-          );
-        if (!isPublic) {
-          window.location.href = "/login";
-        }
-      }
-      throw new Error("Unauthorized");
+      handleUnauthorized();
     }
 
     if (!res.ok) {
-      const error = await res.json().catch(() => ({ detail: "Request failed" }));
-      const detail = error.detail;
-      const message =
-        typeof detail === "string" ? detail : detail?.message || `API error: ${res.status}`;
+      const body = await readErrorBody(res);
+      const detail = (body as { detail?: unknown } | null)?.detail;
+      const message = extractDetailMessage(detail, `API error: ${res.status}`);
       const err = new Error(message) as Error & { resend?: boolean; status?: number };
-      if (detail && typeof detail === "object") {
-        err.resend = detail.resend === true;
+      if (detail && typeof detail === "object" && !Array.isArray(detail)) {
+        err.resend = (detail as { resend?: unknown }).resend === true;
       }
       err.status = res.status;
       throw err;
     }
 
     if (res.status === 204) return undefined as T;
-    return res.json();
+    return res.json().catch(() => {
+      throw new Error("Unexpected response from server, please retry");
+    });
   } catch (err) {
     clearTimeout(timeoutId);
-    throw err;
+    throw toFriendlyError(err);
   }
 }
 
@@ -177,21 +210,37 @@ export async function getResumeText(id: number): Promise<ResumeText> {
 }
 
 export async function uploadResume(file: File, label: string, role_tag: string): Promise<ResumeItem> {
+  const token = getToken();
+  const headers: Record<string, string> = {};
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
   const form = new FormData();
   form.append("file", file);
   form.append("label", label);
   form.append("role_tag", role_tag);
-  const res = await fetch(`${API_BASE}/resumes`, {
-    method: "POST",
-    body: form,
-    credentials: "include",
-  });
-  if (!res.ok) {
-    const error = await res.json().catch(() => ({ detail: "Upload failed" }));
-    const detail = error.detail;
-    throw new Error(typeof detail === "string" ? detail : detail?.message || `API error: ${res.status}`);
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}/resumes`, {
+      method: "POST",
+      headers,
+      body: form,
+      credentials: "include",
+    });
+  } catch (err) {
+    throw toFriendlyError(err);
   }
-  return res.json();
+  if (res.status === 401) {
+    handleUnauthorized();
+  }
+  if (!res.ok) {
+    const body = await readErrorBody(res);
+    const detail = (body as { detail?: unknown } | null)?.detail;
+    throw new Error(extractDetailMessage(detail, `Upload failed: ${res.status}`));
+  }
+  return res.json().catch(() => {
+    throw new Error("Unexpected response from server, please retry");
+  });
 }
 
 export async function deleteResume(id: number): Promise<void> {
@@ -1245,12 +1294,19 @@ export async function downloadDocument(
 
   const res = await fetch(
     `${API_BASE}/applications/${appId}/download/${docType}`,
-    { headers }
-  );
+    { headers, credentials: "include" }
+  ).catch((err) => {
+    throw toFriendlyError(err);
+  });
+
+  if (res.status === 401) {
+    handleUnauthorized();
+  }
 
   if (!res.ok) {
-    const error = await res.json().catch(() => ({ detail: "Download failed" }));
-    throw new Error(error.detail || `Download failed: ${res.status}`);
+    const body = await readErrorBody(res);
+    const detail = (body as { detail?: unknown } | null)?.detail;
+    throw new Error(extractDetailMessage(detail, `Download failed: ${res.status}`));
   }
 
   return res.blob();

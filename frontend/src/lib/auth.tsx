@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { usePathname } from "next/navigation";
-import { User, getMe, login as apiLogin, register as apiRegister, removeToken } from "./api";
+import { User, getMe, login as apiLogin, register as apiRegister, removeToken, setToken } from "./api";
 
 interface AuthContextType {
   user: User | null;
@@ -27,6 +27,15 @@ function setCandidateId(id: number | null): void {
   } else {
     localStorage.setItem("careeros_candidate_id", String(id));
   }
+}
+
+function setRefreshToken(token: string | null | undefined): void {
+  if (!token) return;
+  localStorage.setItem("careeros_refresh_token", token);
+}
+
+function removeRefreshToken(): void {
+  localStorage.removeItem("careeros_refresh_token");
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -61,6 +70,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = useCallback(async (email: string, password: string) => {
     const res = await apiLogin({ email, password });
+    setToken(res.access_token);
+    setRefreshToken(res.refresh_token);
     setUser(res.user);
     if (res.candidate_id) {
       setCandidateId(res.candidate_id);
@@ -76,6 +87,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         password,
         full_name: fullName,
       });
+      setToken(res.access_token);
+      setRefreshToken(res.refresh_token);
       setUser(res.user);
       if (res.candidate_id) {
         setCandidateId(res.candidate_id);
@@ -88,6 +101,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = useCallback(() => {
     fetch("/api/auth/logout", { method: "POST", credentials: "include" }).catch(() => {});
     removeToken();
+    removeRefreshToken();
     setCandidateId(null);
     setCandidateIdState(null);
     setUser(null);
