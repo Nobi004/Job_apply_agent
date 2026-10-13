@@ -120,6 +120,25 @@ def _is_object_key(storage_path: str) -> bool:
     return storage_path.startswith("users/")
 
 
+def _load_resume_bytes(storage_path: str) -> bytes:
+    """Load stored resume bytes from either backend. Raises FileNotFoundError if missing."""
+    if _is_object_key(storage_path):
+        from ...storage.factory import get_storage_backend
+
+        return get_storage_backend().get(key=storage_path)
+    return Path(storage_path).read_bytes()
+
+
+class ResumeTextResponse(BaseModel):
+    """Extracted plain text for a stored resume (for ATS scan reuse)."""
+
+    id: int
+    filename: Optional[str] = None
+    text: str
+    truncated: bool = False
+    char_count: int = 0
+
+
 def _delete_stored(storage_path: str) -> None:
     """Best-effort compensating delete for either backend. Never raises."""
     try:
@@ -245,6 +264,37 @@ def list_resumes(
     """List the current user's resumes."""
     rows = db.query(Resume).filter(Resume.user_id == current_user.id).order_by(Resume.id).all()
     return rows
+
+
+@router.get("/{resume_id}/text", response_model=ResumeTextResponse)
+def get_resume_text(
+    resume_id: int,
+    current_user: User = Depends(require_verified),
+    db: Session = Depends(get_db),
+):
+    """Return extracted plain text for a library resume (feeds ATS scan page)."""
+    resume = _get_owned(db, current_user.id, resume_id)  # type: ignore[arg-type]
+    try:
+        raw = _load_resume_bytes(resume.storage_path)  # type: ignore[arg-type]
+    except (FileNotFoundError, OSError):
+        raise HTTPException(status_code=404, detail="Resume file missing")
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    try:
+        text = extract_text(str(resume.original_filename or "resume"), raw, str(resume.mime or ""))
+    except (UnsupportedType, EmptyDocument) as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    limit = 20000
+    truncated = len(text) > limit
+    if truncated:
+        text = text[:limit]
+    return ResumeTextResponse(
+        id=resume.id,
+        filename=resume.original_filename,
+        text=text,
+        truncated=truncated,
+        char_count=len(text),
+    )
 
 
 @router.get("/{resume_id}", response_model=ResumeResponse)

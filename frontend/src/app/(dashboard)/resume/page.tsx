@@ -1,14 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import GlassButton from "@/components/ui/GlassButton";
 import GlassInput from "@/components/ui/GlassInput";
 import GlassBadge from "@/components/ui/GlassBadge";
 import {
   scanResume,
   analyzeSkillGap,
+  listResumes,
+  getResumeText,
+  uploadResume,
   ATSScanResult,
   SkillGapReport,
+  ResumeItem,
 } from "@/lib/api";
 import {
   FileText,
@@ -17,6 +21,9 @@ import {
   CheckCircle,
   XCircle,
   AlertTriangle,
+  Library,
+  Upload,
+  PencilLine,
 } from "lucide-react";
 
 function ScoreRing({ score }: { score: number }) {
@@ -66,6 +73,80 @@ export default function ResumePage() {
   const [jobDesc, setJobDesc] = useState("");
   const [scanResult, setScanResult] = useState<ATSScanResult | null>(null);
   const [scanLoading, setScanLoading] = useState(false);
+
+  // CV source tabs: paste | library | upload
+  const [sourceTab, setSourceTab] = useState<"paste" | "library" | "upload">("paste");
+  const [library, setLibrary] = useState<ResumeItem[]>([]);
+  const [libraryLoading, setLibraryLoading] = useState(false);
+  const [libraryError, setLibraryError] = useState("");
+  const [selectedResumeId, setSelectedResumeId] = useState<number | "">("");
+  const [pullNotice, setPullNotice] = useState("");
+  const [uploadBusy, setUploadBusy] = useState(false);
+  const [uploadLabel, setUploadLabel] = useState("");
+  const [uploadRole, setUploadRole] = useState("");
+
+  const refreshLibrary = async () => {
+    setLibraryLoading(true);
+    setLibraryError("");
+    try {
+      setLibrary(await listResumes());
+    } catch (err: any) {
+      setLibraryError(err.message || "Failed to load library");
+    } finally {
+      setLibraryLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (sourceTab === "library" && library.length === 0 && !libraryLoading) {
+      refreshLibrary();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sourceTab]);
+
+  const handlePullFromLibrary = async (id: number) => {
+    if (!id) return;
+    setSelectedResumeId(id);
+    setPullNotice("");
+    setLibraryError("");
+    setLibraryLoading(true);
+    try {
+      const pulled = await getResumeText(id);
+      setResumeText(pulled.text);
+      setPullNotice(
+        pulled.truncated
+          ? `Pulled ${pulled.filename || `Resume ${id}`} (${pulled.char_count.toLocaleString()} chars, truncated to 20k). You can still edit below.`
+          : `Pulled ${pulled.filename || `Resume ${id}`} (${pulled.char_count.toLocaleString()} chars). You can still edit below.`
+      );
+    } catch (err: any) {
+      setLibraryError(err.message || "Could not pull resume text");
+    } finally {
+      setLibraryLoading(false);
+    }
+  };
+
+  const handleUploadAndPull = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setLibraryError("");
+    setPullNotice("");
+    setUploadBusy(true);
+    try {
+      const created = await uploadResume(file, uploadLabel || file.name, uploadRole || "general");
+      setUploadLabel("");
+      setUploadRole("");
+      e.target.value = "";
+      await refreshLibrary();
+      setSelectedResumeId(created.id);
+      setSourceTab("library");
+      await handlePullFromLibrary(created.id);
+      setPullNotice(`Saved “${created.label || created.original_filename || file.name}” to Library and loaded it for scanning.`);
+    } catch (err: any) {
+      setLibraryError(err.message || "Upload failed (PDF, DOCX, TXT — max 10 MB)");
+    } finally {
+      setUploadBusy(false);
+    }
+  };
 
   // Skill gap state
   const [skills, setSkills] = useState("");
@@ -147,9 +228,118 @@ export default function ResumePage() {
             <h2 className="text-lg font-semibold text-white">
               ATS Compatibility Scan
             </h2>
+            {/* CV source tabs: paste | library | upload */}
+            <div className="flex gap-2 flex-wrap">
+              {(
+                [
+                  { key: "paste", label: "Paste text", icon: <PencilLine size={14} /> },
+                  { key: "library", label: "Pull from Library", icon: <Library size={14} /> },
+                  { key: "upload", label: "Upload CV", icon: <Upload size={14} /> },
+                ] as const
+              ).map((t) => (
+                <button
+                  key={t.key}
+                  onClick={() => setSourceTab(t.key)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 ${
+                    sourceTab === t.key
+                      ? "bg-white/15 text-white"
+                      : "bg-white/5 text-white/40 hover:bg-white/10"
+                  }`}
+                >
+                  {t.icon}
+                  {t.label}
+                </button>
+              ))}
+            </div>
+
+            {sourceTab === "library" && (
+              <div className="p-4 bg-white/5 rounded-lg border border-white/10 space-y-3">
+                <div className="flex gap-2 flex-wrap items-center">
+                  <select
+                    value={selectedResumeId}
+                    onChange={(e) => handlePullFromLibrary(Number(e.target.value))}
+                    disabled={libraryLoading}
+                    className="flex-1 min-w-[220px] px-3 py-2.5 bg-white/5 border border-white/10 rounded-lg text-white text-sm focus:outline-none focus:border-accent-blue/50 [&>option]:bg-zinc-900"
+                  >
+                    <option value="">
+                      {libraryLoading ? "Loading library..." : "Select a resume from Library..."}
+                    </option>
+                    {library.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.label || r.original_filename || `Resume ${r.id}`}
+                        {r.is_primary ? " ★ Primary" : ""}
+                        {r.role_tag ? ` · ${r.role_tag}` : ""}
+                        {r.ats_last_score != null ? ` · ATS ${Math.round(r.ats_last_score)}` : ""}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    onClick={refreshLibrary}
+                    disabled={libraryLoading}
+                    className="text-xs px-3 py-2 rounded-lg bg-white/5 text-white/60 hover:bg-white/10 transition-colors disabled:opacity-50"
+                  >
+                    Refresh
+                  </button>
+                </div>
+                {libraryError && <p className="text-red-400 text-xs">{libraryError}</p>}
+                {pullNotice && <p className="text-accent-green text-xs">{pullNotice}</p>}
+                {!libraryLoading && library.length === 0 && !libraryError && (
+                  <p className="text-white/30 text-xs">
+                    No resumes in Library yet — switch to Upload CV to add one.
+                  </p>
+                )}
+              </div>
+            )}
+
+            {sourceTab === "upload" && (
+              <div className="p-4 bg-white/5 rounded-lg border border-white/10 space-y-3">
+                <p className="text-xs text-white/50">
+                  Upload a CV (PDF, DOCX, TXT — max 10 MB). It will be saved to your Library and loaded below for scanning.
+                </p>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    placeholder="Label (e.g. Backend 2026)"
+                    value={uploadLabel}
+                    onChange={(e) => setUploadLabel(e.target.value)}
+                    className="px-3 py-2.5 bg-white/5 border border-white/10 rounded-lg text-white placeholder-white/20 focus:outline-none focus:border-accent-blue/50 text-sm"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Target role (e.g. backend)"
+                    value={uploadRole}
+                    onChange={(e) => setUploadRole(e.target.value)}
+                    className="px-3 py-2.5 bg-white/5 border border-white/10 rounded-lg text-white placeholder-white/20 focus:outline-none focus:border-accent-blue/50 text-sm"
+                  />
+                </div>
+                <input
+                  type="file"
+                  accept=".pdf,.docx,.txt"
+                  disabled={uploadBusy}
+                  onChange={handleUploadAndPull}
+                  className="block w-full text-xs text-white/60 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-white/10 file:text-white hover:file:bg-white/15 transition-colors disabled:opacity-50"
+                />
+                {uploadBusy && <p className="text-white/40 text-xs">Uploading and extracting text...</p>}
+                {libraryError && <p className="text-red-400 text-xs">{libraryError}</p>}
+                {pullNotice && <p className="text-accent-green text-xs">{pullNotice}</p>}
+              </div>
+            )}
+
             <div>
-              <label className="block text-xs text-white/50 mb-1.5">
-                Resume Text *
+              <label className="flex items-center justify-between text-xs text-white/50 mb-1.5">
+                <span>Resume Text *{resumeText ? ` (${resumeText.length.toLocaleString()} chars)` : ""}</span>
+                {resumeText && (
+                  <button
+                    onClick={() => {
+                      setResumeText("");
+                      setSelectedResumeId("");
+                      setPullNotice("");
+                    }}
+                    className="text-white/40 hover:text-white transition-colors"
+                  >
+                    Clear
+                  </button>
+                )}
               </label>
               <textarea
                 value={resumeText}

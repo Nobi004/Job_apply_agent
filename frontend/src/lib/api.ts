@@ -164,6 +164,18 @@ export async function getResume(id: number): Promise<ResumeItem> {
   return apiFetch<ResumeItem>(`/resumes/${id}`);
 }
 
+export interface ResumeText {
+  id: number;
+  filename?: string | null;
+  text: string;
+  truncated: boolean;
+  char_count: number;
+}
+
+export async function getResumeText(id: number): Promise<ResumeText> {
+  return apiFetch<ResumeText>(`/resumes/${id}/text`);
+}
+
 export async function uploadResume(file: File, label: string, role_tag: string): Promise<ResumeItem> {
   const form = new FormData();
   form.append("file", file);

@@ -40,9 +40,15 @@ def check_resume_against_job(
     if not resume:
         raise HTTPException(status_code=404, detail="Resume not found")
     try:
-        with open(resume.storage_path, "rb") as f:
-            raw = f.read()
-    except OSError:
+        storage_path = str(resume.storage_path)
+        if storage_path.startswith("users/"):
+            from ...storage.factory import get_storage_backend
+
+            raw = get_storage_backend().get(key=storage_path)
+        else:
+            with open(storage_path, "rb") as f:
+                raw = f.read()
+    except (OSError, FileNotFoundError, ValueError):
         raise HTTPException(status_code=404, detail="Resume file missing")
     from ...resume.extraction import EmptyDocument, UnsupportedType, extract_text
 
