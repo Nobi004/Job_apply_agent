@@ -14,14 +14,20 @@ export default function ResumesPage() {
   const [resumes, setResumes] = useState<ResumeItem[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [listLoading, setListLoading] = useState(true);
+  const [pendingId, setPendingId] = useState<number | null>(null);
   const [label, setLabel] = useState("");
   const [roleTag, setRoleTag] = useState("");
 
   const refresh = async () => {
+    setListLoading(true);
     try {
       setResumes(await listResumes());
+      setError("");
     } catch (err: any) {
       setError(err.message || "Failed to load resumes");
+    } finally {
+      setListLoading(false);
     }
   };
 
@@ -30,7 +36,8 @@ export default function ResumesPage() {
   }, []);
 
   const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const input = e.currentTarget;
+    const file = input.files?.[0];
     if (!file) return;
     setError("");
     setBusy(true);
@@ -38,32 +45,39 @@ export default function ResumesPage() {
       await uploadResume(file, label || file.name, roleTag || "general");
       setLabel("");
       setRoleTag("");
-      e.target.value = "";
       await refresh();
     } catch (err: any) {
       setError(err.message || "Upload failed");
     } finally {
+      input.value = "";
       setBusy(false);
     }
   };
 
   const handleDelete = async (id: number) => {
+    if (!window.confirm("Delete this resume? This cannot be undone.")) return;
     setError("");
+    setPendingId(id);
     try {
       await deleteResume(id);
       await refresh();
     } catch (err: any) {
       setError(err.message || "Delete failed");
+    } finally {
+      setPendingId(null);
     }
   };
 
   const handlePrimary = async (id: number) => {
     setError("");
+    setPendingId(id);
     try {
       await setPrimaryResume(id);
       await refresh();
     } catch (err: any) {
       setError(err.message || "Failed to set primary");
+    } finally {
+      setPendingId(null);
     }
   };
 
@@ -125,21 +139,23 @@ export default function ResumesPage() {
               {!r.is_primary && (
                 <button
                   onClick={() => handlePrimary(r.id)}
-                  className="text-xs px-3 py-1.5 rounded-lg bg-white/5 text-white/60 hover:bg-white/10 transition-colors"
+                  disabled={pendingId !== null}
+                  className="text-xs px-3 py-1.5 rounded-lg bg-white/5 text-white/60 hover:bg-white/10 transition-colors disabled:opacity-50"
                 >
-                  Make primary
+                  {pendingId === r.id ? "Saving..." : "Make primary"}
                 </button>
               )}
               <button
                 onClick={() => handleDelete(r.id)}
-                className="text-xs px-3 py-1.5 rounded-lg bg-white/5 text-red-400 hover:bg-white/10 transition-colors"
+                disabled={pendingId !== null}
+                className="text-xs px-3 py-1.5 rounded-lg bg-white/5 text-red-400 hover:bg-white/10 transition-colors disabled:opacity-50"
               >
-                Delete
+                {pendingId === r.id ? "Deleting..." : "Delete"}
               </button>
             </div>
           </div>
         ))}
-        {resumes.length === 0 && (
+        {!listLoading && resumes.length === 0 && (
           <p className="text-white/30 text-sm">No resumes yet — upload your first above.</p>
         )}
       </div>

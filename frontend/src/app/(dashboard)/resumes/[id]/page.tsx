@@ -15,9 +15,12 @@ export default function ResumeDetailPage() {
   const [resume, setResume] = useState<ResumeItem | null>(null);
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busyConfirm, setBusyConfirm] = useState(false);
+  const [busyAts, setBusyAts] = useState(false);
   const [jdText, setJdText] = useState("");
   const [ats, setAts] = useState<{ score: number; gaps: string[]; suggestions: string[] } | null>(null);
+
+  const invalidId = Number.isNaN(id);
 
   const load = async () => {
     try {
@@ -28,7 +31,9 @@ export default function ResumeDetailPage() {
   };
 
   useEffect(() => {
-    load();
+    if (!invalidId) {
+      load();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
@@ -36,7 +41,7 @@ export default function ResumeDetailPage() {
     if (!resume?.parsed) return;
     setError("");
     setInfo("");
-    setBusy(true);
+    setBusyConfirm(true);
     try {
       const parsed = resume.parsed as Record<string, any>;
       const fields: Record<string, any> = {};
@@ -47,28 +52,40 @@ export default function ResumeDetailPage() {
       const res = await confirmResumeImport(id, fields, false);
       const total = Object.values(res.merged).reduce((a: number, b: any) => a + Number(b), 0);
       setInfo(`Imported ${total} items into your profile.`);
-      await load();
     } catch (err: any) {
       setError(err.message || "Import failed");
     } finally {
-      setBusy(false);
+      setBusyConfirm(false);
+    }
+    try {
+      setResume(await getResume(id));
+    } catch (err: any) {
+      setError("Imported, but the preview refresh failed — please reload the page.");
     }
   };
 
   const handleAts = async () => {
     if (!jdText.trim()) return;
     setError("");
-    setBusy(true);
+    setBusyAts(true);
     try {
       const res = await checkAts({ resume_id: id, jd_text: jdText });
       setAts({ score: res.score, gaps: res.gaps, suggestions: res.suggestions });
-      await load();
     } catch (err: any) {
       setError(err.message || "ATS check failed");
     } finally {
-      setBusy(false);
+      setBusyAts(false);
+    }
+    try {
+      setResume(await getResume(id));
+    } catch (err: any) {
+      setError("Score computed, but the preview refresh failed — please reload the page.");
     }
   };
+
+  if (invalidId) {
+    return <p className="text-red-400 text-sm">Invalid resume id.</p>;
+  }
 
   if (!resume && !error) {
     return <p className="text-white/40 text-sm">Loading resume...</p>;
@@ -101,10 +118,10 @@ export default function ResumeDetailPage() {
         </pre>
         <button
           onClick={handleConfirm}
-          disabled={busy}
+          disabled={busyConfirm || busyAts}
           className="mt-4 px-4 py-2 bg-gradient-to-r from-accent-blue to-accent-purple text-white rounded-lg text-sm font-medium disabled:opacity-50"
         >
-          {busy ? "Working..." : "Confirm import to profile"}
+          {busyConfirm ? "Working..." : "Confirm import to profile"}
         </button>
       </div>
 
@@ -115,16 +132,19 @@ export default function ResumeDetailPage() {
         <textarea
           placeholder="Paste a job description here..."
           value={jdText}
-          onChange={(e) => setJdText(e.target.value)}
+          onChange={(e) => {
+            setJdText(e.target.value);
+            setAts(null);
+          }}
           rows={5}
           className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white placeholder-white/20 focus:outline-none focus:border-accent-blue/50 transition-colors text-sm"
         />
         <button
           onClick={handleAts}
-          disabled={busy || !jdText.trim()}
+          disabled={busyAts || busyConfirm || !jdText.trim()}
           className="mt-3 px-4 py-2 bg-white/10 text-white rounded-lg text-sm font-medium hover:bg-white/15 disabled:opacity-50"
         >
-          {busy ? "Scoring..." : "Check score"}
+          {busyAts ? "Scoring..." : "Check score"}
         </button>
         {ats && (
           <div className="mt-4 space-y-2 text-sm">
