@@ -86,7 +86,6 @@ export default function DashboardLayout({
           <div className="flex items-center gap-4">
             <button onClick={() => router.push('/settings')} aria-label="Notification settings" className="glass-sm p-2 rounded-xl hover:bg-white/12 transition-colors relative">
               <Bell size={18} className="text-white/60" />
-              <span className="absolute top-1 right-1 w-2 h-2 bg-accent-red rounded-full" />
             </button>
 
             <div className="w-9 h-9 rounded-full bg-gradient-to-br from-accent-blue to-accent-purple flex items-center justify-center text-sm font-bold">

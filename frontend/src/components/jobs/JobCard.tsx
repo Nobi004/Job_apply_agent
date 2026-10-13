@@ -12,6 +12,7 @@ interface JobCardProps {
   onIgnore?: (jobId: number) => void;
   saved?: boolean;
   hideScore?: boolean;
+  applying?: boolean;
 }
 
 function ScoreBar({ label, value }: { label: string; value: number }) {
@@ -35,7 +36,7 @@ function ScoreBar({ label, value }: { label: string; value: number }) {
   );
 }
 
-export default function JobCard({ job, onApply, onSave, onIgnore, saved, hideScore }: JobCardProps) {
+export default function JobCard({ job, onApply, onSave, onIgnore, saved, hideScore, applying }: JobCardProps) {
   const freeMode = process.env.NEXT_PUBLIC_FREE_DEMO === "true";
   return (
     <div className="glass p-5 hover:bg-white/12 transition-all duration-200 group">
@@ -130,9 +131,10 @@ export default function JobCard({ job, onApply, onSave, onIgnore, saved, hideSco
           {!job.applied && onApply && (
             <button
               onClick={() => onApply(job.id)}
-              className="text-xs px-3 py-1.5 rounded-lg bg-gradient-to-r from-accent-blue to-accent-purple text-white font-medium hover:opacity-90 transition-opacity"
+              disabled={applying}
+              className="text-xs px-3 py-1.5 rounded-lg bg-gradient-to-r from-accent-blue to-accent-purple text-white font-medium hover:opacity-90 transition-opacity disabled:opacity-50"
             >
-              {freeMode ? "Track application" : "Apply"}
+              {applying ? "Applying..." : freeMode ? "Track application" : "Apply"}
             </button>
           )}
         </div>

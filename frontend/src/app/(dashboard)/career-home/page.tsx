@@ -26,27 +26,38 @@ export default function CareerHomePage() {
   const [strategy, setStrategy] = useState<CareerStrategy | null>(null);
   const [activities, setActivities] = useState<ActivityItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failedSections, setFailedSections] = useState<string[]>([]);
+
+  async function loadData() {
+    setLoading(true);
+    setFailedSections([]);
+    try {
+      const results = await Promise.allSettled([
+        getDashboardStats(),
+        getDashboardPipeline(),
+        getCareerAnalytics(),
+        getCareerStrategy(),
+        getDashboardActivity(),
+      ]);
+
+      const failed: string[] = [];
+      if (results[0].status === "fulfilled") setStats(results[0].value);
+      else failed.push("stats");
+      if (results[1].status === "fulfilled") setPipeline(results[1].value.funnel);
+      else failed.push("pipeline");
+      if (results[2].status === "fulfilled") setAnalytics(results[2].value);
+      else failed.push("analytics");
+      if (results[3].status === "fulfilled") setStrategy(results[3].value);
+      else failed.push("strategy");
+      if (results[4].status === "fulfilled") setActivities(results[4].value.activity);
+      else failed.push("activity");
+      setFailedSections(failed);
+    } finally {
+      setLoading(false);
+    }
+  }
 
   useEffect(() => {
-    async function loadData() {
-      try {
-        const results = await Promise.allSettled([
-          getDashboardStats(),
-          getDashboardPipeline(),
-          getCareerAnalytics(),
-          getCareerStrategy(),
-          getDashboardActivity(),
-        ]);
-
-        if (results[0].status === "fulfilled") setStats(results[0].value);
-        if (results[1].status === "fulfilled") setPipeline(results[1].value.funnel);
-        if (results[2].status === "fulfilled") setAnalytics(results[2].value);
-        if (results[3].status === "fulfilled") setStrategy(results[3].value);
-        if (results[4].status === "fulfilled") setActivities(results[4].value.activity);
-      } finally {
-        setLoading(false);
-      }
-    }
     loadData();
   }, []);
 
@@ -77,6 +88,20 @@ export default function CareerHomePage() {
           Your career intelligence at a glance
         </p>
       </div>
+
+      {failedSections.length > 0 && (
+        <div className="glass p-4 flex items-center justify-between gap-4 border-accent-amber/30">
+          <p className="text-sm text-accent-amber">
+            Some sections ({failedSections.join(", ")}) failed to load — figures below may be incomplete.
+          </p>
+          <button
+            onClick={loadData}
+            className="text-xs px-3 py-1.5 rounded-lg bg-white/10 text-white hover:bg-white/15 transition-colors shrink-0"
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
       <StatsGrid
         totalApplications={stats?.total_applications ?? 0}

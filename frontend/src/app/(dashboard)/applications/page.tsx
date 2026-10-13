@@ -29,24 +29,30 @@ export default function ApplicationsPage() {
   const [filter, setFilter] = useState("");
   const [loading, setLoading] = useState(true);
   const [acting, setActing] = useState<number | null>(null);
+  const [pageError, setPageError] = useState("");
+
+  const visible = filter ? applications.filter((a) => a.status === filter) : applications;
 
   useEffect(() => {
     async function load() {
       setLoading(true);
+      setPageError("");
       try {
-        const data = await getApplications(filter || undefined);
+        const data = await getApplications();
         setApplications(data);
-      } catch {
+      } catch (err: any) {
         setApplications([]);
+        setPageError(err.message || "Failed to load applications");
       } finally {
         setLoading(false);
       }
     }
     load();
-  }, [filter]);
+  }, []);
 
   const handleAction = async (appId: number, action: string) => {
     setActing(appId);
+    setPageError("");
     try {
       let updated: Application;
       if (action === "approve") {
@@ -60,7 +66,7 @@ export default function ApplicationsPage() {
         prev.map((a) => (a.id === appId ? { ...a, status: updated.status } : a))
       );
     } catch (err: any) {
-      alert(err.message || `Failed to ${action}`);
+      setPageError(err.message || `Failed to ${action}`);
     } finally {
       setActing(null);
     }
@@ -70,8 +76,12 @@ export default function ApplicationsPage() {
     <div className="space-y-6 animate-fade-in">
       <div>
         <h1 className="text-2xl font-bold text-white">Applications</h1>
-        <p className="text-white/40 text-sm">{applications.length} applications</p>
+        <p className="text-white/40 text-sm">
+          {filter ? `${visible.length} of ${applications.length} applications` : `${applications.length} applications`}
+        </p>
       </div>
+
+      {pageError && <p className="text-red-400 text-sm">{pageError}</p>}
 
       {/* Status filters */}
       <div className="flex flex-wrap gap-2">
@@ -96,15 +106,19 @@ export default function ApplicationsPage() {
             <div key={i} className="glass p-5 h-32 shimmer rounded-glass" />
           ))}
         </div>
-      ) : applications.length === 0 ? (
+      ) : visible.length === 0 ? (
         <EmptyState
           icon={<FileText size={40} />}
-          title="No applications"
-          description="Use Track application on a job to create a progress record"
+          title={filter ? "No applications with this status" : "No applications"}
+          description={
+            filter
+              ? "Try a different status filter"
+              : "Use Track application on a job to create a progress record"
+          }
         />
       ) : (
         <div className="space-y-3">
-          {applications.map((app) => (
+          {visible.map((app) => (
             <div key={app.id}>
             <ApplicationCard
               application={app}
