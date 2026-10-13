@@ -110,6 +110,7 @@ export default function JobCard({ job, onApply, onSave, onIgnore, saved, hideSco
           {onSave && !saved && (
             <button
               onClick={() => onSave(job.id)}
+              aria-label={`Save job ${job.title}`}
               className="text-xs px-2 py-1.5 rounded-lg bg-white/8 text-white/60 hover:bg-accent-blue/20 hover:text-white transition-colors flex items-center gap-1"
               title="Save job"
             >
@@ -119,7 +120,8 @@ export default function JobCard({ job, onApply, onSave, onIgnore, saved, hideSco
           {onIgnore && (
             <button
               onClick={() => onIgnore(job.id)}
-              className="text-xs px-2 py-1.5 rounded-lg bg-white/8 text-white/40 hover:bg-accent-red/20 hover:text-accent-red transition-colors opacity-0 group-hover:opacity-100"
+              aria-label={`Ignore job ${job.title}`}
+              className="text-xs px-2 py-1.5 rounded-lg bg-white/8 text-white/40 hover:bg-accent-red/20 hover:text-accent-red transition-colors opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
               title="Ignore job"
             >
               <X size={12} />

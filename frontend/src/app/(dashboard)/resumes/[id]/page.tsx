@@ -84,7 +84,7 @@ export default function ResumeDetailPage() {
   };
 
   if (invalidId) {
-    return <p className="text-red-400 text-sm">Invalid resume id.</p>;
+    return <p className="text-accent-red text-sm">Invalid resume id.</p>;
   }
 
   if (!resume && !error) {
@@ -99,7 +99,7 @@ export default function ResumeDetailPage() {
         {resume?.label || resume?.original_filename || `Resume ${id}`}
       </h2>
 
-      {error && <p className="text-red-400 text-sm mb-4">{error}</p>}
+      {error && <p role="alert" className="text-accent-red text-sm mb-4">{error}</p>}
       {info && <p className="text-accent-green text-sm mb-4">{info}</p>}
 
       <div className="glass p-6 mb-6">

@@ -86,7 +86,7 @@ export default function SearchMetricsCard() {
                   ? "text-accent-green"
                   : metrics.source_health.overall.rate_pct >= 50
                     ? "text-accent-amber"
-                    : "text-red-400"
+                    : "text-accent-red"
               }`}>
                 {metrics.source_health.overall.rate_pct}%
               </span>

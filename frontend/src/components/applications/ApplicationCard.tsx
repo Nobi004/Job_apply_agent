@@ -126,7 +126,7 @@ export default function ApplicationCard({
               variant="ghost"
               onClick={() => onAction(application.id, "reject")}
               disabled={acting}
-              className="text-red-400"
+              className="text-accent-red"
             >
               <XCircle size={14} />
               Reject

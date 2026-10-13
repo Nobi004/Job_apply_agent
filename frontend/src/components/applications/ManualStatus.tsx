@@ -38,10 +38,10 @@ export default function ManualStatus({ application, onChange }: {
   }
   return <div className="space-y-2 pt-3">
     <p className="text-xs text-white/50">Track progress manually. Apply directly with the employer; this control never sends an application.</p>
-    {options.length > 0 && <select aria-label="Update tracking status" value="" disabled={saving} onChange={(e) => update(e.target.value)} className="bg-white/5 text-white text-sm border border-white/10 rounded-lg p-2">
+    {options.length > 0 && <select aria-label="Update tracking status" value="" disabled={saving} onChange={(e) => update(e.target.value)} className="bg-white/5 text-white text-sm border border-white/10 rounded-lg p-2 focus:outline-none focus:border-accent-blue/50 disabled:opacity-50 [&>option]:bg-zinc-900">
       <option value="">{saving ? "Saving..." : "Update tracking status"}</option>
       {options.map((status) => <option key={status} value={status}>{status.replaceAll("_", " ")}</option>)}
     </select>}
-    {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
+    {error && <p role="alert" className="text-sm text-accent-red">{error}</p>}
   </div>;
 }

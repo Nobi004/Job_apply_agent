@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import GlassButton from "@/components/ui/GlassButton";
 import GlassInput from "@/components/ui/GlassInput";
 import GlassBadge from "@/components/ui/GlassBadge";
+import EmptyState from "@/components/ui/EmptyState";
 import {
   getSearchSettings,
   updateSearchSettings,
@@ -115,10 +116,11 @@ export default function SearchSettingsPage() {
             <div>
               <label className="block text-xs text-white/50 mb-1.5">Frequency</label>
               <select
+                aria-label="Search frequency"
                 value={settings.frequency}
                 disabled={freeMode}
                 onChange={(e) => setSettings({ ...settings, frequency: e.target.value })}
-                className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-white text-sm focus:outline-none"
+                className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-white text-sm focus:outline-none focus:border-accent-blue/50 disabled:opacity-50 [&>option]:bg-zinc-900"
               >
                 {freeMode && <option value="manual">On demand (free)</option>}
                 <option value="daily">Daily</option>
@@ -128,6 +130,7 @@ export default function SearchSettingsPage() {
             <div>
               <label className="block text-xs text-white/50 mb-1.5">Preferred Hour</label>
               <GlassInput
+                aria-label="Preferred hour"
                 type="number"
                 disabled={freeMode}
                 min={0}
@@ -139,6 +142,7 @@ export default function SearchSettingsPage() {
             <div>
               <label className="block text-xs text-white/50 mb-1.5">Timezone</label>
               <GlassInput
+                aria-label="Timezone"
                 value={settings.timezone}
                 disabled={freeMode}
                 onChange={(e) => setSettings({ ...settings, timezone: e.target.value })}
@@ -150,6 +154,7 @@ export default function SearchSettingsPage() {
             <div>
               <label className="block text-xs text-white/50 mb-1.5">Keywords (comma-separated)</label>
               <GlassInput
+                aria-label="Keywords, comma-separated"
                 value={settings.keywords}
                 onChange={(e) => setSettings({ ...settings, keywords: e.target.value })}
                 placeholder="AI Engineer, ML Engineer..."
@@ -158,6 +163,7 @@ export default function SearchSettingsPage() {
             <div>
               <label className="block text-xs text-white/50 mb-1.5">Min Match Score</label>
               <GlassInput
+                aria-label="Minimum match score"
                 type="number"
                 min={0}
                 max={100}
@@ -168,6 +174,7 @@ export default function SearchSettingsPage() {
             <div>
               <label className="block text-xs text-white/50 mb-1.5">Max Results per Search</label>
               <GlassInput
+                aria-label="Maximum results per search"
                 type="number"
                 min={1}
                 max={50}
@@ -196,13 +203,13 @@ export default function SearchSettingsPage() {
           </div>
 
           {searchResult && (
-            <p className={`text-sm ${searchResult.includes("failed") ? "text-accent-red" : "text-accent-green"}`}>
+            <p role="status" className={`text-sm ${searchResult.includes("failed") ? "text-accent-red" : "text-accent-green"}`}>
               {searchResult}
             </p>
           )}
 
           {/* Schedule Info */}
-          <div className="flex gap-6 text-sm">
+          <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
             <div>
               <span className="text-white/40">Last run: </span>
               <span className="text-white/70">{formatTime(settings.last_run_at)}</span>
@@ -258,27 +265,27 @@ export default function SearchSettingsPage() {
       <div className="glass p-6">
         <h2 className="text-lg font-semibold text-white mb-4">Recent Runs</h2>
         {runs.length === 0 ? (
-          <p className="text-sm text-white/30">No search runs yet. Click &quot;Search Now&quot; to start.</p>
+          <EmptyState icon={<Clock size={32} />} title="No search runs yet" description='Click "Search Now" to start your first search' />
         ) : (
           <div className="space-y-2">
             {runs.map((run) => (
-              <div key={run.id} className="flex items-center justify-between p-3 bg-white/5 rounded-lg">
-                <div className="flex items-center gap-3">
+              <div key={run.id} className="flex flex-wrap items-center justify-between gap-2 p-3 bg-white/5 rounded-lg">
+                <div className="flex items-center gap-3 min-w-0">
                   {run.status === "completed" ? (
-                    <CheckCircle size={16} className="text-accent-green" />
+                    <CheckCircle size={16} className="text-accent-green shrink-0" />
                   ) : run.status === "failed" ? (
-                    <XCircle size={16} className="text-accent-red" />
+                    <XCircle size={16} className="text-accent-red shrink-0" />
                   ) : (
-                    <Loader size={16} className="text-accent-amber animate-spin" />
+                    <Loader size={16} className="text-accent-amber animate-spin shrink-0" />
                   )}
-                  <div>
+                  <div className="min-w-0">
                     <span className="text-sm text-white/80">{formatTime(run.started_at)}</span>
                     <span className="text-xs text-white/40 ml-2">({formatDuration(run.duration_ms)})</span>
                   </div>
                 </div>
                 <div className="flex items-center gap-4 text-xs text-white/50">
-                  <span>{run.jobs_discovered} found</span>
-                  <span>{run.jobs_matched} matched</span>
+                  <span className="hidden sm:inline">{run.jobs_discovered} found</span>
+                  <span className="hidden sm:inline">{run.jobs_matched} matched</span>
                   <GlassBadge variant={run.status === "completed" ? "success" : run.status === "failed" ? "danger" : "warning"}>
                     {run.status}
                   </GlassBadge>

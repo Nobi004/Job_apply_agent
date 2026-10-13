@@ -230,7 +230,7 @@ export default function ApplicationDetailPage() {
               variant="ghost"
               onClick={() => handleAction("reject")}
               disabled={acting !== null}
-              className="text-red-400"
+              className="text-accent-red"
             >
               <XCircle size={16} />
               {acting === "reject" ? "Rejecting..." : "Reject"}

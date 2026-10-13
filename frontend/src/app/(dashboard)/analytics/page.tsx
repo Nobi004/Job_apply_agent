@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import GlassBadge from "@/components/ui/GlassBadge";
+import EmptyState from "@/components/ui/EmptyState";
 import {
   getLifecycleSummary,
   getConversionFunnel,
@@ -195,7 +196,7 @@ export default function AnalyticsPage() {
               />
             </div>
           ) : (
-            <p className="text-sm text-white/30 italic">No funnel data</p>
+            <EmptyState icon={<TrendingUp size={32} />} title="No funnel data" description="Apply to jobs to build your conversion funnel" />
           )}
         </div>
 
@@ -214,7 +215,7 @@ export default function AnalyticsPage() {
               ))}
             </div>
           ) : (
-            <p className="text-sm text-white/30 italic">No status data</p>
+            <EmptyState icon={<Users size={32} />} title="No status data" description="Application statuses will appear here once you start tracking" />
           )}
         </div>
 
@@ -271,7 +272,7 @@ export default function AnalyticsPage() {
               )}
             </div>
           ) : (
-            <p className="text-sm text-white/30 italic">No feedback yet</p>
+            <EmptyState icon={<Target size={32} />} title="No feedback yet" description="Rate job matches to see your feedback summary" />
           )}
         </div>
       </div>
@@ -298,7 +299,7 @@ export default function AnalyticsPage() {
               <p className="text-xs text-white/40">Offers</p>
             </div>
             <div className="p-3 bg-white/5 rounded-lg text-center">
-              <p className="text-xl font-bold text-red-400">{analytics.rejected}</p>
+              <p className="text-xl font-bold text-accent-red">{analytics.rejected}</p>
               <p className="text-xs text-white/40">Rejected</p>
             </div>
           </div>
