@@ -103,6 +103,12 @@ body {
   100% { background-position: -200% 0; }
 }
 
+/* Visible keyboard focus fallback for custom controls */
+:focus-visible {
+  outline: 2px solid rgba(96, 165, 250, 0.6);
+  outline-offset: 2px;
+}
+
 @keyframes fade-in {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }

@@ -36,7 +36,7 @@ function ScoreRing({ score }: { score: number }) {
       ? "stroke-accent-green"
       : score >= 40
         ? "stroke-accent-amber"
-        : "stroke-red-400";
+        : "stroke-accent-red";
   return (
     <div className="relative inline-flex items-center justify-center">
       <svg width="88" height="88">
@@ -303,8 +303,8 @@ export default function ResumePage() {
                     Refresh
                   </button>
                 </div>
-                {libraryError && <p className="text-red-400 text-xs">{libraryError}</p>}
-                {pullNotice && <p className="text-accent-green text-xs">{pullNotice}</p>}
+                {libraryError && <p role="alert" className="text-accent-red text-xs">{libraryError}</p>}
+                {pullNotice && <p role="status" className="text-accent-green text-xs">{pullNotice}</p>}
                 {!libraryLoading && library.length === 0 && !libraryError && (
                   <p className="text-white/30 text-xs">
                     No resumes in Library yet — switch to Upload CV to add one.
@@ -321,6 +321,7 @@ export default function ResumePage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                   <input
                     type="text"
+                    aria-label="CV label"
                     placeholder="Label (e.g. Backend 2026)"
                     value={uploadLabel}
                     disabled={uploadBusy}
@@ -329,6 +330,7 @@ export default function ResumePage() {
                   />
                   <input
                     type="text"
+                    aria-label="CV target role"
                     placeholder="Target role (e.g. backend)"
                     value={uploadRole}
                     disabled={uploadBusy}
@@ -338,14 +340,15 @@ export default function ResumePage() {
                 </div>
                 <input
                   type="file"
+                  aria-label="CV file (PDF, DOCX, or TXT)"
                   accept=".pdf,.docx,.txt"
                   disabled={uploadBusy}
                   onChange={handleUploadAndPull}
                   className="block w-full text-xs text-white/60 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-white/10 file:text-white hover:file:bg-white/15 transition-colors disabled:opacity-50"
                 />
-                {uploadBusy && <p className="text-white/40 text-xs">Uploading and extracting text...</p>}
-                {libraryError && <p className="text-red-400 text-xs">{libraryError}</p>}
-                {pullNotice && <p className="text-accent-green text-xs">{pullNotice}</p>}
+                {uploadBusy && <p role="status" className="text-white/40 text-xs">Uploading and extracting text...</p>}
+                {libraryError && <p role="alert" className="text-accent-red text-xs">{libraryError}</p>}
+                {pullNotice && <p role="status" className="text-accent-green text-xs">{pullNotice}</p>}
               </div>
             )}
 
@@ -393,7 +396,7 @@ export default function ResumePage() {
                 className="w-full h-28 px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white placeholder-white/20 focus:outline-none focus:border-accent-blue/50 transition-colors resize-none text-sm"
               />
             </div>
-            {scanError && <p className="text-red-400 text-sm">{scanError}</p>}
+            {scanError && <p role="alert" className="text-accent-red text-sm">{scanError}</p>}
             <GlassButton
               onClick={handleScan}
               disabled={scanLoading || !resumeText.trim()}
@@ -444,7 +447,7 @@ export default function ResumePage() {
                 </div>
                 <div>
                   <h4 className="text-sm font-medium text-white/60 mb-2 flex items-center gap-1">
-                    <XCircle size={14} className="text-red-400" />
+                    <XCircle size={14} className="text-accent-red" />
                     Missing Keywords ({scanResult.keywords.missing.length})
                   </h4>
                   <div className="flex flex-wrap gap-1.5">
@@ -532,7 +535,7 @@ export default function ResumePage() {
                 className="w-full h-32 px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white placeholder-white/20 focus:outline-none focus:border-accent-blue/50 transition-colors resize-none text-sm"
               />
             </div>
-            {gapError && <p className="text-red-400 text-sm">{gapError}</p>}
+            {gapError && <p role="alert" className="text-accent-red text-sm">{gapError}</p>}
             <GlassButton
               onClick={handleGap}
               disabled={gapLoading || !skills.trim() || !gapJobDesc.trim()}
@@ -559,8 +562,8 @@ export default function ResumePage() {
                     ))}
                   </div>
                 </div>
-                <div className="p-4 bg-red-400/10 rounded-lg border border-red-400/20">
-                  <h4 className="text-sm font-medium text-red-400 mb-2">
+                <div className="p-4 bg-accent-red/10 rounded-lg border border-accent-red/20">
+                  <h4 className="text-sm font-medium text-accent-red mb-2">
                     Missing ({gapResult.missing.length})
                   </h4>
                   <div className="flex flex-wrap gap-1.5">

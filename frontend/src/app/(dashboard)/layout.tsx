@@ -77,9 +77,9 @@ export default function DashboardLayout({
         {/* Top bar */}
         <header className="glass-sm sticky top-0 z-20 px-4 sm:px-8 py-4 flex items-center justify-between">
           <div className="ml-10 lg:ml-0">
-            <h2 className="text-lg font-semibold text-white">
+            <p className="text-lg font-semibold text-white">
               Welcome, {user.full_name || user.username}
-            </h2>
+            </p>
             <p className="text-xs text-white/40">{user.email}</p>
           </div>
 

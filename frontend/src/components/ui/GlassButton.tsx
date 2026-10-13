@@ -40,15 +40,17 @@ export default function GlassButton({
         backdrop-blur-sm transition-all duration-200
         font-medium cursor-pointer
         disabled:opacity-50 disabled:cursor-not-allowed
+        focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue/60
         ${variantStyles[variant]}
         ${sizeStyles[size]}
         ${className}
       `}
       disabled={disabled || loading}
+      aria-busy={loading || undefined}
       {...props}
     >
       {loading && (
-        <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+        <div aria-hidden="true" className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
       )}
       {children}
     </button>

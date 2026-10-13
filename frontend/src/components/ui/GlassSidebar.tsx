@@ -60,7 +60,7 @@ export default function GlassSidebar({ onLogout }: GlassSidebarProps) {
         {navItems.map((item) => {
           const isActive =
             pathname === item.href ||
-            (item.href !== "/career-home" && pathname.startsWith(item.href));
+            (item.href !== "/" && pathname.startsWith(`${item.href}/`));
           return (
             <Link
               key={item.href}

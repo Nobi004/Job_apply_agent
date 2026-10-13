@@ -338,9 +338,10 @@ export default function SettingsPage() {
                 <div>
                   <label className="block text-xs text-white/50 mb-1.5">Digest Frequency</label>
                   <select
+                    aria-label="Digest frequency"
                     value={prefsDraft.digest_frequency}
                     onChange={(e) => setPrefsDraft((p) => p ? { ...p, digest_frequency: e.target.value } : p)}
-                    className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-white text-sm focus:outline-none"
+                    className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-white text-sm focus:outline-none focus:border-accent-blue/50 [&>option]:bg-zinc-900"
                   >
                     <option value="realtime">Real-time</option>
                     <option value="daily">Daily</option>
@@ -349,7 +350,7 @@ export default function SettingsPage() {
                 </div>
 
                 {/* Notify toggles */}
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {[
                     { key: "notify_new_jobs" as const, label: "New Jobs" },
                     { key: "notify_applications" as const, label: "Applications" },
@@ -364,7 +365,7 @@ export default function SettingsPage() {
                           onChange={(e) => setPrefsDraft((p) => p ? { ...p, [item.key]: e.target.checked } : p)}
                           className="sr-only peer"
                         />
-                        <div className="w-10 h-5 bg-white/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white/40 after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-accent-blue/50 peer-checked:after:bg-white" />
+                        <div className="w-10 h-5 bg-white/10 peer-focus-visible:ring-2 peer-focus-visible:ring-accent-blue/60 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white/40 after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-accent-blue/50 peer-checked:after:bg-white" />
                       </label>
                       <span className="text-sm text-white/60">{item.label}</span>
                     </div>
@@ -428,7 +429,7 @@ export default function SettingsPage() {
                   </div>
                 )}
                 {sub.plan !== "free" && (
-                  <GlassButton variant="ghost" onClick={handleCancel} disabled={subAction === "cancel"} className="text-red-400">
+                  <GlassButton variant="ghost" onClick={handleCancel} disabled={subAction === "cancel"} className="text-accent-red">
                     {subAction === "cancel" ? "Cancelling..." : "Cancel Subscription"}
                   </GlassButton>
                 )}

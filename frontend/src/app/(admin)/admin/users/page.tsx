@@ -16,7 +16,8 @@ export default function AdminUsersPage() {
     <div>
       <h1 className="text-xl font-bold text-white mb-4">User directory (masked)</h1>
       {error && <p className="text-sm text-red-400">{error}</p>}
-      <table className="w-full text-sm text-white/80">
+      <div className="overflow-x-auto">
+      <table className="w-full min-w-[480px] text-sm text-white/80">
         <thead><tr className="text-left text-white/40"><th>ID</th><th>Username</th><th>Email</th><th>Active</th></tr></thead>
         <tbody>
           {items.map((u) => (
@@ -29,6 +30,7 @@ export default function AdminUsersPage() {
           ))}
         </tbody>
       </table>
+      </div>
     </div>
   );
 }

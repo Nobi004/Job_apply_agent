@@ -202,22 +202,22 @@ export default function OutreachPage() {
 
           {showAddContact && (
             <div className="glass p-4 space-y-3">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs text-white/50 mb-1">Name *</label>
-                  <GlassInput value={newContact.name} onChange={(e) => setNewContact((p) => ({ ...p, name: e.target.value }))} placeholder="John Smith" />
+                  <GlassInput aria-label="Contact name" value={newContact.name} onChange={(e) => setNewContact((p) => ({ ...p, name: e.target.value }))} placeholder="John Smith" />
                 </div>
                 <div>
                   <label className="block text-xs text-white/50 mb-1">Role</label>
-                  <GlassInput value={newContact.role} onChange={(e) => setNewContact((p) => ({ ...p, role: e.target.value }))} placeholder="Software Engineer" />
+                  <GlassInput aria-label="Contact role" value={newContact.role} onChange={(e) => setNewContact((p) => ({ ...p, role: e.target.value }))} placeholder="Software Engineer" />
                 </div>
                 <div>
                   <label className="block text-xs text-white/50 mb-1">Company</label>
-                  <GlassInput value={newContact.company_name} onChange={(e) => setNewContact((p) => ({ ...p, company_name: e.target.value }))} placeholder="Google" />
+                  <GlassInput aria-label="Contact company" value={newContact.company_name} onChange={(e) => setNewContact((p) => ({ ...p, company_name: e.target.value }))} placeholder="Google" />
                 </div>
                 <div>
                   <label className="block text-xs text-white/50 mb-1">Email</label>
-                  <GlassInput value={newContact.email} onChange={(e) => setNewContact((p) => ({ ...p, email: e.target.value }))} placeholder="john@example.com" />
+                  <GlassInput aria-label="Contact email" value={newContact.email} onChange={(e) => setNewContact((p) => ({ ...p, email: e.target.value }))} placeholder="john@example.com" />
                 </div>
               </div>
               <GlassButton onClick={handleAddContact} className="bg-gradient-to-r from-accent-blue to-accent-purple text-white">
@@ -233,8 +233,8 @@ export default function OutreachPage() {
           ) : contacts.length === 0 ? (
             <EmptyState icon={<Users size={32} />} title="No contacts" description="Add networking contacts to track your outreach" />
           ) : (
-            <div className="glass overflow-hidden">
-              <table className="w-full">
+            <div className="glass overflow-x-auto">
+              <table className="w-full min-w-[560px]">
                 <thead>
                   <tr className="border-b border-white/5">
                     <th className="text-left text-xs text-white/40 px-4 py-3 font-medium">Name</th>
@@ -252,7 +252,7 @@ export default function OutreachPage() {
                       <td className="px-4 py-3 text-sm text-white/50">{c.company_name || "—"}</td>
                       <td className="px-4 py-3 text-sm text-white/40">{c.email || "—"}</td>
                       <td className="px-4 py-3 text-right">
-                        <button onClick={() => handleDeleteContact(c.id)} className="text-white/20 hover:text-red-400 transition-colors">
+                        <button onClick={() => handleDeleteContact(c.id)} aria-label={`Delete contact ${c.name}`} className="text-white/20 hover:text-accent-red transition-colors">
                           <Trash2 size={14} />
                         </button>
                       </td>
@@ -279,13 +279,13 @@ export default function OutreachPage() {
 
           {showAddFollowup && (
             <div className="glass p-4 space-y-3">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs text-white/50 mb-1">Contact Name *</label>
                   <select aria-label="Follow-up contact" value={newFollowup.contact_id} onChange={(e) => {
                     const contact = contacts.find((item) => item.id === Number(e.target.value));
                     setNewFollowup((p) => ({ ...p, contact_id: contact?.id ?? 0, contact_name: contact?.name ?? "", company: contact?.company_name ?? "" }));
-                  }} className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-white text-sm">
+                  }} className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-white text-sm focus:outline-none focus:border-accent-blue/50 [&>option]:bg-zinc-900">
                     <option value={0}>Select a saved contact</option>
                     {contacts.map((contact) => <option key={contact.id} value={contact.id}>{contact.name}</option>)}
                   </select>
@@ -293,18 +293,19 @@ export default function OutreachPage() {
                 </div>
                 <div>
                   <label className="block text-xs text-white/50 mb-1">Company</label>
-                  <GlassInput value={newFollowup.company} onChange={(e) => setNewFollowup((p) => ({ ...p, company: e.target.value }))} placeholder="Google" />
+                  <GlassInput aria-label="Follow-up company" value={newFollowup.company} onChange={(e) => setNewFollowup((p) => ({ ...p, company: e.target.value }))} placeholder="Google" />
                 </div>
                 <div>
                   <label className="block text-xs text-white/50 mb-1">Job Title</label>
-                  <GlassInput value={newFollowup.job_title} onChange={(e) => setNewFollowup((p) => ({ ...p, job_title: e.target.value }))} placeholder="SWE role" />
+                  <GlassInput aria-label="Follow-up job title" value={newFollowup.job_title} onChange={(e) => setNewFollowup((p) => ({ ...p, job_title: e.target.value }))} placeholder="SWE role" />
                 </div>
                 <div>
                   <label className="block text-xs text-white/50 mb-1">Priority</label>
                   <select
+                    aria-label="Follow-up priority"
                     value={newFollowup.priority}
                     onChange={(e) => setNewFollowup((p) => ({ ...p, priority: e.target.value }))}
-                    className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-white text-sm focus:outline-none"
+                    className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-white text-sm focus:outline-none focus:border-accent-blue/50 [&>option]:bg-zinc-900"
                   >
                     <option value="low">Low</option>
                     <option value="medium">Medium</option>
@@ -353,14 +354,14 @@ export default function OutreachPage() {
         <div className="space-y-6">
           <div className="glass p-6 space-y-4">
             <h2 className="text-lg font-semibold text-white">Generate Interview Prep</h2>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs text-white/50 mb-1">Company *</label>
-                <GlassInput value={prepCompany} onChange={(e) => setPrepCompany(e.target.value)} placeholder="Google" />
+                <GlassInput aria-label="Interview prep company" value={prepCompany} onChange={(e) => setPrepCompany(e.target.value)} placeholder="Google" />
               </div>
               <div>
                 <label className="block text-xs text-white/50 mb-1">Role *</label>
-                <GlassInput value={prepRole} onChange={(e) => setPrepRole(e.target.value)} placeholder="Software Engineer" />
+                <GlassInput aria-label="Interview prep role" value={prepRole} onChange={(e) => setPrepRole(e.target.value)} placeholder="Software Engineer" />
               </div>
             </div>
             <GlassButton

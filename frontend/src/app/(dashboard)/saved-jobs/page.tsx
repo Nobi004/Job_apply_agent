@@ -89,7 +89,8 @@ export default function SavedJobsPage() {
               />
               <button
                 onClick={() => handleUnsave(job.id)}
-                className="absolute top-3 right-3 p-1.5 rounded-lg bg-white/10 opacity-0 group-hover:opacity-100 transition-opacity hover:bg-accent-red/20"
+                aria-label={`Remove ${job.title} from saved jobs`}
+                className="absolute top-3 right-3 p-1.5 rounded-lg bg-white/10 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity hover:bg-accent-red/20"
                 title="Remove from saved"
               >
                 <X size={14} className="text-white/60" />

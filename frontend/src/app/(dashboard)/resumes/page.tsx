@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import EmptyState from "@/components/ui/EmptyState";
 import {
   listResumes,
   uploadResume,
@@ -9,6 +10,7 @@ import {
   setPrimaryResume,
   ResumeItem,
 } from "@/lib/api";
+import { FileText } from "lucide-react";
 
 export default function ResumesPage() {
   const [resumes, setResumes] = useState<ResumeItem[]>([]);
@@ -83,13 +85,14 @@ export default function ResumesPage() {
 
   return (
     <>
-      <h2 className="text-xl font-semibold text-white mb-6">Resume library</h2>
+      <h1 className="text-xl font-semibold text-white mb-6">Resume library</h1>
 
       <div className="glass p-6 mb-6 space-y-4">
-        <h3 className="text-sm font-semibold text-white/70">Upload a resume (PDF, DOCX, TXT — max 10 MB)</h3>
+        <h2 className="text-sm font-semibold text-white/70">Upload a resume (PDF, DOCX, TXT — max 10 MB)</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <input
             type="text"
+            aria-label="Resume label"
             placeholder="Label (e.g. Backend 2026)"
             value={label}
             onChange={(e) => setLabel(e.target.value)}
@@ -97,6 +100,7 @@ export default function ResumesPage() {
           />
           <input
             type="text"
+            aria-label="Target role"
             placeholder="Target role (e.g. backend)"
             value={roleTag}
             onChange={(e) => setRoleTag(e.target.value)}
@@ -105,12 +109,14 @@ export default function ResumesPage() {
         </div>
         <input
           type="file"
+          aria-label="Resume file (PDF, DOCX, or TXT)"
           accept=".pdf,.docx,.txt"
           disabled={busy}
           onChange={handleFile}
-          className="block w-full text-sm text-white/60 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-white/10 file:text-white hover:file:bg-white/15 transition-colors"
+          className="block w-full text-sm text-white/60 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-white/10 file:text-white hover:file:bg-white/15 transition-colors disabled:opacity-50"
         />
-        {error && <p className="text-red-400 text-sm">{error}</p>}
+        {busy && <p role="status" className="text-white/40 text-sm">Uploading and extracting text...</p>}
+        {error && <p role="alert" className="text-accent-red text-sm">{error}</p>}
       </div>
 
       <div className="space-y-3">
@@ -148,15 +154,16 @@ export default function ResumesPage() {
               <button
                 onClick={() => handleDelete(r.id)}
                 disabled={pendingId !== null}
-                className="text-xs px-3 py-1.5 rounded-lg bg-white/5 text-red-400 hover:bg-white/10 transition-colors disabled:opacity-50"
+                aria-label={`Delete ${r.label || r.original_filename || `Resume ${r.id}`}`}
+                className="text-xs px-3 py-1.5 rounded-lg bg-white/5 text-accent-red hover:bg-white/10 transition-colors disabled:opacity-50"
               >
                 {pendingId === r.id ? "Deleting..." : "Delete"}
               </button>
             </div>
           </div>
         ))}
-        {!listLoading && resumes.length === 0 && (
-          <p className="text-white/30 text-sm">No resumes yet — upload your first above.</p>
+        {!listLoading && resumes.length === 0 && !error && (
+          <EmptyState icon={<FileText size={32} />} title="No resumes yet" description="Upload your first resume above to build your library" />
         )}
       </div>
     </>
