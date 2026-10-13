@@ -29,12 +29,18 @@ const stageTextColors: Record<string, string> = {
 
 export default function PipelineFunnel({ stages }: PipelineFunnelProps) {
   const maxCount = Math.max(...stages.map((s) => s.count), 1);
+  const isEmpty = stages.length === 0 || stages.every((s) => s.count === 0);
 
   return (
     <GlassCard>
       <h3 className="text-sm font-semibold text-white/80 mb-4">
         Application Pipeline
       </h3>
+      {isEmpty ? (
+        <p className="text-sm text-white/30">
+          No pipeline activity yet — track an application from a job to see your funnel here.
+        </p>
+      ) : (
       <div className="space-y-3">
         {stages.map((stage) => {
           const width = Math.max((stage.count / maxCount) * 100, 8);
@@ -60,6 +66,7 @@ export default function PipelineFunnel({ stages }: PipelineFunnelProps) {
           );
         })}
       </div>
+      )}
     </GlassCard>
   );
 }

@@ -14,19 +14,22 @@ export default function JobsPage() {
   const [loading, setLoading] = useState(true);
   const [applying, setApplying] = useState<number | null>(null);
   const [savedIds, setSavedIds] = useState<Set<number>>(new Set());
+  const [pageError, setPageError] = useState("");
   const limit = 12;
   const totalPages = Math.ceil(total / limit);
 
   useEffect(() => {
     async function load() {
       setLoading(true);
+      setPageError("");
       try {
         const [res, bookmarks] = await Promise.all([getJobs(page, limit), getSavedJobs(500)]);
         setSavedIds(new Set(bookmarks.map((item) => item.id)));
         setJobs(res.items);
         setTotal(res.total);
-      } catch {
+      } catch (err: any) {
         setJobs([]);
+        setPageError(err.message || "Failed to load jobs");
       } finally {
         setLoading(false);
       }
@@ -36,13 +39,14 @@ export default function JobsPage() {
 
   const handleApply = async (jobId: number) => {
     setApplying(jobId);
+    setPageError("");
     try {
       await createApplication(jobId);
       setJobs((prev) =>
         prev.map((j) => (j.id === jobId ? { ...j, applied: true } : j))
       );
     } catch (err: any) {
-      alert(err.message || "Failed to create application");
+      setPageError(err.message || "Failed to create application");
     } finally {
       setApplying(null);
     }
@@ -53,17 +57,22 @@ export default function JobsPage() {
       await saveJobAction(jobId);
       setSavedIds((prev) => new Set(prev).add(jobId));
     } catch (err: any) {
-      alert(err.message || "Failed to save job");
+      setPageError(err.message || "Failed to save job");
     }
   };
 
   const handleIgnore = async (jobId: number) => {
+    setPageError("");
     try {
       await ignoreJobAction(jobId);
-      setJobs((prev) => prev.filter((j) => j.id !== jobId));
+      const remaining = jobs.filter((j) => j.id !== jobId);
+      setJobs(remaining);
       setTotal((prev) => prev - 1);
+      if (remaining.length === 0 && page > 1) {
+        setPage((p) => p - 1);
+      }
     } catch (err: any) {
-      alert(err.message || "Failed to ignore job");
+      setPageError(err.message || "Failed to ignore job");
     }
   };
 
@@ -75,6 +84,8 @@ export default function JobsPage() {
           <p className="text-white/40 text-sm">{total} jobs found</p>
         </div>
       </div>
+
+      {pageError && <p className="text-red-400 text-sm">{pageError}</p>}
 
       {loading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -95,7 +106,8 @@ export default function JobsPage() {
               <JobCard
                 key={job.id}
                 job={job}
-                onApply={applying === null ? handleApply : undefined}
+                onApply={handleApply}
+                applying={applying === job.id}
                 onSave={handleSave}
                 onIgnore={handleIgnore}
                 saved={savedIds.has(job.id)}

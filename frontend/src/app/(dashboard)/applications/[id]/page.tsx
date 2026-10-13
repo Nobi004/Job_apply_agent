@@ -53,6 +53,7 @@ export default function ApplicationDetailPage() {
   const [generatingCover, setGeneratingCover] = useState(false);
   const [resumeReady, setResumeReady] = useState(false);
   const [coverReady, setCoverReady] = useState(false);
+  const [pageError, setPageError] = useState("");
   const [resumes, setResumes] = useState<ResumeItem[]>([]);
   const [selectedResumeId, setSelectedResumeId] = useState<number | null>(null);
 
@@ -83,6 +84,7 @@ export default function ApplicationDetailPage() {
   const handleAction = async (action: string) => {
     if (!app) return;
     setActing(action);
+    setPageError("");
     try {
       let updated: Application;
       if (action === "approve") updated = await approveApplication(app.id);
@@ -90,7 +92,7 @@ export default function ApplicationDetailPage() {
       else updated = await rejectApplication(app.id);
       setApp((prev) => (prev ? { ...prev, status: updated.status } : prev));
     } catch (err: any) {
-      alert(err.message || `Failed to ${action}`);
+      setPageError(err.message || `Failed to ${action}`);
     } finally {
       setActing(null);
     }
@@ -99,12 +101,13 @@ export default function ApplicationDetailPage() {
   const handleGenerateResume = async () => {
     if (!app) return;
     setGeneratingResume(true);
+    setPageError("");
     try {
       const updated = await generateResume(app.id, selectedResumeId ?? undefined);
       setApp((prev) => (prev ? { ...prev, resume_path: updated.resume_path } : prev));
       setResumeReady(!!updated.resume_path);
     } catch (err: any) {
-      alert(err.message || "Failed to generate resume");
+      setPageError(err.message || "Failed to generate resume");
     } finally {
       setGeneratingResume(false);
     }
@@ -113,12 +116,13 @@ export default function ApplicationDetailPage() {
   const handleGenerateCoverLetter = async () => {
     if (!app) return;
     setGeneratingCover(true);
+    setPageError("");
     try {
       const updated = await generateCoverLetter(app.id, "template", selectedResumeId ?? undefined);
       setApp((prev) => (prev ? { ...prev, cover_letter_path: updated.cover_letter_path } : prev));
       setCoverReady(!!updated.cover_letter_path);
     } catch (err: any) {
-      alert(err.message || "Failed to generate cover letter");
+      setPageError(err.message || "Failed to generate cover letter");
     } finally {
       setGeneratingCover(false);
     }
@@ -126,6 +130,7 @@ export default function ApplicationDetailPage() {
 
   const handleDownload = async (docType: "resume" | "cover_letter") => {
     if (!app) return;
+    setPageError("");
     try {
       const blob = await downloadDocument(app.id, docType);
       const url = URL.createObjectURL(blob);
@@ -137,7 +142,7 @@ export default function ApplicationDetailPage() {
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
     } catch (err: any) {
-      alert(err.message || "Failed to download document");
+      setPageError(err.message || "Failed to download document");
     }
   };
 
@@ -167,6 +172,8 @@ export default function ApplicationDetailPage() {
       <GlassButton variant="ghost" onClick={() => router.back()}>
         <ArrowLeft size={16} /> Back to Applications
       </GlassButton>
+
+      {pageError && <p className="text-red-400 text-sm">{pageError}</p>}
 
       {/* Header */}
       <div className="glass p-6">
@@ -273,7 +280,7 @@ export default function ApplicationDetailPage() {
           <div className="flex flex-wrap gap-2 mb-4">
             <GlassButton
               onClick={handleGenerateResume}
-              disabled={freeMode || generatingResume || resumeReady}
+              disabled={freeMode || generatingResume}
               variant="ghost"
               className="text-sm"
             >
@@ -287,12 +294,12 @@ export default function ApplicationDetailPage() {
               {generatingResume
                 ? "Generating..."
                 : resumeReady
-                  ? "Resume Ready"
+                  ? "Regenerate Resume"
                   : "Generate Resume"}
             </GlassButton>
             <GlassButton
               onClick={handleGenerateCoverLetter}
-              disabled={freeMode || generatingCover || coverReady}
+              disabled={freeMode || generatingCover}
               variant="ghost"
               className="text-sm"
             >
@@ -306,7 +313,7 @@ export default function ApplicationDetailPage() {
               {generatingCover
                 ? "Generating..."
                 : coverReady
-                  ? "Cover Letter Ready"
+                  ? "Regenerate Cover Letter"
                   : "Generate Cover Letter"}
             </GlassButton>
             {resumeReady && (
