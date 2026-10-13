@@ -13,6 +13,7 @@ import {
   ATSScanResult,
   SkillGapReport,
   ResumeItem,
+  ResumeText,
 } from "@/lib/api";
 import {
   FileText,
@@ -73,11 +74,13 @@ export default function ResumePage() {
   const [jobDesc, setJobDesc] = useState("");
   const [scanResult, setScanResult] = useState<ATSScanResult | null>(null);
   const [scanLoading, setScanLoading] = useState(false);
+  const [scanError, setScanError] = useState("");
 
   // CV source tabs: paste | library | upload
   const [sourceTab, setSourceTab] = useState<"paste" | "library" | "upload">("paste");
   const [library, setLibrary] = useState<ResumeItem[]>([]);
   const [libraryLoading, setLibraryLoading] = useState(false);
+  const [pullLoading, setPullLoading] = useState(false);
   const [libraryError, setLibraryError] = useState("");
   const [selectedResumeId, setSelectedResumeId] = useState<number | "">("");
   const [pullNotice, setPullNotice] = useState("");
@@ -104,29 +107,34 @@ export default function ResumePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sourceTab]);
 
-  const handlePullFromLibrary = async (id: number) => {
-    if (!id) return;
+  const handlePullFromLibrary = async (id: number): Promise<ResumeText | null> => {
+    if (!id) return null;
     setSelectedResumeId(id);
     setPullNotice("");
     setLibraryError("");
-    setLibraryLoading(true);
+    setPullLoading(true);
     try {
       const pulled = await getResumeText(id);
       setResumeText(pulled.text);
+      setScanResult(null);
+      setScanError("");
       setPullNotice(
         pulled.truncated
           ? `Pulled ${pulled.filename || `Resume ${id}`} (${pulled.char_count.toLocaleString()} chars, truncated to 20k). You can still edit below.`
           : `Pulled ${pulled.filename || `Resume ${id}`} (${pulled.char_count.toLocaleString()} chars). You can still edit below.`
       );
+      return pulled;
     } catch (err: any) {
       setLibraryError(err.message || "Could not pull resume text");
+      return null;
     } finally {
-      setLibraryLoading(false);
+      setPullLoading(false);
     }
   };
 
   const handleUploadAndPull = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const input = e.currentTarget;
+    const file = input.files?.[0];
     if (!file) return;
     setLibraryError("");
     setPullNotice("");
@@ -135,15 +143,17 @@ export default function ResumePage() {
       const created = await uploadResume(file, uploadLabel || file.name, uploadRole || "general");
       setUploadLabel("");
       setUploadRole("");
-      e.target.value = "";
       await refreshLibrary();
       setSelectedResumeId(created.id);
       setSourceTab("library");
-      await handlePullFromLibrary(created.id);
-      setPullNotice(`Saved “${created.label || created.original_filename || file.name}” to Library and loaded it for scanning.`);
+      const pulled = await handlePullFromLibrary(created.id);
+      if (!pulled?.truncated) {
+        setPullNotice(`Saved “${created.label || created.original_filename || file.name}” to Library and loaded it for scanning.`);
+      }
     } catch (err: any) {
       setLibraryError(err.message || "Upload failed (PDF, DOCX, TXT — max 10 MB)");
     } finally {
+      input.value = "";
       setUploadBusy(false);
     }
   };
@@ -153,10 +163,13 @@ export default function ResumePage() {
   const [gapJobDesc, setGapJobDesc] = useState("");
   const [gapResult, setGapResult] = useState<SkillGapReport | null>(null);
   const [gapLoading, setGapLoading] = useState(false);
+  const [gapError, setGapError] = useState("");
 
   const handleScan = async () => {
     if (!resumeText.trim()) return;
     setScanLoading(true);
+    setScanError("");
+    setScanResult(null);
     try {
       const result = await scanResume({
         resume_text: resumeText,
@@ -164,7 +177,7 @@ export default function ResumePage() {
       });
       setScanResult(result);
     } catch (err: any) {
-      alert(err.message || "Scan failed");
+      setScanError(err.message || "Scan failed");
     } finally {
       setScanLoading(false);
     }
@@ -173,6 +186,8 @@ export default function ResumePage() {
   const handleGap = async () => {
     if (!skills.trim() || !gapJobDesc.trim()) return;
     setGapLoading(true);
+    setGapError("");
+    setGapResult(null);
     try {
       const result = await analyzeSkillGap({
         candidate_skills: skills.split(",").map((s) => s.trim()),
@@ -180,7 +195,7 @@ export default function ResumePage() {
       });
       setGapResult(result);
     } catch (err: any) {
-      alert(err.message || "Analysis failed");
+      setGapError(err.message || "Analysis failed");
     } finally {
       setGapLoading(false);
     }
@@ -257,12 +272,19 @@ export default function ResumePage() {
                 <div className="flex gap-2 flex-wrap items-center">
                   <select
                     value={selectedResumeId}
-                    onChange={(e) => handlePullFromLibrary(Number(e.target.value))}
-                    disabled={libraryLoading}
+                    onChange={(e) => {
+                      if (e.target.value === "") {
+                        setSelectedResumeId("");
+                        setPullNotice("");
+                        return;
+                      }
+                      handlePullFromLibrary(Number(e.target.value));
+                    }}
+                    disabled={libraryLoading || pullLoading}
                     className="flex-1 min-w-[220px] px-3 py-2.5 bg-white/5 border border-white/10 rounded-lg text-white text-sm focus:outline-none focus:border-accent-blue/50 [&>option]:bg-zinc-900"
                   >
                     <option value="">
-                      {libraryLoading ? "Loading library..." : "Select a resume from Library..."}
+                      {pullLoading ? "Pulling resume text..." : libraryLoading ? "Loading library..." : "Select a resume from Library..."}
                     </option>
                     {library.map((r) => (
                       <option key={r.id} value={r.id}>
@@ -301,15 +323,17 @@ export default function ResumePage() {
                     type="text"
                     placeholder="Label (e.g. Backend 2026)"
                     value={uploadLabel}
+                    disabled={uploadBusy}
                     onChange={(e) => setUploadLabel(e.target.value)}
-                    className="px-3 py-2.5 bg-white/5 border border-white/10 rounded-lg text-white placeholder-white/20 focus:outline-none focus:border-accent-blue/50 text-sm"
+                    className="px-3 py-2.5 bg-white/5 border border-white/10 rounded-lg text-white placeholder-white/20 focus:outline-none focus:border-accent-blue/50 text-sm disabled:opacity-50"
                   />
                   <input
                     type="text"
                     placeholder="Target role (e.g. backend)"
                     value={uploadRole}
+                    disabled={uploadBusy}
                     onChange={(e) => setUploadRole(e.target.value)}
-                    className="px-3 py-2.5 bg-white/5 border border-white/10 rounded-lg text-white placeholder-white/20 focus:outline-none focus:border-accent-blue/50 text-sm"
+                    className="px-3 py-2.5 bg-white/5 border border-white/10 rounded-lg text-white placeholder-white/20 focus:outline-none focus:border-accent-blue/50 text-sm disabled:opacity-50"
                   />
                 </div>
                 <input
@@ -334,6 +358,8 @@ export default function ResumePage() {
                       setResumeText("");
                       setSelectedResumeId("");
                       setPullNotice("");
+                      setScanResult(null);
+                      setScanError("");
                     }}
                     className="text-white/40 hover:text-white transition-colors"
                   >
@@ -343,7 +369,11 @@ export default function ResumePage() {
               </label>
               <textarea
                 value={resumeText}
-                onChange={(e) => setResumeText(e.target.value)}
+                onChange={(e) => {
+                  setResumeText(e.target.value);
+                  setScanResult(null);
+                  setScanError("");
+                }}
                 placeholder="Paste your resume text here..."
                 className="w-full h-40 px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white placeholder-white/20 focus:outline-none focus:border-accent-blue/50 transition-colors resize-none text-sm"
               />
@@ -354,11 +384,16 @@ export default function ResumePage() {
               </label>
               <textarea
                 value={jobDesc}
-                onChange={(e) => setJobDesc(e.target.value)}
+                onChange={(e) => {
+                  setJobDesc(e.target.value);
+                  setScanResult(null);
+                  setScanError("");
+                }}
                 placeholder="Paste the job description for targeted analysis..."
                 className="w-full h-28 px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white placeholder-white/20 focus:outline-none focus:border-accent-blue/50 transition-colors resize-none text-sm"
               />
             </div>
+            {scanError && <p className="text-red-400 text-sm">{scanError}</p>}
             <GlassButton
               onClick={handleScan}
               disabled={scanLoading || !resumeText.trim()}
@@ -474,7 +509,11 @@ export default function ResumePage() {
               </label>
               <GlassInput
                 value={skills}
-                onChange={(e) => setSkills(e.target.value)}
+                onChange={(e) => {
+                  setSkills(e.target.value);
+                  setGapResult(null);
+                  setGapError("");
+                }}
                 placeholder="Python, SQL, Docker, React, AWS..."
               />
             </div>
@@ -484,11 +523,16 @@ export default function ResumePage() {
               </label>
               <textarea
                 value={gapJobDesc}
-                onChange={(e) => setGapJobDesc(e.target.value)}
+                onChange={(e) => {
+                  setGapJobDesc(e.target.value);
+                  setGapResult(null);
+                  setGapError("");
+                }}
                 placeholder="Paste the job description to analyze your skill coverage..."
                 className="w-full h-32 px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white placeholder-white/20 focus:outline-none focus:border-accent-blue/50 transition-colors resize-none text-sm"
               />
             </div>
+            {gapError && <p className="text-red-400 text-sm">{gapError}</p>}
             <GlassButton
               onClick={handleGap}
               disabled={gapLoading || !skills.trim() || !gapJobDesc.trim()}
