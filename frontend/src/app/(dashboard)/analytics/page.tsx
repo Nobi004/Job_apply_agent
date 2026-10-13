@@ -249,7 +249,7 @@ export default function AnalyticsPage() {
                 </div>
                 <div className="p-3 bg-white/5 rounded-lg text-center">
                   <p className="text-2xl font-bold text-accent-green">
-                    {Math.round(feedback.recommendation_rate * 100)}%
+                    {Math.round(feedback.recommendation_rate)}%
                   </p>
                   <p className="text-xs text-white/40">Recommendation Rate</p>
                 </div>

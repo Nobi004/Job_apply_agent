@@ -19,7 +19,7 @@ export default function SearchMetricsCard() {
     load();
   }, []);
 
-  const formatTime = (iso: string | null) => {
+  const formatPastTime = (iso: string | null) => {
     if (!iso) return "Never";
     const d = parseUtcTimestamp(iso);
     const now = new Date();
@@ -32,6 +32,20 @@ export default function SearchMetricsCard() {
     return `${Math.floor(diffHours / 24)}d ago`;
   };
 
+  const formatFutureTime = (iso: string | null) => {
+    if (!iso) return "Never";
+    const d = parseUtcTimestamp(iso);
+    const now = new Date();
+    const diffMs = d.getTime() - now.getTime();
+    if (diffMs <= 0) return formatPastTime(iso);
+    const diffMins = Math.floor(diffMs / 60000);
+    if (diffMins < 1) return "Now";
+    if (diffMins < 60) return `in ${diffMins}m`;
+    const diffHours = Math.floor(diffMins / 60);
+    if (diffHours < 24) return `in ${diffHours}h`;
+    return `in ${Math.floor(diffHours / 24)}d`;
+  };
+
   return (
     <div className="glass p-5">
       <h3 className="text-sm font-semibold text-white/80 mb-3 flex items-center gap-2">
@@ -41,11 +55,11 @@ export default function SearchMetricsCard() {
       <div className="space-y-3">
         <div className="flex justify-between">
           <span className="text-xs text-white/50">Last Run</span>
-          <span className="text-sm text-white/70">{formatTime(settings?.last_run_at ?? null)}</span>
+          <span className="text-sm text-white/70">{formatPastTime(settings?.last_run_at ?? null)}</span>
         </div>
         <div className="flex justify-between">
           <span className="text-xs text-white/50">Next Run</span>
-          <span className="text-sm text-white/70">{formatTime(settings?.next_run_at ?? null)}</span>
+          <span className="text-sm text-white/70">{formatFutureTime(settings?.next_run_at ?? null)}</span>
         </div>
         <div className="flex justify-between">
           <span className="text-xs text-white/50">Frequency</span>

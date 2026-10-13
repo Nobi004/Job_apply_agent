@@ -11,6 +11,7 @@ interface JobCardProps {
   onSave?: (jobId: number) => void;
   onIgnore?: (jobId: number) => void;
   saved?: boolean;
+  hideScore?: boolean;
 }
 
 function ScoreBar({ label, value }: { label: string; value: number }) {
@@ -34,7 +35,7 @@ function ScoreBar({ label, value }: { label: string; value: number }) {
   );
 }
 
-export default function JobCard({ job, onApply, onSave, onIgnore, saved }: JobCardProps) {
+export default function JobCard({ job, onApply, onSave, onIgnore, saved, hideScore }: JobCardProps) {
   const freeMode = process.env.NEXT_PUBLIC_FREE_DEMO === "true";
   return (
     <div className="glass p-5 hover:bg-white/12 transition-all duration-200 group">
@@ -64,7 +65,7 @@ export default function JobCard({ job, onApply, onSave, onIgnore, saved }: JobCa
         <div className="text-right shrink-0 ml-4">
           <div className="flex items-center gap-1">
             <Zap size={14} className="text-accent-amber" />
-            <span className="text-lg font-bold text-white">{Math.round(job.total_score)}</span>
+            <span className="text-lg font-bold text-white">{hideScore ? "—" : Math.round(job.total_score)}</span>
           </div>
           <span className="text-[10px] text-white/40">match</span>
         </div>

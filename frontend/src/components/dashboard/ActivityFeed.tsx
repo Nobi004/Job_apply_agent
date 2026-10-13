@@ -74,7 +74,7 @@ export default function ActivityFeed({ activities }: ActivityFeedProps) {
                   </p>
                 </div>
                 <GlassBadge variant={config.color} size="sm">
-                  {item.status.replace("_", " ")}
+                  {item.status.split("_").join(" ")}
                 </GlassBadge>
               </div>
             );
