@@ -695,12 +695,17 @@ export async function scanResume(data: {
     method: "POST",
     body: JSON.stringify(data),
   });
+  const sectionsFound = report.sections_found ?? [];
+  const sectionsMissing = report.sections_missing ?? [];
+  const keywordGaps = report.keyword_gaps ?? [];
+  const formattingIssues = report.formatting_issues ?? [];
+  const contentIssues = report.content_issues ?? [];
   return {
     overall_score: report.overall_score,
-    sections: report.sections_found.map((name) => ({ name })),
-    keywords: { found_count: report.keyword_matches, found: report.matched_keywords ?? [], missing: report.keyword_gaps },
-    formatting_issues: report.formatting_issues,
-    recommendations: [...report.content_issues, ...report.sections_missing.map((name) => `Consider adding a ${name} section`)],
+    sections: sectionsFound.map((name) => ({ name })),
+    keywords: { found_count: report.keyword_matches, found: report.matched_keywords ?? [], missing: keywordGaps },
+    formatting_issues: formattingIssues,
+    recommendations: [...contentIssues, ...sectionsMissing.map((name) => `Consider adding a ${name} section`)],
   };
 }
 
@@ -728,11 +733,15 @@ export async function analyzeSkillGap(data: {
     method: "POST",
     body: JSON.stringify(data),
   });
+  const matched = report.matched_skills ?? [];
+  const missing = report.missing_skills ?? [];
+  const partial = report.partial_matches ?? [];
+  const suggestions = report.learning_suggestions ?? [];
   return {
-    matched: report.matched_skills.map((item) => item.skill),
-    missing: report.missing_skills.map((item) => item.skill),
-    partial: report.partial_matches.map((item) => `${item.candidate_skill} → ${item.job_skill}`),
-    learning_suggestions: report.learning_suggestions.map((item) => ({
+    matched: matched.map((item) => item.skill),
+    missing: missing.map((item) => item.skill),
+    partial: partial.map((item) => `${item.candidate_skill} → ${item.job_skill}`),
+    learning_suggestions: suggestions.map((item) => ({
       skill: item.skill,
       reason: `${item.priority} priority · ${item.estimated_time}`,
       resources: [item.name],

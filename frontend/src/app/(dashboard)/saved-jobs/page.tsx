@@ -60,6 +60,7 @@ export default function SavedJobsPage() {
           {jobs.map((job) => (
             <div key={job.id} className="relative group">
               <JobCard
+                hideScore={job.match_score == null}
                 job={{
                   id: job.id,
                   title: job.title,

@@ -68,7 +68,7 @@ export default function StatsGrid({
       />
       <StatCard
         label="Response Rate"
-        value={`${responseRate}%`}
+        value={`${Math.round(responseRate)}%`}
         icon={<TrendingUp size={20} className="text-accent-purple" />}
         color="text-accent-purple"
       />
