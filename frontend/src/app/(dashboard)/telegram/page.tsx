@@ -163,7 +163,7 @@ export default function TelegramPage() {
                   onChange={(e) => handleToggleNotifications(e.target.checked)}
                   className="sr-only peer"
                 />
-                <div className="w-10 h-5 bg-white/10 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white/40 after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-accent-blue/50 peer-checked:after:bg-white relative" />
+                <div className="w-10 h-5 bg-white/10 rounded-full peer-focus-visible:ring-2 peer-focus-visible:ring-accent-blue/60 peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white/40 after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-accent-blue/50 peer-checked:after:bg-white relative" />
                 <span className="text-sm text-white/60">Notifications Enabled</span>
               </label>
               <label className="flex items-center gap-3 cursor-pointer">
@@ -173,16 +173,17 @@ export default function TelegramPage() {
                   onChange={(e) => handleToggleDigest(e.target.checked)}
                   className="sr-only peer"
                 />
-                <div className="w-10 h-5 bg-white/10 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white/40 after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-accent-blue/50 peer-checked:after:bg-white relative" />
+                <div className="w-10 h-5 bg-white/10 rounded-full peer-focus-visible:ring-2 peer-focus-visible:ring-accent-blue/60 peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white/40 after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-accent-blue/50 peer-checked:after:bg-white relative" />
                 <span className="text-sm text-white/60">Digest Enabled</span>
               </label>
             </div>
 
-            <div className="flex gap-3">
+            <div className="flex flex-wrap gap-3">
               <GlassButton
                 onClick={handleTest}
                 disabled={action === "test"}
                 variant="ghost"
+                className="whitespace-nowrap"
               >
                 <RefreshCw size={14} className={action === "test" ? "animate-spin" : ""} />
                 {action === "test" ? "Sending..." : "Send Test"}
@@ -190,7 +191,7 @@ export default function TelegramPage() {
               <GlassButton
                 onClick={handleSendDigest}
                 disabled={action === "digest"}
-                className="bg-accent-green text-white"
+                className="bg-gradient-to-r from-accent-blue to-accent-purple text-white whitespace-nowrap"
               >
                 <Send size={14} />
                 {action === "digest" ? "Sending..." : "Send Digest"}
@@ -199,7 +200,7 @@ export default function TelegramPage() {
                 onClick={handleDisconnect}
                 disabled={action === "disconnect"}
                 variant="ghost"
-                className="text-accent-red"
+                className="text-accent-red whitespace-nowrap"
               >
                 {action === "disconnect" ? "Disconnecting..." : "Disconnect"}
               </GlassButton>

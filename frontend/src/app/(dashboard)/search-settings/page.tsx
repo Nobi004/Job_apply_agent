@@ -52,11 +52,13 @@ export default function SearchSettingsPage() {
   const handleSave = async () => {
     if (!settings) return;
     setSaving(true);
+    setSearchResult(null);
     try {
       const updated = await updateSearchSettings(settings);
       setSettings(updated);
+      setSearchResult("Settings saved");
     } catch (err: any) {
-      alert(err.message || "Failed to save settings");
+      setSearchResult(err.message || "Failed to save settings");
     } finally {
       setSaving(false);
     }
@@ -82,7 +84,10 @@ export default function SearchSettingsPage() {
 
   const formatTime = (iso: string | null) => {
     if (!iso) return "—";
-    return parseUtcTimestamp(iso).toLocaleString();
+    const d = parseUtcTimestamp(iso);
+    const date = `${d.getMonth() + 1}/${d.getDate()}/${d.getFullYear()}`;
+    const time = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+    return `${date}, ${time}`;
   };
 
   const formatDuration = (ms: number | null) => {
