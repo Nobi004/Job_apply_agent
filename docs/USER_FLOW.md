@@ -5,10 +5,10 @@
 ## Evidence boundary
 
 - Repository: [Nobi004/Job_apply_agent](https://github.com/Nobi004/Job_apply_agent)
-- Source branch inspected: \`codex/azure-free-demo\`; the inspected tree SHA was \`068b10897278cc6c4e9320c66cb00f68b83f6040\`. The \`main\` tree returned the same tree SHA during this inspection.
+- Source branch inspected: `codex/azure-free-demo`; the inspected tree SHA was `068b10897278cc6c4e9320c66cb00f68b83f6040`. The `main` tree returned the same tree SHA during this inspection.
 - Live entry point: [careeros-app.azurewebsites.net](https://careeros-app.azurewebsites.net/)
-- Live-mode controls: frontend \`NEXT_PUBLIC_FREE_DEMO=true\`; backend \`FREE_DEMO=true\`; billing is disabled.
-- Runtime registration is the boundary for live backend functionality: \`src/api/free_demo.py\` explicitly includes only selected routes and returns an unavailable response for other endpoints.
+- Live-mode controls: frontend `NEXT_PUBLIC_FREE_DEMO=true`; backend `FREE_DEMO=true`; billing is disabled.
+- Runtime registration is the boundary for live backend functionality: `src/api/free_demo.py` explicitly includes only selected routes and returns an unavailable response for other endpoints.
 - The public shared demo account is read-only. Google-authenticated customer accounts are separate personal accounts.
 - This document describes code paths and deployment configuration. It does not claim that every screen or every external integration was manually exercised during this review.
 
@@ -22,7 +22,7 @@
 
 ## 1. Customer entry and authentication
 
-\`\`\`mermaid
+```mermaid
 flowchart TD
     Visitor[Visitor] --> Landing[Public landing page]
     Landing --> Login[Login page]
@@ -55,7 +55,7 @@ flowchart TD
     Workspace --> Guard{Customer session valid?}
     Guard -->|No| Login
     Guard -->|Yes| Dashboard[Career Home]
-\`\`\`
+```
 
 **Verified behavior**
 - Google OAuth uses a state cookie and PKCE, validates the returned identity token, and requires a verified Google email for account creation/linking.
@@ -69,7 +69,7 @@ flowchart TD
 
 ## 2. Main customer journey: profile → search → jobs → tracking
 
-\`\`\`mermaid
+```mermaid
 flowchart TD
     Start[Authenticated personal account] --> CareerHome[Career Home overview]
     CareerHome --> Profile[Profile]
@@ -112,7 +112,7 @@ flowchart TD
 
     SearchNow -.-> AutoSchedule[Automatic/continuous search scheduling<br/>disabled in free Azure deployment]
     Detail -.-> AutoSubmit[Automatic employer application submission<br/>disabled in free Azure deployment]
-\`\`\`
+```
 
 ### What the flow means
 
@@ -127,7 +127,7 @@ flowchart TD
 
 ## 3. Resume library and free resume analysis
 
-\`\`\`mermaid
+```mermaid
 flowchart TD
     ResumeEntry[Resume Library or Resume Tools] --> Source{Choose resume input}
     Source -->|Upload| Upload[Upload PDF, DOCX or TXT<br/>maximum 10 MB per file]
@@ -152,7 +152,7 @@ flowchart TD
     Edit --> Analyze
 
     Stored -.-> PaidGeneration[AI-generated tailored resume/cover letter<br/>disabled in free deployment]
-\`\`\`
+```
 
 **Free-mode constraints**
 - Resume upload and parsing use local extraction/parsing, not a paid document-AI service.
@@ -165,7 +165,7 @@ flowchart TD
 
 ## 4. Networking, interview preparation and follow-ups
 
-\`\`\`mermaid
+```mermaid
 flowchart TD
     Outreach[Outreach workspace] --> Tab{Choose tab}
     Tab --> Contacts[Contacts]
@@ -187,7 +187,7 @@ flowchart TD
     Message --> ContactName[Enter target/contact name]
     ContactName --> Template[Generate a template-based message]
     Template --> ReviewMessage[Review and copy/edit the message]
-\`\`\`
+```
 
 The free code path includes personal contacts, follow-up records, template-based interview preparation and template-based outreach messages. A follow-up record is a tracker; this diagram does **not** imply that CareerOS automatically sends the follow-up message.
 
@@ -195,7 +195,7 @@ The free code path includes personal contacts, follow-up records, template-based
 
 ## 5. Optional Telegram connection and notifications
 
-\`\`\`mermaid
+```mermaid
 flowchart TD
     TelegramPage[Telegram page] --> Status[Check connection status]
     Status --> Connected{Already connected?}
@@ -217,7 +217,7 @@ flowchart TD
     SendDigest --> Delivery{Telegram delivery succeeds?}
     Delivery -->|Yes| Dashboard
     Delivery -->|No| Retry[Show failure; user can retry<br/>from the Telegram page]
-\`\`\`
+```
 
 - Telegram is optional.
 - Manual **Send Digest** requires a connected account and available jobs from a search or saved jobs.
@@ -229,7 +229,7 @@ flowchart TD
 
 ## 6. Settings and logout
 
-\`\`\`mermaid
+```mermaid
 flowchart TD
     Settings[Settings] --> Policy[Application policy settings]
     Settings --> NotificationPrefs[Notification preferences]
@@ -240,7 +240,7 @@ flowchart TD
     AnyPage[Authenticated customer page] --> Logout[Click Log out]
     Logout --> Revoke[POST /auth/logout and clear client tokens]
     Revoke --> Login[Redirect to /login]
-\`\`\`
+```
 
 The free UI exposes policy and notification-preference areas. Email/webhook test delivery is disabled. Billing is hidden by the live feature flag and billing is disabled in the free backend.
 
@@ -248,7 +248,7 @@ The free UI exposes policy and notification-preference areas. Email/webhook test
 
 ## 7. Separate staff/admin journey
 
-\`\`\`mermaid
+```mermaid
 flowchart TD
     Staff[Staff member] --> AdminLogin[/admin/login]
     AdminLogin --> Credentials[Submit staff email/password<br/>and MFA code when required]
@@ -282,7 +282,7 @@ flowchart TD
     AdminPages --> AdminLogout[Log out]
     AdminLogout --> Revoke[Revoke staff session]
     Revoke --> AdminLogin
-\`\`\`
+```
 
 **Admin boundary**
 - Staff login is separate from customer login; a customer Google session or public demo session cannot authenticate to staff APIs.
@@ -298,7 +298,7 @@ flowchart TD
 
 These modules/routes exist in the broader source code or documentation, but the free Azure entry point does not enable the corresponding workflow:
 
-\`\`\`mermaid
+```mermaid
 flowchart LR
     FullPlatform[Broader source-code modules] -.-> MultiSource[Multi-source job aggregation<br/>and advanced ranking]
     FullPlatform -.-> Scheduler[Automatic/daily search scheduler]
@@ -307,7 +307,7 @@ flowchart LR
     FullPlatform -.-> Billing[Paid subscription/billing workflow]
     FullPlatform -.-> Email[Email/webhook notification delivery]
     FullPlatform -.-> Background[Continuous background workers<br/>and scheduled delivery]
-\`\`\`
+```
 
 Do not infer that a feature is available merely because its page, client function, API route or test exists in the repository. The free backend entry point is an explicit allow-list of routes; other endpoints return an unavailable response. In particular:
 
