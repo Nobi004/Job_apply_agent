@@ -30,6 +30,7 @@ export default function ApplicationsPage() {
   const [loading, setLoading] = useState(true);
   const [acting, setActing] = useState<number | null>(null);
   const [pageError, setPageError] = useState("");
+  const [pageNotice, setPageNotice] = useState("");
 
   const visible = filter ? applications.filter((a) => a.status === filter) : applications;
 
@@ -53,6 +54,7 @@ export default function ApplicationsPage() {
   const handleAction = async (appId: number, action: string) => {
     setActing(appId);
     setPageError("");
+    setPageNotice("");
     try {
       let updated: Application;
       if (action === "approve") {
@@ -65,6 +67,7 @@ export default function ApplicationsPage() {
       setApplications((prev) =>
         prev.map((a) => (a.id === appId ? { ...a, status: updated.status } : a))
       );
+      setPageNotice(`Application ${action === "approve" ? "approved" : action === "submit" ? "submitted" : "rejected"}`);
     } catch (err: any) {
       setPageError(err.message || `Failed to ${action}`);
     } finally {
@@ -81,7 +84,8 @@ export default function ApplicationsPage() {
         </p>
       </div>
 
-      {pageError && <p className="text-red-400 text-sm">{pageError}</p>}
+      {pageNotice && <p role="status" className="text-accent-green text-sm">{pageNotice}</p>}
+      {pageError && <p role="alert" className="text-accent-red text-sm">{pageError}</p>}
 
       {/* Status filters */}
       <div className="flex flex-wrap gap-2">

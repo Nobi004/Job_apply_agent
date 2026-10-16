@@ -15,6 +15,7 @@ export default function JobsPage() {
   const [applying, setApplying] = useState<number | null>(null);
   const [savedIds, setSavedIds] = useState<Set<number>>(new Set());
   const [pageError, setPageError] = useState("");
+  const [pageNotice, setPageNotice] = useState("");
   const limit = 12;
   const totalPages = Math.ceil(total / limit);
 
@@ -40,11 +41,13 @@ export default function JobsPage() {
   const handleApply = async (jobId: number) => {
     setApplying(jobId);
     setPageError("");
+    setPageNotice("");
     try {
       await createApplication(jobId);
       setJobs((prev) =>
         prev.map((j) => (j.id === jobId ? { ...j, applied: true } : j))
       );
+      setPageNotice("Application created — track it in Applications");
     } catch (err: any) {
       setPageError(err.message || "Failed to create application");
     } finally {
@@ -53,9 +56,12 @@ export default function JobsPage() {
   };
 
   const handleSave = async (jobId: number) => {
+    setPageError("");
+    setPageNotice("");
     try {
       await saveJobAction(jobId);
       setSavedIds((prev) => new Set(prev).add(jobId));
+      setPageNotice("Job saved — find it in Saved Jobs");
     } catch (err: any) {
       setPageError(err.message || "Failed to save job");
     }
@@ -63,6 +69,7 @@ export default function JobsPage() {
 
   const handleIgnore = async (jobId: number) => {
     setPageError("");
+    setPageNotice("");
     try {
       await ignoreJobAction(jobId);
       const remaining = jobs.filter((j) => j.id !== jobId);
@@ -71,6 +78,7 @@ export default function JobsPage() {
       if (remaining.length === 0 && page > 1) {
         setPage((p) => p - 1);
       }
+      setPageNotice("Job ignored");
     } catch (err: any) {
       setPageError(err.message || "Failed to ignore job");
     }
@@ -85,7 +93,8 @@ export default function JobsPage() {
         </div>
       </div>
 
-      {pageError && <p className="text-red-400 text-sm">{pageError}</p>}
+      {pageNotice && <p role="status" className="text-accent-green text-sm">{pageNotice}</p>}
+      {pageError && <p role="alert" className="text-accent-red text-sm">{pageError}</p>}
 
       {loading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">

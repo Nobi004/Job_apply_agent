@@ -54,6 +54,7 @@ export default function ApplicationDetailPage() {
   const [resumeReady, setResumeReady] = useState(false);
   const [coverReady, setCoverReady] = useState(false);
   const [pageError, setPageError] = useState("");
+  const [pageNotice, setPageNotice] = useState("");
   const [resumes, setResumes] = useState<ResumeItem[]>([]);
   const [selectedResumeId, setSelectedResumeId] = useState<number | null>(null);
 
@@ -85,12 +86,14 @@ export default function ApplicationDetailPage() {
     if (!app) return;
     setActing(action);
     setPageError("");
+    setPageNotice("");
     try {
       let updated: Application;
       if (action === "approve") updated = await approveApplication(app.id);
       else if (action === "submit") updated = await submitApplication(app.id);
       else updated = await rejectApplication(app.id);
       setApp((prev) => (prev ? { ...prev, status: updated.status } : prev));
+      setPageNotice(`Application ${action === "approve" ? "approved" : action === "submit" ? "submitted" : "rejected"}`);
     } catch (err: any) {
       setPageError(err.message || `Failed to ${action}`);
     } finally {
@@ -102,10 +105,12 @@ export default function ApplicationDetailPage() {
     if (!app) return;
     setGeneratingResume(true);
     setPageError("");
+    setPageNotice("");
     try {
       const updated = await generateResume(app.id, selectedResumeId ?? undefined);
       setApp((prev) => (prev ? { ...prev, resume_path: updated.resume_path } : prev));
       setResumeReady(!!updated.resume_path);
+      if (updated.resume_path) setPageNotice("Resume generated");
     } catch (err: any) {
       setPageError(err.message || "Failed to generate resume");
     } finally {
@@ -117,10 +122,12 @@ export default function ApplicationDetailPage() {
     if (!app) return;
     setGeneratingCover(true);
     setPageError("");
+    setPageNotice("");
     try {
       const updated = await generateCoverLetter(app.id, "template", selectedResumeId ?? undefined);
       setApp((prev) => (prev ? { ...prev, cover_letter_path: updated.cover_letter_path } : prev));
       setCoverReady(!!updated.cover_letter_path);
+      if (updated.cover_letter_path) setPageNotice("Cover letter generated");
     } catch (err: any) {
       setPageError(err.message || "Failed to generate cover letter");
     } finally {
@@ -131,6 +138,7 @@ export default function ApplicationDetailPage() {
   const handleDownload = async (docType: "resume" | "cover_letter") => {
     if (!app) return;
     setPageError("");
+    setPageNotice("");
     try {
       const blob = await downloadDocument(app.id, docType);
       const url = URL.createObjectURL(blob);
@@ -173,7 +181,8 @@ export default function ApplicationDetailPage() {
         <ArrowLeft size={16} /> Back to Applications
       </GlassButton>
 
-      {pageError && <p className="text-red-400 text-sm">{pageError}</p>}
+      {pageNotice && <p role="status" className="text-accent-green text-sm">{pageNotice}</p>}
+      {pageError && <p role="alert" className="text-accent-red text-sm">{pageError}</p>}
 
       {/* Header */}
       <div className="glass p-6">

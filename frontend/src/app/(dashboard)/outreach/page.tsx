@@ -32,6 +32,8 @@ type Tab = "contacts" | "followups" | "interview";
 
 export default function OutreachPage() {
   const [tab, setTab] = useState<Tab>("contacts");
+  const [notice, setNotice] = useState("");
+  const [formError, setFormError] = useState("");
 
   // Contacts
   const [contacts, setContacts] = useState<Contact[]>([]);
@@ -99,46 +101,58 @@ export default function OutreachPage() {
 
   const handleAddContact = async () => {
     if (!newContact.name.trim()) return;
+    setNotice("");
+    setFormError("");
     try {
       const c = await createContact(newContact);
       setContacts((prev) => [c, ...prev]);
       setNewContact({ name: "", role: "", company_name: "", email: "", linkedin_url: "", notes: "" });
       setShowAddContact(false);
+      setNotice(`Contact “${c.name}” added`);
     } catch (err: any) {
-      alert(err.message || "Failed to add contact");
+      setFormError(err.message || "Failed to add contact");
     }
   };
 
   const handleDeleteContact = async (id: number) => {
     if (!confirm("Delete this contact?")) return;
+    setNotice("");
+    setFormError("");
     try {
       await deleteContact(id);
       setContacts((prev) => prev.filter((c) => c.id !== id));
+      setNotice("Contact deleted");
     } catch (err: any) {
-      alert(err.message || "Failed to delete");
+      setFormError(err.message || "Failed to delete");
     }
   };
 
   const handleAddFollowup = async () => {
     if (!newFollowup.contact_id) return;
+    setNotice("");
+    setFormError("");
     try {
       const f = await createFollowup(newFollowup);
       setFollowups((prev) => [f, ...prev]);
       setNewFollowup({ contact_id: 0, contact_name: "", company: "", job_title: "", priority: "medium", notes: "" });
       setShowAddFollowup(false);
+      setNotice("Follow-up scheduled");
     } catch (err: any) {
-      alert(err.message || "Failed to add follow-up");
+      setFormError(err.message || "Failed to add follow-up");
     }
   };
 
   const handleGenerateOutreach = async () => {
     if (!outreachTarget.trim()) return;
     setOutreachLoading(true);
+    setNotice("");
+    setFormError("");
     try {
       const result = await generateOutreach({ contact_name: outreachTarget });
       setOutreachResult(result.body);
+      setNotice("Outreach message generated");
     } catch (err: any) {
-      alert(err.message || "Failed to generate");
+      setFormError(err.message || "Failed to generate");
     } finally {
       setOutreachLoading(false);
     }
@@ -147,11 +161,14 @@ export default function OutreachPage() {
   const handleGeneratePrep = async () => {
     if (!prepCompany.trim() || !prepRole.trim()) return;
     setPrepLoading(true);
+    setNotice("");
+    setFormError("");
     try {
       const result = await generateInterviewPrep({ company: prepCompany, role: prepRole });
       setPrepResult(result);
+      setNotice("Interview prep generated");
     } catch (err: any) {
-      alert(err.message || "Failed to generate");
+      setFormError(err.message || "Failed to generate");
     } finally {
       setPrepLoading(false);
     }
@@ -170,12 +187,19 @@ export default function OutreachPage() {
         <p className="text-white/40 text-sm">Contacts, follow-ups, and interview prep</p>
       </div>
 
+      {notice && <p role="status" className="text-accent-green text-sm">{notice}</p>}
+      {formError && <p role="alert" className="text-accent-red text-sm">{formError}</p>}
+
       {/* Tabs */}
       <div className="flex gap-2">
         {TABS.map((t) => (
           <button
             key={t.key}
-            onClick={() => setTab(t.key)}
+            onClick={() => {
+              setTab(t.key);
+              setNotice("");
+              setFormError("");
+            }}
             className={`px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 flex items-center gap-2 ${
               tab === t.key
                 ? "bg-white/15 text-white"

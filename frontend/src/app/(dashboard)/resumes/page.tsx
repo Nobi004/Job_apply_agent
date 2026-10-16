@@ -15,6 +15,7 @@ import { FileText } from "lucide-react";
 export default function ResumesPage() {
   const [resumes, setResumes] = useState<ResumeItem[]>([]);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [listLoading, setListLoading] = useState(true);
   const [pendingId, setPendingId] = useState<number | null>(null);
@@ -42,12 +43,15 @@ export default function ResumesPage() {
     const file = input.files?.[0];
     if (!file) return;
     setError("");
+    setNotice("");
     setBusy(true);
     try {
-      await uploadResume(file, label || file.name, roleTag || "general");
+      const displayName = label || file.name;
+      await uploadResume(file, displayName, roleTag || "general");
       setLabel("");
       setRoleTag("");
       await refresh();
+      setNotice(`Uploaded “${displayName}” to your library`);
     } catch (err: any) {
       setError(err.message || "Upload failed");
     } finally {
@@ -59,10 +63,12 @@ export default function ResumesPage() {
   const handleDelete = async (id: number) => {
     if (!window.confirm("Delete this resume? This cannot be undone.")) return;
     setError("");
+    setNotice("");
     setPendingId(id);
     try {
       await deleteResume(id);
       await refresh();
+      setNotice("Resume deleted");
     } catch (err: any) {
       setError(err.message || "Delete failed");
     } finally {
@@ -72,10 +78,12 @@ export default function ResumesPage() {
 
   const handlePrimary = async (id: number) => {
     setError("");
+    setNotice("");
     setPendingId(id);
     try {
       await setPrimaryResume(id);
       await refresh();
+      setNotice("Primary resume updated");
     } catch (err: any) {
       setError(err.message || "Failed to set primary");
     } finally {
@@ -116,6 +124,7 @@ export default function ResumesPage() {
           className="block w-full text-sm text-white/60 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-white/10 file:text-white hover:file:bg-white/15 transition-colors disabled:opacity-50"
         />
         {busy && <p role="status" className="text-white/40 text-sm">Uploading and extracting text...</p>}
+        {notice && <p role="status" className="text-accent-green text-sm">{notice}</p>}
         {error && <p role="alert" className="text-accent-red text-sm">{error}</p>}
       </div>
 
