@@ -56,6 +56,7 @@ export default function JobDetailPage() {
   const [resumeReady, setResumeReady] = useState(false);
   const [coverReady, setCoverReady] = useState(false);
   const [pageError, setPageError] = useState("");
+  const [pageNotice, setPageNotice] = useState("");
 
   useEffect(() => {
     async function load() {
@@ -86,10 +87,12 @@ export default function JobDetailPage() {
     if (!job) return;
     setApplying(true);
     setPageError("");
+    setPageNotice("");
     try {
       const app = await createApplication(job.id);
       setAppId(app.id);
       setJob((prev) => (prev ? { ...prev, applied: true } : prev));
+      setPageNotice("Application created — track it in Applications");
     } catch (err: any) {
       setPageError(err.message || "Failed to create application");
     } finally {
@@ -101,10 +104,12 @@ export default function JobDetailPage() {
     if (!appId) return;
     setGeneratingResume(true);
     setPageError("");
+    setPageNotice("");
     try {
       const updated = await generateResume(appId);
       if (updated.resume_path) {
         setResumeReady(true);
+        setPageNotice("Resume generated");
       }
     } catch (err: any) {
       setPageError(err.message || "Failed to generate resume");
@@ -117,10 +122,12 @@ export default function JobDetailPage() {
     if (!appId) return;
     setGeneratingCover(true);
     setPageError("");
+    setPageNotice("");
     try {
       const updated = await generateCoverLetter(appId);
       if (updated.cover_letter_path) {
         setCoverReady(true);
+        setPageNotice("Cover letter generated");
       }
     } catch (err: any) {
       setPageError(err.message || "Failed to generate cover letter");
@@ -132,6 +139,7 @@ export default function JobDetailPage() {
   const handleDownload = async (docType: "resume" | "cover_letter") => {
     if (!appId) return;
     setPageError("");
+    setPageNotice("");
     try {
       const blob = await downloadDocument(appId, docType);
       const url = URL.createObjectURL(blob);
@@ -150,9 +158,11 @@ export default function JobDetailPage() {
   const handleSave = async () => {
     if (!job) return;
     setPageError("");
+    setPageNotice("");
     try {
       await saveJobAction(job.id);
       setSaved(true);
+      setPageNotice("Job saved — find it in Saved Jobs");
     } catch (err: any) {
       setPageError(err.message || "Failed to save job");
     }
@@ -161,6 +171,7 @@ export default function JobDetailPage() {
   const handleIgnore = async () => {
     if (!job) return;
     setPageError("");
+    setPageNotice("");
     try {
       await ignoreJobAction(job.id);
       router.push("/jobs");
@@ -198,7 +209,8 @@ export default function JobDetailPage() {
         Back to Jobs
       </GlassButton>
 
-      {pageError && <p className="text-red-400 text-sm">{pageError}</p>}
+      {pageNotice && <p role="status" className="text-accent-green text-sm">{pageNotice}</p>}
+      {pageError && <p role="alert" className="text-accent-red text-sm">{pageError}</p>}
 
       {/* Header */}
       <div className="glass p-6">

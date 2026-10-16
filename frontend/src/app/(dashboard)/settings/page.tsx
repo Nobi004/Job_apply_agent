@@ -34,6 +34,8 @@ const PLANS = [
 
 export default function SettingsPage() {
   const [tab, setTab] = useState<Tab>("policy");
+  const [notice, setNotice] = useState("");
+  const [formError, setFormError] = useState("");
 
   // Policy
   const [policy, setPolicy] = useState<Policy | null>(null);
@@ -98,12 +100,15 @@ export default function SettingsPage() {
 
   const handleSavePolicy = async () => {
     setPolicySaving(true);
+    setNotice("");
+    setFormError("");
     try {
       const updated = await updatePolicy(policyDraft);
       setPolicy(updated);
       setPolicyDraft(updated);
+      setNotice("Policy saved");
     } catch (err: any) {
-      alert(err.message || "Failed to save policy");
+      setFormError(err.message || "Failed to save policy");
     } finally {
       setPolicySaving(false);
     }
@@ -112,12 +117,15 @@ export default function SettingsPage() {
   const handleSavePrefs = async () => {
     if (!prefsDraft) return;
     setPrefsSaving(true);
+    setNotice("");
+    setFormError("");
     try {
       const res = await updateNotificationPrefs(prefsDraft);
       setPrefs(res.preferences);
       setPrefsDraft(res.preferences);
+      setNotice("Preferences saved");
     } catch (err: any) {
-      alert(err.message || "Failed to save preferences");
+      setFormError(err.message || "Failed to save preferences");
     } finally {
       setPrefsSaving(false);
     }
@@ -136,11 +144,14 @@ export default function SettingsPage() {
 
   const handleSubscribe = async (plan: string) => {
     setSubAction(plan);
+    setNotice("");
+    setFormError("");
     try {
       const updated = await subscribe(plan);
       setSub(updated);
+      setNotice(`Subscribed to ${plan}`);
     } catch (err: any) {
-      alert(err.message || "Failed to subscribe");
+      setFormError(err.message || "Failed to subscribe");
     } finally {
       setSubAction(null);
     }
@@ -149,11 +160,14 @@ export default function SettingsPage() {
   const handleCancel = async () => {
     if (!confirm("Cancel your subscription?")) return;
     setSubAction("cancel");
+    setNotice("");
+    setFormError("");
     try {
       await cancelSubscription();
       setSub({ plan: "free", status: "active", monthly_applications: 0, max_applications_per_month: 20, price_monthly: 0 });
+      setNotice("Subscription cancelled — back on Free");
     } catch (err: any) {
-      alert(err.message || "Failed to cancel");
+      setFormError(err.message || "Failed to cancel");
     } finally {
       setSubAction(null);
     }
@@ -171,12 +185,19 @@ export default function SettingsPage() {
         <h1 className="text-2xl font-bold text-white">Settings</h1>
       </div>
 
+      {notice && <p role="status" className="text-accent-green text-sm">{notice}</p>}
+      {formError && <p role="alert" className="text-accent-red text-sm">{formError}</p>}
+
       {/* Tabs */}
       <div className="flex gap-2">
         {TABS.map((t) => (
           <button
             key={t.key}
-            onClick={() => setTab(t.key)}
+            onClick={() => {
+              setTab(t.key);
+              setNotice("");
+              setFormError("");
+            }}
             className={`px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 flex items-center gap-2 ${
               tab === t.key
                 ? "bg-white/15 text-white"
