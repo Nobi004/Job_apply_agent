@@ -31,6 +31,7 @@ from .feedback import MatchFeedback
 from .job import Company, Job, JobRequirement
 from .networking import Contact, FollowUpSchedule, Interview, OutreachMessage
 from .notification import NotificationPreference
+from .oauth import OAuthClient, OAuthGrant
 from .outcome import Outcome
 from .policy import AgentPolicy
 from .resume import Resume
@@ -121,4 +122,6 @@ __all__ = [
     "OutreachTemplate",
     "MarketSnapshot",
     "SavedSearch",
+    "OAuthClient",
+    "OAuthGrant",
 ]
