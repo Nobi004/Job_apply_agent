@@ -35,6 +35,7 @@ from .routes.feedback import router as feedback_router
 from .routes.integrations import router as integrations_router
 from .routes.intelligence import router as intelligence_router
 from .routes.notifications import router as notifications_router
+from .routes.openapi_export import router as integrations_schema_router
 from .routes.orchestration import router as orchestration_router
 from .routes.outreach import router as outreach_router
 from .routes.profile import router as profile_router
@@ -187,6 +188,8 @@ app.include_router(notifications_router, dependencies=[_auth_required])
 app.include_router(ats_router, dependencies=[_auth_required])
 app.include_router(intelligence_router, dependencies=[_auth_required])
 app.include_router(integrations_router, dependencies=[_auth_required])
+# Public schema discovery (no auth — needed for GPT Actions import)
+app.include_router(integrations_schema_router)
 app.include_router(outreach_router, dependencies=[_auth_required])
 app.include_router(orchestration_router, dependencies=[_service_auth])
 app.include_router(tracking_router, dependencies=[_service_auth])
