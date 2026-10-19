@@ -34,6 +34,7 @@ from .routes.auth import router as auth_router
 from .routes.billing import router as billing_router
 from .routes.dashboard import router as dashboard_router
 from .routes.feedback import router as feedback_router
+from .routes.integration_logs import router as integration_logs_router
 from .routes.integrations import router as integrations_router
 from .routes.intelligence import router as intelligence_router
 from .routes.notifications import router as notifications_router
@@ -190,6 +191,7 @@ app.include_router(notifications_router, dependencies=[_auth_required])
 app.include_router(ats_router, dependencies=[_auth_required])
 app.include_router(intelligence_router, dependencies=[_auth_required])
 app.include_router(integrations_router, dependencies=[_auth_required])
+app.include_router(integration_logs_router, dependencies=[_auth_required])
 # Public schema discovery (no auth — needed for GPT Actions import)
 app.include_router(integrations_schema_router)
 # MCP server for Claude (auth handled per-request via Bearer token)

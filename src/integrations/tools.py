@@ -90,7 +90,11 @@ TOOL_REGISTRY["scan_resume"] = ToolDef(
         "properties": {
             "resume_text": {"type": "string", "description": "Plain text content of the resume"},
             "job_description": {"type": "string", "description": "Target job description for matching (optional)"},
-            "candidate_skills": {"type": "array", "items": {"type": "string"}, "description": "Candidate's known skills (optional)"},
+            "candidate_skills": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "Candidate's known skills (optional)",
+            },
         },
         "required": ["resume_text"],
         "additionalProperties": False,

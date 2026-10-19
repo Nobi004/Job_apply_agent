@@ -9,15 +9,14 @@ Auth: clients send their OAuth access token in the Authorization header
 
 from __future__ import annotations
 
+import inspect
 from typing import Any
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
-from src.api.deps import get_db
-
 from .oauth import OAuthError, validate_token
-from .services import IntegrationServiceError
+from .services import IntegrationServiceError, log_command
 from .tools import get_tool, tools_for_scopes
 
 router = APIRouter(tags=["integrations"])
@@ -41,7 +40,7 @@ def _make_error(code: int, message: str, req_id: Any) -> dict:
 def _bearer_token(request: Request) -> str | None:
     auth = request.headers.get("authorization", "")
     if auth.startswith("Bearer "):
-        return auth[len("Bearer "):]
+        return auth[len("Bearer ") :]
     return None
 
 
@@ -72,11 +71,14 @@ async def _handle_rpc(request: Request, db) -> dict:
     granted = {s for s in token_info["scopes"].split(",") if s}
 
     if method == "initialize":
-        return _make_result({
-            "protocolVersion": "2024-11-05",
-            "capabilities": {"tools": {}},
-            "serverInfo": {"name": "careeros", "version": "1.0.0"},
-        }, req_id)
+        return _make_result(
+            {
+                "protocolVersion": "2024-11-05",
+                "capabilities": {"tools": {}},
+                "serverInfo": {"name": "careeros", "version": "1.0.0"},
+            },
+            req_id,
+        )
 
     if method == "tools/list":
         tools = tools_for_scopes(token_info["scopes"])
@@ -94,36 +96,74 @@ async def _handle_rpc(request: Request, db) -> dict:
         if tool.scope not in granted:
             return _make_error(INVALID_PARAMS, f"Insufficient scope: {tool.scope}", req_id)
 
+        import time as _time
+
+        start = _time.time()
+        error_message = None
+        result_value = None
+        status = "success"
+
         try:
-            result = tool.handler(db=db, user_id=user_id, **arguments)
+            if inspect.iscoroutinefunction(tool.handler):
+                result_value = await tool.handler(db=db, user_id=user_id, **arguments)
+            else:
+                result_value = tool.handler(db=db, user_id=user_id, **arguments)
             return _make_result(
-                {"content": [{"type": "text", "text": str(result)}]},
+                {"content": [{"type": "text", "text": str(result_value)}]},
                 req_id,
             )
         except IntegrationServiceError as e:
-            return _make_error(INVALID_PARAMS, e.message, req_id)
+            status = "error"
+            error_message = str(e)
+            result_value = {"error": str(e)}
+            return _make_error(INVALID_PARAMS, str(e), req_id)
         except Exception as e:
+            status = "error"
+            error_message = str(e)
+            result_value = {"error": str(e)}
             return _make_error(INTERNAL_ERROR, str(e), req_id)
+        finally:
+            duration_ms = int((_time.time() - start) * 1000)
+            log_command(
+                db,
+                user_id=user_id,
+                client="claude",
+                tool_name=tool_name,
+                arguments=arguments,
+                result=result_value,
+                status=status,
+                error_message=error_message,
+                duration_ms=duration_ms,
+                ip_address=request.client.host if request.client else None,
+            )
 
     return _make_error(METHOD_NOT_FOUND, f"Unknown method: {method}", req_id)
 
 
 @router.post("/mcp")
-async def mcp_endpoint(request: Request, db=Depends(get_db)):
+async def mcp_endpoint(request: Request):
     """MCP streamable HTTP endpoint for Claude connectors."""
-    result = await _handle_rpc(request, db)
-    return JSONResponse(content=result)
+    from src.api.deps import get_db as _get_db
+
+    db = next(_get_db())
+    try:
+        result = await _handle_rpc(request, db)
+        return JSONResponse(content=result)
+    finally:
+        db.close()
 
 
 @router.get("/mcp")
 async def mcp_discover():
     """MCP discovery endpoint."""
-    return JSONResponse(content={
-        "jsonrpc": "2.0",
-        "result": {
-            "protocolVersion": "2024-11-05",
-            "capabilities": {"tools": {}},
-            "serverInfo": {"name": "careeros", "version": "1.0.0"},
-        },
-        "id": None,
-    })
+    return JSONResponse(
+        content={
+            "jsonrpc": "2.0",
+            "result": {
+                "protocolVersion": "2024-11-05",
+                "capabilities": {"tools": {}},
+                "serverInfo": {"name": "careeros", "version": "1.0.0"},
+            },
+            "id": None,
+        }
+    )

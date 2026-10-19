@@ -17,6 +17,7 @@ from ..ai.features.ats_scanner import ATSScanner
 from ..apply.resume_generator import ResumeGenerator
 from ..models.application import ApplicationStatus
 from ..models.candidate import CandidateProfile
+from ..models.integration_command_log import IntegrationCommandLog
 from ..models.networking import Contact, FollowUpSchedule
 from ..models.resume import Resume
 from ..models.search_preferences import SearchPreferences
@@ -30,17 +31,24 @@ from ..search.service import PersonalizedSearchService
 class IntegrationServiceError(Exception):
     """Raised when an integration service operation fails."""
 
+    def __init__(self, error: str, description: str = "", status_code: int = 400):
+        super().__init__(description or error)
+        self.error = error
+        self.description = description
+        self.status_code = status_code
+
 
 # ── Jobs / search ───────────────────────────────────────────────────────
 
-def svc_search_jobs(db: Session, *, user_id: int, query: str, limit: int = 10) -> dict:
+
+async def svc_search_jobs(db: Session, *, user_id: int, query: str, limit: int = 10) -> dict:
     """Run a personalized search for the user and return matched jobs."""
     service = PersonalizedSearchService(db)
-    run = service.run_for_user(user_id)
+    run = await service.run_for_user(user_id)
     db.commit()
 
     jobs = []
-    for j in (run.jobs_matched if hasattr(run, "jobs_matched") else []):
+    for j in run.jobs_matched if hasattr(run, "jobs_matched") else []:
         jobs.append(
             {
                 "id": getattr(j, "id", None),
@@ -62,6 +70,7 @@ def svc_search_jobs(db: Session, *, user_id: int, query: str, limit: int = 10) -
 
 
 # ── ATS / resume ────────────────────────────────────────────────────────
+
 
 def svc_scan_resume(
     db: Session,
@@ -89,11 +98,7 @@ def svc_scan_library_resume(
     job_description: Optional[str] = None,
 ) -> dict:
     """Scan a library resume (stored file) for ATS compatibility."""
-    resume = (
-        db.query(Resume)
-        .filter(Resume.id == resume_id, Resume.user_id == user_id)
-        .first()
-    )
+    resume = db.query(Resume).filter(Resume.id == resume_id, Resume.user_id == user_id).first()
     if not resume:
         raise IntegrationServiceError("Resume not found", status_code=404)
 
@@ -139,9 +144,8 @@ def svc_scan_library_resume(
 
 # ── Applications ────────────────────────────────────────────────────────
 
-def svc_get_applications(
-    db: Session, *, user_id: int, status: Optional[str] = None
-) -> list[dict]:
+
+def svc_get_applications(db: Session, *, user_id: int, status: Optional[str] = None) -> list[dict]:
     """List the user's applications, optionally filtered by status."""
     repo = ApplicationRepository(db)
     if status:
@@ -186,11 +190,7 @@ def svc_create_application(
 
     source_resume_id = None
     if resume_id is not None:
-        resume = (
-            db.query(Resume)
-            .filter(Resume.id == resume_id, Resume.user_id == user_id)
-            .first()
-        )
+        resume = db.query(Resume).filter(Resume.id == resume_id, Resume.user_id == user_id).first()
         if not resume:
             raise IntegrationServiceError("Resume not found", status_code=404)
         source_resume_id = resume.id
@@ -212,9 +212,8 @@ def svc_create_application(
 
 # ── Documents ───────────────────────────────────────────────────────────
 
-def svc_generate_resume(
-    db: Session, *, user_id: int, application_id: int, resume_id: Optional[int] = None
-) -> dict:
+
+def svc_generate_resume(db: Session, *, user_id: int, application_id: int, resume_id: Optional[int] = None) -> dict:
     """Generate a tailored resume for an application."""
     repo = ApplicationRepository(db)
     app = repo.get_by_id(application_id, user_id=user_id)
@@ -222,11 +221,7 @@ def svc_generate_resume(
         raise IntegrationServiceError("Application not found", status_code=404)
 
     if resume_id is not None:
-        resume = (
-            db.query(Resume)
-            .filter(Resume.id == resume_id, Resume.user_id == user_id)
-            .first()
-        )
+        resume = db.query(Resume).filter(Resume.id == resume_id, Resume.user_id == user_id).first()
         if not resume:
             raise IntegrationServiceError("Resume not found", status_code=404)
 
@@ -309,6 +304,7 @@ def svc_generate_cover_letter(
 
 # ── Digest ──────────────────────────────────────────────────────────────
 
+
 def svc_get_digest(db: Session, *, user_id: int) -> dict:
     """Get the latest completed search run digest for the user."""
     run = (
@@ -340,9 +336,15 @@ def svc_get_digest(db: Session, *, user_id: int) -> dict:
 
 # ── Outreach ────────────────────────────────────────────────────────────
 
+
 def svc_add_contact(
-    db: Session, *, user_id: int, name: str, role: Optional[str] = None,
-    company: Optional[str] = None, email: Optional[str] = None,
+    db: Session,
+    *,
+    user_id: int,
+    name: str,
+    role: Optional[str] = None,
+    company: Optional[str] = None,
+    email: Optional[str] = None,
 ) -> dict:
     """Add a networking contact."""
     contact = Contact(
@@ -403,6 +405,7 @@ def svc_add_followup(
 
 # ── Digest send ─────────────────────────────────────────────────────────
 
+
 def svc_send_digest(db: Session, *, user_id: int) -> dict:
     """Send the latest completed search digest to the user's connected channel."""
     from ..alerts.telegram import TelegramAlerter
@@ -446,10 +449,74 @@ def svc_send_digest(db: Session, *, user_id: int) -> dict:
     except Exception:
         digest = f"Your search found {run.jobs_matched} jobs."
 
-    try:
-        alerter = TelegramAlerter()
-        sent = alerter.send_digest(cfg.chat_id, digest)
-        return {"sent": bool(sent), "message": "Digest sent" if sent else "Send failed"}
-    except Exception as e:
-        return {"sent": False, "message": f"Send failed: {e}"}
+        try:
+            alerter = TelegramAlerter()
+            sent = alerter.send_digest(cfg.chat_id, digest)
+            return {"sent": bool(sent), "message": "Digest sent" if sent else "Send failed"}
+        except Exception as e:
+            return {"sent": False, "message": f"Send failed: {e}"}
 
+
+# ── Command logging ──────────────────────────────────────────────────────
+
+
+def log_command(
+    db: Session,
+    *,
+    user_id: int,
+    client: str,
+    tool_name: str,
+    arguments: Optional[dict],
+    result: Optional[dict],
+    status: str,
+    error_message: Optional[str] = None,
+    duration_ms: Optional[int] = None,
+    ip_address: Optional[str] = None,
+) -> None:
+    """Record an AI connector tool invocation for audit trail.
+
+    Arguments are stored truncated to avoid bloating the table with large
+    payloads (e.g. full resume text). Errors are stored verbatim for debugging.
+    """
+    log = IntegrationCommandLog(
+        user_id=user_id,
+        client=client,
+        tool_name=tool_name,
+        arguments=_truncate_json(arguments),
+        result_summary=_summarize_result(result),
+        status=status,
+        error_message=error_message,
+        duration_ms=duration_ms,
+        ip_address=ip_address,
+    )
+    db.add(log)
+    db.commit()
+
+
+def _truncate_json(data: Optional[dict], max_chars: int = 2000) -> Optional[str]:
+    """Serialize dict to JSON, truncating to max_chars to avoid DB bloat."""
+    if data is None:
+        return None
+    import json
+
+    text = json.dumps(data, ensure_ascii=False)
+    if len(text) > max_chars:
+        text = text[: max_chars - 3] + "..."
+    return text
+
+
+def _summarize_result(result: Optional[dict]) -> Optional[str]:
+    """Produce a short human-readable summary of a tool result."""
+    if result is None:
+        return None
+    if isinstance(result, dict):
+        if result.get("message"):
+            return result["message"][:200]
+        if result.get("score") is not None:
+            return f"score={result['score']}"
+        if result.get("jobs_found") is not None:
+            return f"jobs_found={result['jobs_found']}"
+        if result.get("sent") is not None:
+            return f"sent={result['sent']}"
+        return f"{len(result)} keys"
+    return str(result)[:200]

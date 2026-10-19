@@ -5,10 +5,12 @@ Public schema discovery plus verified-user authorization flows.
 
 from __future__ import annotations
 
+import inspect
+import time
 from datetime import datetime, timezone
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
 
 from ...integrations.oauth import (
@@ -19,6 +21,22 @@ from ...integrations.oauth import (
     refresh,
     revoke,
     revoke_user_grants,
+    validate_token,
+)
+from ...integrations.services import (
+    IntegrationServiceError,
+    log_command,
+    svc_add_contact,
+    svc_add_followup,
+    svc_create_application,
+    svc_generate_cover_letter,
+    svc_generate_resume,
+    svc_get_applications,
+    svc_get_digest,
+    svc_scan_library_resume,
+    svc_scan_resume,
+    svc_search_jobs,
+    svc_send_digest,
 )
 from ..deps import get_current_user, get_db, require_verified
 
@@ -425,3 +443,162 @@ def gpt_schema():
             }
         },
     }
+
+
+# ── Tool call helpers ───────────────────────────────────────────────────
+
+
+def _require_bearer_token(request: Request, db) -> dict:
+    """Validate Bearer token from request and return token info."""
+    auth = request.headers.get("authorization", "")
+    if not auth.startswith("Bearer "):
+        raise OAuthError("invalid_request", "Missing Bearer token", status_code=401)
+    token = auth[len("Bearer ") :]
+    return validate_token(db, token=token)
+
+
+async def _run_tool(
+    request: Request,
+    db,
+    tool_name: str,
+    handler,
+    body: dict,
+):
+    """Validate token, run tool service, log the command, return result or error."""
+    token_info = _require_bearer_token(request, db)
+    user_id = token_info["user_id"]
+    client = _client_for_user(db, user_id)
+
+    start = time.time()
+    error_message = None
+    result = None
+    status = "success"
+
+    try:
+        if inspect.iscoroutinefunction(handler):
+            result = await handler(db=db, user_id=user_id, **body)
+        else:
+            result = handler(db=db, user_id=user_id, **body)
+    except IntegrationServiceError as e:
+        status = "error"
+        error_message = str(e)
+        result = {"error": str(e)}
+    except Exception as e:  # noqa: BLE001
+        status = "error"
+        error_message = str(e)
+        result = {"error": str(e)}
+    finally:
+        duration_ms = int((time.time() - start) * 1000)
+        log_command(
+            db,
+            user_id=user_id,
+            client=client,
+            tool_name=tool_name,
+            arguments=body,
+            result=result,
+            status=status,
+            error_message=error_message,
+            duration_ms=duration_ms,
+            ip_address=request.client.host if request.client else None,
+        )
+
+    if status == "error":
+        raise HTTPException(status_code=400, detail={"error": error_message or "Tool error"})
+
+    return result
+
+
+def _client_for_user(db, user_id: int) -> str:
+    """Determine which client (chatgpt/claude) owns the most recent active grant."""
+    from src.models.oauth import OAuthClient, OAuthGrant
+
+    grant = (
+        db.query(OAuthGrant)
+        .filter(OAuthGrant.user_id == user_id, OAuthGrant.revoked_at.is_(None))
+        .order_by(OAuthGrant.created_at.desc())
+        .first()
+    )
+    if not grant:
+        return "unknown"
+    client = db.query(OAuthClient).filter(OAuthClient.id == grant.client_id).first()
+    return client.name if client else "unknown"
+
+
+# ── GPT Actions tool route handlers ─────────────────────────────────────
+
+
+@router.post("/search_jobs")
+async def tool_search_jobs(request: Request, db=Depends(get_db)):
+    """Search and match jobs."""
+    body = await request.json()
+    return await _run_tool(request, db, "search_jobs", svc_search_jobs, body)
+
+
+@router.post("/scan_resume")
+async def tool_scan_resume(request: Request, db=Depends(get_db)):
+    """Scan resume text for ATS compatibility."""
+    body = await request.json()
+    return await _run_tool(request, db, "scan_resume", svc_scan_resume, body)
+
+
+@router.post("/scan_library_resume")
+async def tool_scan_library_resume(request: Request, db=Depends(get_db)):
+    """Scan a stored library resume by ID."""
+    body = await request.json()
+    return await _run_tool(request, db, "scan_library_resume", svc_scan_library_resume, body)
+
+
+@router.post("/get_applications")
+async def tool_get_applications(request: Request, db=Depends(get_db)):
+    """List the user's job applications."""
+    body = await request.json()
+    return await _run_tool(request, db, "get_applications", svc_get_applications, body)
+
+
+@router.post("/create_application")
+async def tool_create_application(request: Request, db=Depends(get_db)):
+    """Create a new job application tracking record."""
+    body = await request.json()
+    return await _run_tool(request, db, "create_application", svc_create_application, body)
+
+
+@router.post("/generate_resume")
+async def tool_generate_resume(request: Request, db=Depends(get_db)):
+    """Generate a tailored resume PDF for an application."""
+    body = await request.json()
+    return await _run_tool(request, db, "generate_resume", svc_generate_resume, body)
+
+
+@router.post("/generate_cover_letter")
+async def tool_generate_cover_letter(request: Request, db=Depends(get_db)):
+    """Generate a tailored cover letter PDF for an application."""
+    body = await request.json()
+    return await _run_tool(request, db, "generate_cover_letter", svc_generate_cover_letter, body)
+
+
+@router.post("/get_digest")
+async def tool_get_digest(request: Request, db=Depends(get_db)):
+    """Get the latest completed job-search digest."""
+    body = await request.json()
+    return await _run_tool(request, db, "get_digest", svc_get_digest, body)
+
+
+@router.post("/send_digest")
+async def tool_send_digest(request: Request, db=Depends(get_db)):
+    """Send the latest job digest to the user's connected channel."""
+    body = await request.json()
+    return await _run_tool(request, db, "send_digest", svc_send_digest, body)
+
+
+@router.post("/add_contact")
+async def tool_add_contact(request: Request, db=Depends(get_db)):
+    """Add a networking contact to the outreach CRM."""
+    body = await request.json()
+    return await _run_tool(request, db, "add_contact", svc_add_contact, body)
+
+
+@router.post("/add_followup")
+async def tool_add_followup(request: Request, db=Depends(get_db)):
+    """Schedule a follow-up with a networking contact."""
+    body = await request.json()
+    return await _run_tool(request, db, "add_followup", svc_add_followup, body)

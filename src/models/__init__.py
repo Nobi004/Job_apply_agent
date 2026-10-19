@@ -28,6 +28,7 @@ from .candidate import (
 )
 from .event import DomainEvent
 from .feedback import MatchFeedback
+from .integration_command_log import IntegrationCommandLog
 from .job import Company, Job, JobRequirement
 from .networking import Contact, FollowUpSchedule, Interview, OutreachMessage
 from .notification import NotificationPreference
@@ -124,4 +125,5 @@ __all__ = [
     "SavedSearch",
     "OAuthClient",
     "OAuthGrant",
+    "IntegrationCommandLog",
 ]
