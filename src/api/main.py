@@ -12,6 +12,8 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from src.integrations.mcp_server import router as mcp_router
+
 from ..config import VERSION
 from ..logging_config import get_logger, setup_logging
 from .deps import get_current_user, require_verified
@@ -190,6 +192,8 @@ app.include_router(intelligence_router, dependencies=[_auth_required])
 app.include_router(integrations_router, dependencies=[_auth_required])
 # Public schema discovery (no auth — needed for GPT Actions import)
 app.include_router(integrations_schema_router)
+# MCP server for Claude (auth handled per-request via Bearer token)
+app.include_router(mcp_router)
 app.include_router(outreach_router, dependencies=[_auth_required])
 app.include_router(orchestration_router, dependencies=[_service_auth])
 app.include_router(tracking_router, dependencies=[_service_auth])
