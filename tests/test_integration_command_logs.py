@@ -1,8 +1,7 @@
 """Tests for AI connector command logging."""
 
-import json
-import os
 import hashlib
+import os
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -140,7 +139,7 @@ class TestIntegrationCommandLogging:
     def test_gpt_create_application_creates_error_log(self, client):
         """POST /integrations/create_application should log even on error."""
         db = create_session()
-        bearer_token = _seed_oauth_grant(db, client.user_id, "chatgpt", "jobs:write")
+        bearer_token = _seed_oauth_grant(db, client.user_id, "chatgpt", "applications:write")
         db.close()
 
         body = {"job_id": 1}

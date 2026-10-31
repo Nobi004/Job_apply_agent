@@ -19,7 +19,7 @@ from .oauth import OAuthError, validate_token
 from .services import IntegrationServiceError, log_command
 from .tools import get_tool, tools_for_scopes
 
-router = APIRouter(tags=["integrations"])
+router = APIRouter(prefix="/integrations", tags=["integrations"])
 
 # MCP error codes
 PARSE_ERROR = -32700

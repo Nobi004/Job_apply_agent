@@ -8,9 +8,11 @@ independent of the request layer so it can be unit-tested directly.
 from __future__ import annotations
 
 import hashlib
+import re
 import secrets
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Optional
+from urllib.parse import urlparse
 
 if TYPE_CHECKING:
     from ..models.user import User
@@ -61,17 +63,80 @@ def _get_client(db: Session, client_id: str):
     return client
 
 
+# Keep in sync with the seed in alembic z1y2x3w4v5u6 and ALL_SCOPES in
+# src/api/routes/openapi_export.py.
+DEFAULT_CONNECTOR_SCOPES = (
+    "jobs:read,jobs:write,ats:scan,applications:read,applications:write,"
+    "documents:generate,digest:read,digest:write,outreach:write"
+)
+DEFAULT_CONNECTOR_CLIENTS = {
+    "chatgpt": "https://chatgpt.com/a/gpt-actions/oauth/callback",
+    "claude": "https://claude.ai/api/mcp/auth/callback",
+}
+
+
+def seed_default_clients(db: Session) -> None:
+    """Idempotently insert the chatgpt/claude connector clients.
+
+    SQLite deployments (including the Azure free demo) create tables with
+    create_all and never run alembic, so the migration seed alone is not
+    enough for them.
+    """
+    from ..models.oauth import OAuthClient  # type: ignore
+
+    for name, redirect_uri in DEFAULT_CONNECTOR_CLIENTS.items():
+        exists = db.query(OAuthClient).filter(OAuthClient.name == name).first()
+        if not exists:
+            db.add(
+                OAuthClient(
+                    name=name,
+                    redirect_uri=redirect_uri,
+                    scopes=DEFAULT_CONNECTOR_SCOPES,
+                    is_active=True,
+                )
+            )
+    db.commit()
+
+
+def _split_scopes(raw: str) -> set[str]:
+    """Split a scope string on commas and/or whitespace (OAuth uses spaces)."""
+    return {s for s in re.split(r"[,\s]+", (raw or "").strip()) if s}
+
+
 def _verify_scope(client_scopes: str, requested: str) -> str:
-    """Return the intersection of client and requested scopes."""
-    client_set = set(s for s in client_scopes.split(",") if s)
-    requested_set = set(s for s in requested.split(",") if s)
-    granted = sorted(client_set & requested_set)
+    """Return the intersection of client and requested scopes.
+
+    Accepts both comma- and space-delimited scope strings (RFC 6749 uses
+    spaces). An empty/missing request grants all of the client's scopes.
+    """
+    client_set = _split_scopes(client_scopes)
+    requested_set = _split_scopes(requested)
+    granted = sorted(client_set & requested_set) if requested_set else sorted(client_set)
     if not granted:
         raise OAuthError(
             "invalid_scope",
             "No requested scopes are authorized for this client",
         )
     return ",".join(granted)
+
+
+def _redirect_uri_allowed(registered: str, requested: str) -> bool:
+    """Exact match, or same https origin as the registered redirect URI.
+
+    ChatGPT's callback path contains the GPT id (https://chatgpt.com/aip/<id>/oauth/callback)
+    so it cannot be registered up front; Claude likewise versions its path.
+    Restricting to the registered origin keeps redirects off-host.
+    """
+    if not requested:
+        return True
+    if requested == registered:
+        return True
+    reg, req = urlparse(registered), urlparse(requested)
+    return (
+        req.scheme == "https"
+        and reg.scheme == "https"
+        and req.netloc.lower() == reg.netloc.lower()
+    )
 
 
 def _store_grant(
@@ -117,7 +182,7 @@ def authorize(
 
     client = _get_client(db, client_id)
 
-    if redirect_uri and redirect_uri != client.redirect_uri:
+    if not _redirect_uri_allowed(client.redirect_uri, redirect_uri or ""):
         raise OAuthError(
             "invalid_request",
             "redirect_uri does not match registered client redirect_uri",

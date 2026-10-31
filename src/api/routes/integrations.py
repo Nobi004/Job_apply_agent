@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 
 from ...integrations.oauth import (
@@ -151,18 +152,68 @@ def list_clients(
     ]
 
 
+def _login_redirect_url(request: Request) -> str:
+    """Frontend login URL carrying a `next` back to this authorize request.
+
+    The session cookie is issued on the frontend origin (all browser API
+    traffic goes through its /api rewrite), so `next` is rebuilt as an
+    absolute frontend path: /api/... when the request already came through
+    the rewrite, /api + path when it hit the API origin directly.
+    """
+    import os
+    from urllib.parse import quote
+
+    frontend = os.getenv("FRONTEND_URL", "http://localhost:3000").rstrip("/")
+    path = request.url.path
+    if not path.startswith("/api/"):
+        path = "/api" + path
+    query = request.url.query
+    next_url = path + (f"?{query}" if query else "")
+    return f"{frontend}/login?next={quote(next_url, safe='')}"
+
+
+def _session_user_or_none(request: Request, db):
+    """Resolve the browser session user; None when not signed in."""
+    from ..deps import get_current_user as _resolve
+
+    try:
+        return _resolve(
+            authorization=request.headers.get("authorization"),
+            request=request,
+            db=db,
+        )
+    except HTTPException:
+        return None
+
+
 @router.get("/authorize")
 def authorize_connector(
+    request: Request,
+    response_type: Optional[str] = Query(None),
     client_id: str = Query(...),
     redirect_uri: Optional[str] = Query(None),
     scope: str = Query(""),
     state: Optional[str] = Query(None),
     code_challenge: Optional[str] = Query(None),
     code_challenge_method: Optional[str] = Query(None),
-    current_user=Depends(require_verified),
     db=Depends(get_db),
 ):
-    """Start the OAuth authorization code flow."""
+    """Start the OAuth authorization code flow.
+
+    Browser flow (ChatGPT Actions opens this URL in the user's browser):
+    unauthenticated → redirect to frontend login and back; authenticated →
+    302 to the client's redirect_uri with code & state. API callers without
+    response_type still receive the code as JSON.
+    """
+    current_user = _session_user_or_none(request, db)
+    if current_user is None:
+        return RedirectResponse(_login_redirect_url(request), status_code=302)
+    if not current_user.email_verified_at:
+        raise HTTPException(
+            status_code=403,
+            detail={"message": "Email not verified", "resend": True},
+        )
+
     try:
         result = authorize(
             db,
@@ -177,8 +228,16 @@ def authorize_connector(
     except OAuthError as e:
         _error_response(e.error, e.description, e.status_code)
 
-    # In a browser-based flow the client redirects the user here with the code.
-    # For API consumers we return the code directly in the body.
+    if response_type == "code" and redirect_uri:
+        from urllib.parse import urlencode
+
+        params = {"code": result["code"]}
+        if state:
+            params["state"] = state
+        sep = "&" if "?" in redirect_uri else "?"
+        return RedirectResponse(f"{redirect_uri}{sep}{urlencode(params)}", status_code=302)
+
+    # API consumers: return the code directly in the body.
     return {
         "code": result["code"],
         "state": result["state"],
@@ -187,12 +246,33 @@ def authorize_connector(
     }
 
 
+async def _token_request_from(request: Request) -> TokenRequest:
+    """Parse the token request from form-encoded body (RFC 6749) or JSON."""
+    content_type = request.headers.get("content-type", "")
+    if "application/x-www-form-urlencoded" in content_type or "multipart/form-data" in content_type:
+        form = await request.form()
+        return TokenRequest(
+            grant_type=str(form.get("grant_type") or ""),
+            code=form.get("code"),
+            redirect_uri=form.get("redirect_uri"),
+            code_verifier=form.get("code_verifier"),
+            refresh_token=form.get("refresh_token"),
+        )
+    body = await request.json()
+    return TokenRequest(**body)
+
+
 @router.post("/token", response_model=TokenResponse)
-def token_endpoint(
-    data: TokenRequest,
+async def token_endpoint(
+    request: Request,
     db=Depends(get_db),
 ):
-    """Exchange authorization code or refresh token for access tokens."""
+    """Exchange authorization code or refresh token for access tokens.
+
+    Accepts both application/x-www-form-urlencoded (ChatGPT's OAuth client)
+    and application/json.
+    """
+    data = await _token_request_from(request)
     try:
         if data.grant_type == "authorization_code":
             if not data.code:
@@ -252,199 +332,6 @@ def test_connector(
     )
 
 
-@router.get("/gpt-schema.json")
-def gpt_schema():
-    """OpenAPI schema fragment for importing into ChatGPT Custom GPT Actions.
-
-    Public discovery endpoint — authorization is enforced per-call on the
-    underlying routes. Generated from the app route table so it cannot drift.
-    """
-    return {
-        "openapi": "3.0.1",
-        "info": {
-            "title": "CareerOS AI Connector",
-            "version": "1.0.0",
-            "description": "Control your CareerOS job-search platform from ChatGPT.",
-        },
-        "servers": [{"url": "https://careeros-api-nobi-btamg4h3eegbb8cx.indiasouthcentral-01.azurewebsites.net"}],
-        "paths": {
-            "/integrations/search_jobs": {
-                "post": {
-                    "summary": "Search and match jobs",
-                    "operationId": "searchJobs",
-                    "requestBody": {
-                        "required": True,
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "query": {"type": "string"},
-                                        "limit": {"type": "integer", "default": 10},
-                                    },
-                                    "required": ["query"],
-                                }
-                            }
-                        },
-                    },
-                    "responses": {"200": {"description": "Job shortlist"}},
-                    "security": [{"bearerAuth": []}],
-                }
-            },
-            "/integrations/scan_resume": {
-                "post": {
-                    "summary": "ATS resume scan",
-                    "operationId": "scanResume",
-                    "requestBody": {
-                        "required": True,
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "resume_text": {"type": "string"},
-                                        "job_description": {"type": "string"},
-                                    },
-                                    "required": ["resume_text"],
-                                }
-                            }
-                        },
-                    },
-                    "responses": {"200": {"description": "ATS score and gaps"}},
-                    "security": [{"bearerAuth": []}],
-                }
-            },
-            "/integrations/get_applications": {
-                "get": {
-                    "summary": "List user applications",
-                    "operationId": "getApplications",
-                    "responses": {"200": {"description": "Application list"}},
-                    "security": [{"bearerAuth": []}],
-                }
-            },
-            "/integrations/create_application": {
-                "post": {
-                    "summary": "Track a job application",
-                    "operationId": "createApplication",
-                    "requestBody": {
-                        "required": True,
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "job_id": {"type": "integer"},
-                                        "notes": {"type": "string"},
-                                    },
-                                    "required": ["job_id"],
-                                }
-                            }
-                        },
-                    },
-                    "responses": {"200": {"description": "Application created"}},
-                    "security": [{"bearerAuth": []}],
-                }
-            },
-            "/integrations/generate_resume": {
-                "post": {
-                    "summary": "Generate tailored resume",
-                    "operationId": "generateResume",
-                    "requestBody": {
-                        "required": True,
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "application_id": {"type": "integer"},
-                                        "resume_id": {"type": "integer"},
-                                    },
-                                    "required": ["application_id"],
-                                }
-                            }
-                        },
-                    },
-                    "responses": {"200": {"description": "Generated resume document"}},
-                    "security": [{"bearerAuth": []}],
-                }
-            },
-            "/integrations/generate_cover_letter": {
-                "post": {
-                    "summary": "Generate tailored cover letter",
-                    "operationId": "generateCoverLetter",
-                    "requestBody": {
-                        "required": True,
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "application_id": {"type": "integer"},
-                                        "engine": {"type": "string", "default": "template"},
-                                        "resume_id": {"type": "integer"},
-                                    },
-                                    "required": ["application_id"],
-                                }
-                            }
-                        },
-                    },
-                    "responses": {"200": {"description": "Generated cover letter"}},
-                    "security": [{"bearerAuth": []}],
-                }
-            },
-            "/integrations/get_digest": {
-                "get": {
-                    "summary": "Get latest job digest",
-                    "operationId": "getDigest",
-                    "responses": {"200": {"description": "Digest summary"}},
-                    "security": [{"bearerAuth": []}],
-                }
-            },
-            "/integrations/send_digest": {
-                "post": {
-                    "summary": "Send job digest",
-                    "operationId": "sendDigest",
-                    "responses": {"200": {"description": "Digest sent"}},
-                    "security": [{"bearerAuth": []}],
-                }
-            },
-            "/integrations/add_contact": {
-                "post": {
-                    "summary": "Add networking contact",
-                    "operationId": "addContact",
-                    "requestBody": {
-                        "required": True,
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "name": {"type": "string"},
-                                        "company": {"type": "string"},
-                                        "email": {"type": "string"},
-                                    },
-                                    "required": ["name"],
-                                }
-                            }
-                        },
-                    },
-                    "responses": {"200": {"description": "Contact added"}},
-                    "security": [{"bearerAuth": []}],
-                }
-            },
-        },
-        "components": {
-            "securitySchemes": {
-                "bearerAuth": {
-                    "type": "http",
-                    "scheme": "bearer",
-                    "bearerFormat": "JWT",
-                }
-            }
-        },
-    }
-
-
 # ── Tool call helpers ───────────────────────────────────────────────────
 
 
@@ -468,6 +355,30 @@ async def _run_tool(
     token_info = _require_bearer_token(request, db)
     user_id = token_info["user_id"]
     client = _client_for_user(db, user_id)
+
+    # Scope gate: the grant must include the tool's required scope.
+    from ...integrations.tools import get_tool
+
+    required_scope = get_tool(tool_name).scope
+    granted = {s for s in (token_info.get("scopes") or "").replace(",", " ").split() if s}
+    if required_scope not in granted:
+        # Rejected commands are recorded too — ChatGPT attempted them.
+        log_command(
+            db,
+            user_id=user_id,
+            client=client,
+            tool_name=tool_name,
+            arguments=body,
+            result={"error": "insufficient_scope", "required_scope": required_scope},
+            status="error",
+            error_message=f"insufficient_scope: requires {required_scope}",
+            duration_ms=0,
+            ip_address=request.client.host if request.client else None,
+        )
+        raise HTTPException(
+            status_code=403,
+            detail={"error": "insufficient_scope", "required_scope": required_scope},
+        )
 
     start = time.time()
     error_message = None
