@@ -25,7 +25,6 @@ from ..models.search_run import SearchRun
 from ..models.user_job_state import UserJobState
 from ..repositories.application_repo import ApplicationRepository
 from ..repositories.job_repo import JobRepository
-from ..search.service import PersonalizedSearchService
 
 
 class IntegrationServiceError(Exception):
@@ -43,6 +42,10 @@ class IntegrationServiceError(Exception):
 
 async def svc_search_jobs(db: Session, *, user_id: int, query: str, limit: int = 10) -> dict:
     """Run a personalized search for the user and return matched jobs."""
+    # Imported lazily: the search stack pulls in scraper dependencies
+    # (bs4, etc.) that the read-only demo package intentionally omits.
+    from ..search.service import PersonalizedSearchService
+
     service = PersonalizedSearchService(db)
     run = await service.run_for_user(user_id)
     db.commit()
