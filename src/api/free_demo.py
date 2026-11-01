@@ -43,6 +43,28 @@ from .routes.integrations import router as integrations_router
 from .routes.openapi_export import router as integrations_schema_router
 
 
+def _add_missing_oauth_grant_columns() -> None:
+    """Bring a pre-PKCE oauth_grants table up to the current model.
+
+    The demo database under /home/careeros-demo persists across deploys and
+    SQLite's create_all never alters existing tables, so grants created by
+    older builds lack the PKCE columns and every token-exchange query fails.
+    Mirrors the seed_default_clients workaround below (same root cause).
+    """
+    db = create_session()
+    try:
+        conn = db.connection()
+        cols = {row[1] for row in conn.exec_driver_sql("PRAGMA table_info(oauth_grants)").fetchall()}
+        if not cols:  # table not created yet; create_all already made it current
+            return
+        for column in ("code_challenge", "code_challenge_method"):
+            if column not in cols:
+                conn.exec_driver_sql(f"ALTER TABLE oauth_grants ADD COLUMN {column} TEXT")
+        db.commit()
+    finally:
+        db.close()
+
+
 @asynccontextmanager
 async def lifespan(app):
     if os.getenv("FREE_DEMO") != "true":
@@ -52,6 +74,7 @@ async def lifespan(app):
         raise RuntimeError("Demo database must be isolated under /home/careeros-demo")
     os.makedirs("/home/careeros-demo", exist_ok=True)
     init_models()
+    _add_missing_oauth_grant_columns()
     auth.init_login_limiter(None)
     db = create_session()
     try:
