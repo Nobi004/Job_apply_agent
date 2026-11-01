@@ -6,6 +6,8 @@ redirect_uri origin rules, and an OAuth-authenticated tool call that lands
 in the command log.
 """
 
+import base64
+import hashlib
 import os
 from urllib.parse import parse_qs, urlparse
 
@@ -23,6 +25,13 @@ ALL_SCOPES = (
     "jobs:read,jobs:write,ats:scan,applications:read,applications:write,"
     "documents:generate,digest:read,digest:write,outreach:write"
 )
+
+# RFC 7636 PKCE: verifier is 43-128 unreserved chars; challenge is
+# base64url(SHA256(verifier)) without padding (43 chars).
+PKCE_VERIFIER = "chatgpt-verifier-" + "a" * 36  # 53 chars
+PKCE_CHALLENGE = base64.urlsafe_b64encode(
+    hashlib.sha256(PKCE_VERIFIER.encode()).digest()
+).rstrip(b"=").decode()
 
 
 def auth_header(token: str) -> dict:
@@ -45,7 +54,11 @@ def _seed_chatgpt_client(db):
 
 def _authorize_json(client, token, **params):
     """Call /integrations/authorize in API mode (no response_type) -> code JSON."""
-    base = {"client_id": "chatgpt"}
+    base = {
+        "client_id": "chatgpt",
+        "code_challenge": PKCE_CHALLENGE,
+        "code_challenge_method": "S256",
+    }
     base.update(params)
     r = client.get(
         "/integrations/authorize",
@@ -70,7 +83,7 @@ class TestChatGPTAuthorizeFlow:
                 "redirect_uri": CHATGPT_REDIRECT,
                 "scope": "ats:scan jobs:read",
                 "state": "chatgpt-state-1",
-                "code_challenge": "challengevalue",
+                "code_challenge": PKCE_CHALLENGE,
                 "code_challenge_method": "S256",
             },
             headers=auth_header(client.user_token),
@@ -153,6 +166,8 @@ class TestChatGPTAuthorizeFlow:
                 "client_id": "chatgpt",
                 "redirect_uri": "https://chatgpt.com/connector/oauth/callback-xyz",
                 "scope": "ats:scan",
+                "code_challenge": PKCE_CHALLENGE,
+                "code_challenge_method": "S256",
             },
             headers=auth_header(client.user_token),
             follow_redirects=False,
@@ -178,7 +193,7 @@ class TestChatGPTTokenExchange:
                 "grant_type": "authorization_code",
                 "code": code,
                 "redirect_uri": CHATGPT_REDIRECT,
-                "code_verifier": "verifier-1",
+                "code_verifier": PKCE_VERIFIER,
                 "client_id": "chatgpt",
             },
         )
@@ -195,7 +210,10 @@ class TestChatGPTTokenExchange:
 
         r = _authorize_json(client, client.user_token, scope="ats:scan")
         code = r.json()["code"]
-        r = client.post("/integrations/token", json={"grant_type": "authorization_code", "code": code})
+        r = client.post(
+            "/integrations/token",
+            json={"grant_type": "authorization_code", "code": code, "code_verifier": PKCE_VERIFIER},
+        )
         assert r.status_code == 200, r.text
         assert r.json()["access_token"]
 
@@ -208,7 +226,7 @@ class TestChatGPTTokenExchange:
         code = r.json()["code"]
         r = client.post(
             "/integrations/token",
-            data={"grant_type": "authorization_code", "code": code},
+            data={"grant_type": "authorization_code", "code": code, "code_verifier": PKCE_VERIFIER},
         )
         refresh = r.json()["refresh_token"]
 
@@ -231,7 +249,7 @@ class TestChatGPTToolCall:
         code = r.json()["code"]
         r = client.post(
             "/integrations/token",
-            data={"grant_type": "authorization_code", "code": code},
+            data={"grant_type": "authorization_code", "code": code, "code_verifier": PKCE_VERIFIER},
         )
         access_token = r.json()["access_token"]
 
@@ -260,7 +278,7 @@ class TestChatGPTToolCall:
         code = r.json()["code"]
         r = client.post(
             "/integrations/token",
-            data={"grant_type": "authorization_code", "code": code},
+            data={"grant_type": "authorization_code", "code": code, "code_verifier": PKCE_VERIFIER},
         )
         access_token = r.json()["access_token"]
 
@@ -303,7 +321,11 @@ class TestProductionAuthWiring:
     def test_token_endpoint_reachable_without_session(self, unauth_client):
         r = unauth_client.post(
             "/integrations/token",
-            data={"grant_type": "authorization_code", "code": "bogus"},
+            data={
+                "grant_type": "authorization_code",
+                "code": "bogus",
+                "code_verifier": PKCE_VERIFIER,
+            },
         )
         # Must reach the handler (400 invalid_grant), not 401 from router auth.
         assert r.status_code == 400, r.text

@@ -51,7 +51,10 @@ platform. Every command is recorded per user in `IntegrationCommandLog`.
 ## How the OAuth pieces fit together
 
 - `authorization_code` + **PKCE (S256)** — the seeded `chatgpt` client is a
-  public client; no client secret is required.
+  public client; no client secret is required. PKCE is **enforced**: the
+  authorize endpoint requires a well-formed `code_challenge` with
+  `code_challenge_method=S256`, and the token endpoint requires a matching
+  `code_verifier` (codes are single-use and burned on failed verification).
 - **Redirect URI rule** — must be exact-match or the *same https origin* as
   the registered redirect URI. ChatGPT's callback path contains the GPT id
   (`/aip/<id>/oauth/callback`) and can't be pre-registered, so same-origin

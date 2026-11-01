@@ -52,7 +52,16 @@ def test_demo_serves_gpt_schema(monkeypatch):
 
 def test_demo_token_endpoint_reachable_but_validates(monkeypatch):
     for api, engine in _make_client(monkeypatch):
-        r = api.post("/integrations/token", data={"grant_type": "authorization_code", "code": "bogus"})
+        # Well-formed verifier + bogus code: must fail as invalid_grant
+        # (proves the endpoint validates, not 401 auth / 403 catch-all).
+        r = api.post(
+            "/integrations/token",
+            data={
+                "grant_type": "authorization_code",
+                "code": "bogus",
+                "code_verifier": "b" * 43,
+            },
+        )
         assert r.status_code == 400  # not 401 from auth, not 403 from catch-all
         assert r.json()["detail"]["error"] == "invalid_grant"
 

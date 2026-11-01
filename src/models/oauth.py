@@ -36,6 +36,10 @@ class OAuthGrant(Base):
     client_id: Mapped[int] = mapped_column(Integer, ForeignKey("oauth_clients.id", ondelete="CASCADE"), nullable=False)
     token_hash: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
     scopes: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    # PKCE (RFC 7636): set only on authorization-code grants. The S256
+    # challenge is verified against the code_verifier at exchange time.
+    code_challenge: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    code_challenge_method: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     revoked_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True, default=datetime.utcnow)

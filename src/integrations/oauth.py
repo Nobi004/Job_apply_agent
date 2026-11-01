@@ -7,7 +7,9 @@ independent of the request layer so it can be unit-tested directly.
 
 from __future__ import annotations
 
+import base64
 import hashlib
+import hmac
 import re
 import secrets
 from datetime import datetime, timedelta
@@ -103,6 +105,41 @@ def _split_scopes(raw: str) -> set[str]:
     return {s for s in re.split(r"[,\s]+", (raw or "").strip()) if s}
 
 
+# ── PKCE (RFC 7636, S256 only) ──────────────────────────────────────────
+
+# A verifier is 43-128 characters from the RFC 7636 unreserved set.
+_VERIFIER_RE = re.compile(r"^[A-Za-z0-9\-._~]{43,128}$")
+# An S256 challenge is base64url (no padding) of a SHA-256 digest: 43 chars.
+_CHALLENGE_RE = re.compile(r"^[A-Za-z0-9_-]{43}$")
+
+
+def _s256_challenge(code_verifier: str) -> str:
+    """BASE64URL-ENCODE(SHA256(ASCII(code_verifier))) without padding (RFC 7636 §4.2)."""
+    digest = hashlib.sha256(code_verifier.encode("ascii")).digest()
+    return base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
+
+
+def _verify_pkce_params(code_challenge: Optional[str], code_challenge_method: Optional[str]) -> str:
+    """Validate the PKCE parameters at authorization time; return the challenge.
+
+    PKCE is mandatory for connector clients and S256 is the only accepted
+    method (plain is rejected: it offers no interception protection).
+    """
+    if not code_challenge:
+        raise OAuthError("invalid_request", "code_challenge is required (PKCE)")
+    if code_challenge_method != "S256":
+        raise OAuthError(
+            "invalid_request",
+            "code_challenge_method must be S256",
+        )
+    if not _CHALLENGE_RE.match(code_challenge):
+        raise OAuthError(
+            "invalid_request",
+            "code_challenge is malformed for S256 (expected 43 base64url characters)",
+        )
+    return code_challenge
+
+
 def _verify_scope(client_scopes: str, requested: str) -> str:
     """Return the intersection of client and requested scopes.
 
@@ -190,6 +227,10 @@ def authorize(
 
     granted_scopes = _verify_scope(client.scopes, scope)
 
+    # PKCE (S256) is mandatory: reject authorizations that do not carry a
+    # well-formed challenge, and bind it to the single-use code below.
+    pkce_challenge = _verify_pkce_params(code_challenge, code_challenge_method)
+
     code = _generate_token()
     code_hash = _hash_token(code)
 
@@ -200,6 +241,8 @@ def authorize(
         client_id=client.id,
         token_hash=code_hash,
         scopes=granted_scopes,
+        code_challenge=pkce_challenge,
+        code_challenge_method="S256",
         expires_at=_now() + AUTHORIZATION_CODE_LIFETIME,
         created_at=_now(),
     )
@@ -214,14 +257,44 @@ def authorize(
     }
 
 
-def exchange(db: Session, *, code: str) -> dict:
-    """Exchange an authorization code for access + refresh tokens."""
+def exchange(db: Session, *, code: str, code_verifier: Optional[str] = None) -> dict:
+    """Exchange an authorization code for access + refresh tokens.
+
+    PKCE (RFC 7636, S256) is mandatory: the code must carry a stored
+    challenge and the presented verifier must match it in a constant-time
+    comparison. Codes are single-use — consumed on successful exchange AND
+    burned on failed PKCE verification so an intercepted code cannot be
+    brute-forced. No tokens are issued on any failure path.
+    """
+    if not code_verifier:
+        raise OAuthError(
+            "invalid_request",
+            "code_verifier is required (PKCE); complete /integrations/authorize with code_challenge first",
+        )
+    if not _VERIFIER_RE.match(code_verifier):
+        raise OAuthError(
+            "invalid_request",
+            "code_verifier is malformed (RFC 7636: 43-128 unreserved characters)",
+        )
+
     from ..models.oauth import OAuthGrant  # type: ignore
 
     code_hash = _hash_token(code)
     grant = db.query(OAuthGrant).filter(OAuthGrant.token_hash == code_hash, OAuthGrant.revoked_at.is_(None)).first()
     if not grant or grant.expires_at < _now():
         raise OAuthError("invalid_grant", "Authorization code is invalid or expired")
+
+    if not grant.code_challenge:
+        # Codes issued without PKCE are never accepted: revoke and refuse.
+        grant.revoked_at = _now()
+        db.commit()
+        raise OAuthError("invalid_grant", "Authorization code was not issued with PKCE")
+
+    if not hmac.compare_digest(grant.code_challenge, _s256_challenge(code_verifier)):
+        # Burn the code so an intercepted code cannot be brute-forced.
+        grant.revoked_at = _now()
+        db.commit()
+        raise OAuthError("invalid_grant", "PKCE verification failed")
 
     # Consume the code immediately (single-use).
     grant.revoked_at = _now()
@@ -231,12 +304,8 @@ def exchange(db: Session, *, code: str) -> dict:
 
 
 def exchange_pkce(db: Session, *, code: str, code_verifier: str) -> dict:
-    """Exchange an authorization code with PKCE verification."""
-    # In this simple implementation PKCE verification is symmetric: the
-    # code itself is the shared secret verified at authorize time. A
-    # fuller implementation would store code_challenge at authorize() and
-    # compare derived verifier here. Keep parity with exchange() for v1.
-    return exchange(db, code=code)
+    """Exchange an authorization code with mandatory PKCE (S256) verification."""
+    return exchange(db, code=code, code_verifier=code_verifier)
 
 
 def _issue_tokens(db: Session, user_id: int, client_id: int, scopes: str) -> dict:
