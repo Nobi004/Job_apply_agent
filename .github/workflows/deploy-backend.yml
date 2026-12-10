@@ -6,7 +6,7 @@ name: Deploy backend (Pipra)
 #
 # Required (GitHub Environment "production"):
 #   SSH_HOST         VPS address
-#   SSH_USER         deploy user (must run `sudo -n bash` without a password)
+#   SSH_USER         deploy user (owns /opt/careeros; in the docker group; no sudo)
 #   SSH_PRIVATE_KEY  private key for SSH_USER
 
 on:
@@ -36,7 +36,7 @@ jobs:
         env:
           SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          ssh -i ~/.ssh/id_ed25519 "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" "sudo -n bash -s -- $SHA" <<'REMOTE'
+          ssh -i ~/.ssh/id_ed25519 "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" "bash -s -- $SHA" <<'REMOTE'
           set -euo pipefail
           SHA="$1"
           cd /opt/careeros
