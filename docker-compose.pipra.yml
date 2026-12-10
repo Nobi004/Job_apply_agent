@@ -24,6 +24,7 @@ services:
       - LLM_PROVIDER=${LLM_PROVIDER:?LLM_PROVIDER must be set (openrouter)}
       - LOG_JSON=true
       - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - DEMO_LOGIN_ENABLED=${DEMO_LOGIN_ENABLED:-false}
       - STORAGE_BACKEND=${STORAGE_BACKEND:-local}
       - ALLOW_LOCAL_STORAGE=${ALLOW_LOCAL_STORAGE:-}
       - RUN_MIGRATIONS=true
