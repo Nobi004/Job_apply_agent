@@ -1,9 +1,10 @@
 """Dashboard analytics routes."""
 
+import os
+
 from fastapi import APIRouter, Depends
 from sqlalchemy import func
 from sqlalchemy.orm import Session
-import os
 
 from ...models.application import Application, ApplicationStatus
 from ...models.job import Job
@@ -58,8 +59,8 @@ def get_dashboard_stats(
 
     avg_score_result = job_query.with_entities(func.avg(Job.total_score)).scalar()
     if os.getenv('FREE_DEMO') == 'true':
-        from ..free_features import FreeJobScore
         from ...models.user import User
+        from ..free_features import FreeJobScore
         if db.get(User, user_id).email != 'demo@example.com':
             avg_score_result = db.query(func.avg(FreeJobScore.score)).filter_by(user_id=user_id).scalar()
     avg_score = round(float(avg_score_result or 0), 1)

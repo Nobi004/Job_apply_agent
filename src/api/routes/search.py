@@ -1,7 +1,7 @@
 """Search routes — manual search trigger, search run history, job actions, and metrics."""
 
-from datetime import datetime, timezone
 import os
+from datetime import datetime, timezone
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException

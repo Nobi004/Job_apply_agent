@@ -1,58 +1,39 @@
 name: CI
 
-# Full-stack validation remains available manually. Free-app checks run automatically
-# in deploy-azure-demo.yml on main and the Azure release branch.
+# Deploy gate: runs on every PR and every push to main. The Pipra deploy
+# (deploy-backend.yml) starts only after this succeeds on main.
+# The full test suite runs nightly in nightly.yml, not here.
 on:
-  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
 
-env:
-  PYTHON_VERSION: "3.11"
-  NODE_VERSION: "20"
+permissions:
+  contents: read
 
 jobs:
-  # ── Backend Lint, Format & Type Check ─────────────────────────────────
   backend:
-    name: Backend (lint + format + typecheck + test)
+    name: Backend (lint + tests)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
 
-      - name: Set up Python
-        uses: actions/setup-python@v6
+      - uses: actions/setup-python@v6
         with:
-          python-version: ${{ env.PYTHON_VERSION }}
+          python-version: "3.11"
+          cache: pip
 
       - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip setuptools
-          pip install -r requirements.txt
-          pip install -r requirements-dev.txt
-          pip install ruff mypy types-requests types-PyYAML bandit pip-audit
+        run: pip install -r requirements.txt -r requirements-dev.txt ruff
 
-      - name: Lint — ruff check
-        run: ruff check src/ --output-format=github
+      - name: Lint
+        run: ruff check src/
 
-      - name: Format — ruff format check
-        run: ruff format --check src/
+      - name: Deploy-critical tests (compose guards + production config, ~10s)
+        run: PYTHONPATH=src pytest tests/test_prod_compose.py tests/test_production.py -q -p no:cacheprovider
 
-      - name: Type check — mypy
-        run: mypy src/ --ignore-missing-imports --no-error-summary
-
-      - name: Security — bandit
-        run: bandit -r src/ -c pyproject.toml --severity-level medium
-
-      - name: Security — pip-audit
-        # PYSEC-2026-1325 (ecdsa Minerva timing attack) has no fixed release
-        # upstream and the app only uses HS256, so the ECDSA path is never hit.
-        run: pip-audit --strict --ignore-vuln PYSEC-2026-1325
-
-      - name: Tests — pytest
-        run: |
-          PYTHONPATH=src pytest tests/ -v --tb=short --cov=src --cov-report=term-missing
-
-  # ── Frontend Lint & Build ─────────────────────────────────────────────
   frontend:
-    name: Frontend (lint + build)
+    name: Frontend (lint + typecheck + build)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -60,107 +41,20 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v5
+      - uses: actions/setup-node@v5
         with:
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: "20"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      - name: Install dependencies
-        run: npm ci
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run build
 
-      - name: Lint — ESLint
-        run: npm run lint
-
-      - name: Type check — TypeScript
-        run: npx tsc --noEmit
-
-      - name: Build
-        run: npm run build
-        env:
-          NEXT_PUBLIC_API_URL: /api
-
-  # ── Docker Smoke Test ─────────────────────────────────────────────────
-  docker:
-    name: Docker (build + smoke test)
+  migrations:
+    name: Migrations (fresh PostgreSQL 16)
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-
-      - name: Build Docker image
-        run: docker build -t careeros-web:ci .
-
-      - name: Smoke test — import check
-        run: |
-          docker run --rm -e JWT_SECRET_KEY=ci-test-secret-key-32chars-minimum! careeros-web:ci python -c "from src.api.main import app; print('Routes:', len(app.routes))"
-
-      - name: Smoke test — config validation
-        run: |
-          docker run --rm -e JWT_SECRET_KEY=ci-test-secret-key-32chars-minimum! careeros-web:ci python -c "from src.config import Settings; print('Config OK')"
-
-      - name: Smoke test — container health check
-        run: |
-          docker run -d --name test-web -p 8000:8000 \
-            -e JWT_SECRET_KEY=ci-test-secret-key-32chars-minimum! \
-            careeros-web:ci
-          sleep 10
-          curl -sf http://localhost:8000/health || (echo "Container health check failed" && docker logs test-web && exit 1)
-          docker rm -f test-web
-
-      - name: Build frontend image
-        run: docker build -f frontend/Dockerfile -t careeros-frontend:ci frontend/
-
-  # ── Integration Test ──────────────────────────────────────────────────
-  integration:
-    name: Integration (SQLite + API)
-    runs-on: ubuntu-latest
-    needs: [backend]
-    steps:
-      - uses: actions/checkout@v5
-
-      - name: Set up Python
-        uses: actions/setup-python@v6
-        with:
-          python-version: ${{ env.PYTHON_VERSION }}
-
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
-
-      - name: Start API server
-        env:
-          JWT_SECRET_KEY: ci-test-secret-key-32chars-minimum!
-        run: |
-          uvicorn src.api.main:app --host 0.0.0.0 --port 8000 > /tmp/uvicorn.log 2>&1 &
-          for i in $(seq 1 30); do
-            curl -sf http://localhost:8000/health && break
-            sleep 2
-          done
-
-      - name: Smoke test — health endpoint
-        run: |
-          curl -sf http://localhost:8000/health || (echo "Health check failed" && cat /tmp/uvicorn.log && exit 1)
-
-      - name: Smoke test — 401 on protected route
-        run: |
-          STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8000/jobs)
-          if [ "$STATUS" != "401" ] && [ "$STATUS" != "403" ]; then
-            echo "Expected 401/403, got $STATUS"
-            exit 1
-          fi
-
-      - name: Smoke test — register + login
-        run: |
-          curl -sf -X POST http://localhost:8000/auth/register \
-            -H "Content-Type: application/json" \
-            -d '{"email":"ci@test.com","username":"ci_test","password":"CITest1234!xyz"}' | jq .
-
-  postgres-integration:
-    name: Integration (PostgreSQL 16)
-    runs-on: ubuntu-latest
-    needs: [backend]
     services:
       postgres:
         image: postgres:16-alpine
@@ -172,81 +66,27 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U careeros"
           --health-interval 10s --health-timeout 5s --health-retries 5
+    env:
+      DATABASE_URL: postgresql://careeros:ci_pg_secret@localhost:5432/careeros
+      JWT_SECRET_KEY: ci-test-secret-key-32chars-minimum!
     steps:
       - uses: actions/checkout@v5
+
       - uses: actions/setup-python@v6
-        with: { python-version: "3.11" }
+        with:
+          python-version: "3.11"
+          cache: pip
+
       - run: pip install -r requirements.txt
-      - name: Migrate fresh PG and assert single head
-        env:
-          DATABASE_URL: postgresql://careeros:ci_pg_secret@localhost:5432/careeros
-          JWT_SECRET_KEY: ci-test-secret-key-32chars-minimum!
+
+      - name: Upgrade to head and assert a single migration head
         run: |
-          python -m alembic upgrade head
-          test "$(python -m alembic heads | grep -c '(head)')" = "1"
-          CUR_REV="$(python -m alembic current | awk '{print $1}')"
-          HEAD_REV="$(python -m alembic heads | awk '{print $1}')"
-          test -n "$CUR_REV"
-          test "$CUR_REV" = "$HEAD_REV"
-          python -m alembic current
-      - name: Lifecycle smoke on PG
-        env:
-          DATABASE_URL: postgresql://careeros:ci_pg_secret@localhost:5432/careeros
-          JWT_SECRET_KEY: ci-test-secret-key-32chars-minimum!
-        run: |
-          uvicorn src.api.main:app --host 0.0.0.0 --port 8000 > /tmp/uvicorn-pg.log 2>&1 &
-          for i in $(seq 1 30); do curl -sf http://localhost:8000/health && break; sleep 2; done
-          curl -sf http://localhost:8000/health
-          pg_fail() { echo "PG-SMOKE FAIL at: $1"; echo "--- server log tail ---"; tail -60 /tmp/uvicorn-pg.log; exit 1; }
-          # Register returns an access token for the still-unverified user, but
-          # login (auth.py) and GET /resumes (require_verified in deps.py) both
-          # 403 until the email is verified — so verify first via the app's own
-          # OTP + verify endpoints. Register already issues the verify OTP, so
-          # an immediate re-issue must 429 (60s cooldown). The OTP plaintext
-          # exists only at issue time (HMAC-hashed at rest), so after proving
-          # the cooldown, wait it out, issue in-process (the exact call the
-          # /auth/resend endpoint makes), and confirm via the real endpoint.
-          REG_OUT=$(curl -s -w "\n%{http_code}" -X POST http://localhost:8000/auth/register -H "Content-Type: application/json" -d '{"email":"pg@test.com","username":"pg_test","password":"PGTest1234!xyz"}')
-          REG_CODE=$(echo "$REG_OUT" | tail -n1)
-          test "$REG_CODE" = "201" || { echo "register -> $REG_CODE: $(echo "$REG_OUT" | head -n1)"; pg_fail register; }
-          REG_TOKEN=$(echo "$REG_OUT" | head -n1 | jq -r .access_token)
-          test -n "$REG_TOKEN" && test "$REG_TOKEN" != "null" || pg_fail register-token
-          RESEND_STATUS=$(curl -s -o /dev/null -w "%{http_code}" -X POST http://localhost:8000/auth/resend -H "Authorization: Bearer $REG_TOKEN")
-          test "$RESEND_STATUS" = "429"
-          sleep 65
-          OTP_CODE=$(python -c "
-          from src.auth.otp import issue_otp
-          from src.db import create_session
-          from src.models.user import User
-          db = create_session()
-          try:
-              user = db.query(User).filter(User.email == 'pg@test.com').first()
-              print(issue_otp(db, user.id, 'verify'))
-          finally:
-              db.close()
-          ")
-          test -n "$OTP_CODE" || pg_fail otp-issue
-          curl -sf -X POST http://localhost:8000/auth/verify -H "Content-Type: application/json" -H "Authorization: Bearer $REG_TOKEN" -d "{\"code\":\"$OTP_CODE\"}" || pg_fail verify
-          TOKEN=$(curl -sf -X POST http://localhost:8000/auth/login -H "Content-Type: application/json" -d '{"email":"pg@test.com","password":"PGTest1234!xyz"}' | jq -r .access_token) || pg_fail login
-          echo "$TOKEN" | grep -q . || pg_fail login-token
-          curl -sf -H "Authorization: Bearer $TOKEN" http://localhost:8000/resumes || pg_fail resume-list
-          printf 'Jane Doe\njane@example.com\nSkills: Python, SQL\n' > /tmp/ci-resume.txt
-          RESUME_ID=$(curl -sf -X POST http://localhost:8000/resumes -H "Authorization: Bearer $TOKEN" -F "file=@/tmp/ci-resume.txt;type=text/plain" -F "label=CI Smoke" -F "role_tag=backend" | jq -r .id) || pg_fail resume-upload
-          test -n "$RESUME_ID" && test "$RESUME_ID" != "null" || pg_fail resume-id
-          curl -sf -H "Authorization: Bearer $TOKEN" "http://localhost:8000/resumes/$RESUME_ID" | jq -e '.id' || pg_fail resume-get
-          # Representative application flow: seed one job in-process (jobs are
-          # read-only scraped data with no public create endpoint), then create
-          # an application linked to the uploaded resume and assert the link.
-          JOB_ID=$(DATABASE_URL="postgresql://careeros:ci_pg_secret@localhost:5432/careeros" python -c "
-          from src.db import create_session
-          from src.models.job import Job
-          db = create_session()
-          try:
-              db.add(Job(title='CI Engineer', company_name='CI Co', source='ci', url='https://ci.example.com/j1', description='x'))
-              db.commit()
-              print(db.query(Job).filter(Job.url == 'https://ci.example.com/j1').first().id)
-          finally:
-              db.close()
-          ")
-          test -n "$JOB_ID" || pg_fail job-seed
-          curl -sf -X POST http://localhost:8000/applications -H "Content-Type: application/json" -H "Authorization: Bearer $TOKEN" -d "{\"job_id\":$JOB_ID,\"resume_id\":$RESUME_ID}" | jq -e ".source_resume_id == $RESUME_ID" || pg_fail application-create
+          alembic upgrade head
+          test "$(alembic heads | grep -c '(head)')" = "1"
+
+  docker:
+    name: Docker image builds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -t careeros-web:ci .
