@@ -168,19 +168,25 @@ class Settings(BaseSettings):
         """Fail fast if prod storage is misconfigured (DEP-007)."""
         if self.environment == "production":
             if self.storage_backend != "r2":
-                raise ValueError("STORAGE_BACKEND must be 'r2' in production")
-            missing = [
-                alias
-                for alias, val in (
-                    ("R2_ACCOUNT_ID", self.r2_account_id),
-                    ("R2_ACCESS_KEY_ID", self.r2_access_key_id),
-                    ("R2_SECRET_ACCESS_KEY", self.r2_secret_access_key),
-                    ("R2_BUCKET_NAME", self.r2_bucket_name),
-                )
-                if not val
-            ]
-            if missing:
-                raise ValueError(f"missing required R2 config in production: {missing}")
+                # Single-host deploys (Pipra VPS) opt in to local storage explicitly.
+                if os.getenv("ALLOW_LOCAL_STORAGE") != "true":
+                    raise ValueError(
+                        "STORAGE_BACKEND must be 'r2' in production "
+                        "(or set ALLOW_LOCAL_STORAGE=true for single-host deploys)"
+                    )
+            else:
+                missing = [
+                    alias
+                    for alias, val in (
+                        ("R2_ACCOUNT_ID", self.r2_account_id),
+                        ("R2_ACCESS_KEY_ID", self.r2_access_key_id),
+                        ("R2_SECRET_ACCESS_KEY", self.r2_secret_access_key),
+                        ("R2_BUCKET_NAME", self.r2_bucket_name),
+                    )
+                    if not val
+                ]
+                if missing:
+                    raise ValueError(f"missing required R2 config in production: {missing}")
         return self
 
 
