@@ -1,0 +1,29 @@
+name: Nightly full suite
+
+# The full test suite runs here, not on every PR. Deploys are gated by ci.yml.
+on:
+  schedule:
+    - cron: "0 19 * * *"   # 01:00 Dhaka time, daily
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  full-suite:
+    name: Full backend test suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: "Run all tests (serial, tests share SQLite files)"
+        run: PYTHONPATH=src pytest tests/ -q -p no:cacheprovider

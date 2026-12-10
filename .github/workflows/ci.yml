@@ -1,7 +1,8 @@
 name: CI
 
-# Runs on every PR and on every push to main. The Pipra deploy
-# (deploy-backend.yml) only starts after this workflow succeeds on main.
+# Deploy gate: runs on every PR and every push to main. The Pipra deploy
+# (deploy-backend.yml) starts only after this succeeds on main.
+# The full test suite runs nightly in nightly.yml, not here.
 on:
   push:
     branches: [main]
@@ -28,8 +29,8 @@ jobs:
       - name: Lint
         run: ruff check src/
 
-      - name: Tests
-        run: PYTHONPATH=src pytest tests/ -q
+      - name: Deploy-critical tests (compose guards + production config, ~10s)
+        run: PYTHONPATH=src pytest tests/test_prod_compose.py tests/test_production.py -q -p no:cacheprovider
 
   frontend:
     name: Frontend (lint + typecheck + build)

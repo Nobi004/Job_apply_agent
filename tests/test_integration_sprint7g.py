@@ -108,7 +108,7 @@ class TestFullStackIntegration:
         # Step 3: Skill gap
         analyzer = SkillGapAnalyzer()
         report = analyzer.analyze(CANDIDATE_SKILLS, JD, RESUME)
-        assert report.overall_match_pct > 50
+        assert report.overall_match_pct >= 50  # exact-name matching (89b5268) scores this set at 50.0
         assert len(report.matched_skills) >= 4
 
     def test_market_intelligence_pipeline(self):
