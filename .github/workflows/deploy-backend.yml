@@ -1,0 +1,68 @@
+name: Deploy backend (Pipra)
+
+# Runs only after CI succeeds on main. Pulls the exact commit CI tested onto the
+# Pipra VPS, rebuilds web + scheduler, and gates on /health. If the health gate
+# fails, the server goes back to the previous commit and rebuilds it.
+#
+# Required (GitHub Environment "production"):
+#   SSH_HOST         VPS address
+#   SSH_USER         deploy user (must run `sudo -n bash` without a password)
+#   SSH_PRIVATE_KEY  private key for SSH_USER
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+concurrency:
+  group: deploy-backend
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Set up SSH
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H "${{ secrets.SSH_HOST }}" >> ~/.ssh/known_hosts
+
+      - name: Deploy on the VPS
+        env:
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          ssh -i ~/.ssh/id_ed25519 "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" "sudo -n bash -s -- $SHA" <<'REMOTE'
+          set -euo pipefail
+          SHA="$1"
+          cd /opt/careeros
+          COMPOSE="docker compose -f docker-compose.yml -f docker-compose.pipra.yml"
+          PREV="$(git rev-parse HEAD)"
+
+          git fetch -q origin main
+          git checkout -q main
+          git merge --ff-only -q "$SHA"
+          echo "Deploying $(git rev-parse --short HEAD) (previous: ${PREV:0:7})"
+          $COMPOSE up -d --build web scheduler
+
+          healthy() {
+            for _ in $(seq 1 24); do
+              curl -fsS http://127.0.0.1:8010/health >/dev/null 2>&1 && return 0
+              sleep 5
+            done
+            return 1
+          }
+
+          if healthy; then
+            echo "Health OK: $(git rev-parse --short HEAD)"
+          else
+            echo "Health check FAILED. Rolling back to ${PREV:0:7}"
+            git checkout -q "$PREV"
+            $COMPOSE up -d --build web scheduler
+            exit 1
+          fi
+          REMOTE

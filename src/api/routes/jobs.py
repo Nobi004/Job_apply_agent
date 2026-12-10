@@ -1,8 +1,9 @@
 """Job routes."""
 
+import os
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
-import os
 
 from ...repositories.job_repo import JobRepository
 from ..deps import get_current_user_id, get_db

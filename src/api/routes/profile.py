@@ -1,7 +1,7 @@
 """Profile routes — CRUD for candidate profile, skills, experience, preferences."""
 
-from typing import List
 import os
+from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session

@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 
 import requests
 from fastapi import APIRouter, Depends, HTTPException, Request
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, Text, Float
+from sqlalchemy import Column, DateTime, Float, ForeignKey, Integer, Text
 from sqlalchemy.orm import Session
 
 from ..models.base import Base
