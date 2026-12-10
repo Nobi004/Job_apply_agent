@@ -88,3 +88,54 @@ def test_prod_requires_explicit_env(prod_cfg):
         assert var in blob and ":?" in blob, f"{var} must be required (no silent default)"
     assert "localhost:3000" not in blob, "prod overlay must not bake localhost CORS"
     assert "localhost:8000" not in blob, "prod overlay must not bake localhost API"
+
+
+# ── Pipra Host overlay (docker-compose.pipra.yml, Option A) ─────────────────
+PIPRA = os.path.join(REPO, "docker-compose.pipra.yml")
+
+
+@pytest.fixture()
+def pipra_cfg():
+    with open(PIPRA) as f:
+        return yaml.safe_load(f)
+
+
+def test_pipra_overlay_exists():
+    assert os.path.exists(PIPRA), "docker-compose.pipra.yml must exist"
+
+
+def test_pipra_web_binds_loopback_8010(pipra_cfg):
+    ports = pipra_cfg["services"]["web"].get("ports", [])
+    assert ports == ["127.0.0.1:8010:8000"], f"pipra web must bind 127.0.0.1:8010: {ports}"
+
+
+def test_pipra_frontend_profile_gated_out(pipra_cfg):
+    fe = pipra_cfg["services"]["frontend"]
+    assert "frontend-local" in fe.get("profiles", []), "frontend must be profile-gated on Pipra"
+
+
+def test_pipra_required_env_guards(pipra_cfg):
+    web_env = "\n".join(str(x) for x in pipra_cfg["services"]["web"]["environment"])
+    for var in ("CORS_ORIGINS", "FRONTEND_URL", "LLM_PROVIDER"):
+        assert f"{var}=${{{var}:?" in web_env, f"{var} must use a :? guard on Pipra"
+
+
+def test_pipra_only_web_runs_migrations(pipra_cfg):
+    web_env = pipra_cfg["services"]["web"]["environment"]
+    assert "RUN_MIGRATIONS=true" in web_env
+    for svc in ("bot", "scheduler"):
+        assert f"RUN_MIGRATIONS=false" in pipra_cfg["services"][svc]["environment"], (
+            f"{svc} must not run migrations (alembic race)"
+        )
+
+
+def test_pipra_passes_local_storage_flag_to_all_services(pipra_cfg):
+    for svc in ("web", "bot", "scheduler"):
+        env = "\n".join(str(x) for x in pipra_cfg["services"][svc]["environment"])
+        assert "ALLOW_LOCAL_STORAGE=" in env, f"{svc} must receive ALLOW_LOCAL_STORAGE"
+
+
+def test_pipra_singleton_labels(pipra_cfg):
+    for svc in ("bot", "scheduler"):
+        labels = pipra_cfg["services"][svc].get("labels", [])
+        assert any("singleton" in str(x) for x in labels), f"{svc} must carry singleton label"

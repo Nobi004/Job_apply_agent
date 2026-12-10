@@ -1,0 +1,59 @@
+# Pipra Host (famatex) overlay: Option A (no domain) + shifted ports.
+# Usage: docker compose -f docker-compose.yml -f docker-compose.pipra.yml up -d
+#
+#  - frontend DISABLED (Vercel hosts it): profile never enabled on this host.
+#  - web binds 127.0.0.1:8010 because ports 80 and 8000 are occupied by the
+#    pre-existing app on this VPS. Host Caddy :8080 -> 127.0.0.1:8010 -> :8000.
+#  - ALLOW_LOCAL_STORAGE passes the local-storage opt-in through to every service
+#    that loads Settings (web, bot, scheduler all crash without it in production).
+#  - Only web runs migrations (RUN_MIGRATIONS=false on bot and scheduler) to avoid
+#    the alembic race on startup.
+
+services:
+  frontend:
+    profiles:
+      - frontend-local
+
+  web:
+    ports:
+      - "127.0.0.1:8010:8000"
+    environment:
+      - ENVIRONMENT=production
+      - CORS_ORIGINS=${CORS_ORIGINS:?CORS_ORIGINS must be set}
+      - FRONTEND_URL=${FRONTEND_URL:?FRONTEND_URL must be set}
+      - LLM_PROVIDER=${LLM_PROVIDER:?LLM_PROVIDER must be set (openrouter)}
+      - LOG_JSON=true
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - STORAGE_BACKEND=${STORAGE_BACKEND:-local}
+      - ALLOW_LOCAL_STORAGE=${ALLOW_LOCAL_STORAGE:-}
+      - RUN_MIGRATIONS=true
+      - R2_ACCOUNT_ID=${R2_ACCOUNT_ID:-}
+      - R2_ACCESS_KEY_ID=${R2_ACCESS_KEY_ID:-}
+      - R2_SECRET_ACCESS_KEY=${R2_SECRET_ACCESS_KEY:-}
+      - R2_BUCKET_NAME=${R2_BUCKET_NAME:-}
+      - R2_ENDPOINT=${R2_ENDPOINT:-}
+    image: ${WEB_IMAGE:-careeros-web:prod}
+
+  bot:
+    environment:
+      - ENVIRONMENT=production
+      - LLM_PROVIDER=${LLM_PROVIDER:?LLM_PROVIDER must be set (openrouter)}
+      - ALLOW_LOCAL_STORAGE=${ALLOW_LOCAL_STORAGE:-}
+      - RUN_MIGRATIONS=false
+    image: ${WEB_IMAGE:-careeros-web:prod}
+    deploy:
+      replicas: 1
+    labels:
+      - "careeros.singleton=true"
+
+  scheduler:
+    environment:
+      - ENVIRONMENT=production
+      - LLM_PROVIDER=${LLM_PROVIDER:?LLM_PROVIDER must be set (openrouter)}
+      - ALLOW_LOCAL_STORAGE=${ALLOW_LOCAL_STORAGE:-}
+      - RUN_MIGRATIONS=false
+    image: ${WEB_IMAGE:-careeros-web:prod}
+    deploy:
+      replicas: 1
+    labels:
+      - "careeros.singleton=true"
