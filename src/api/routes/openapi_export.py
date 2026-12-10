@@ -58,7 +58,7 @@ def gpt_schema():
     paths = {}
     for t in tools:
         name = t["name"]
-        schema = t["input_schema"]
+        schema = t["inputSchema"]
         paths[f"/integrations/{name}"] = {
             "post": {
                 "summary": t["description"],

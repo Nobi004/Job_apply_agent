@@ -52,12 +52,38 @@ class ToolDef:
         self.input_schema = input_schema
 
     def to_dict(self) -> dict:
+        title, read_only, destructive = TOOL_ANNOTATIONS[self.name]
         return {
             "name": self.name,
+            "title": title,
             "description": self.description,
             "scope": self.scope,
-            "input_schema": self.input_schema,
+            "inputSchema": self.input_schema,
+            "annotations": {
+                "title": title,
+                "readOnlyHint": read_only,
+                "destructiveHint": destructive,
+                "openWorldHint": False,
+            },
         }
+
+
+# MCP tool annotations: (title, readOnlyHint, destructiveHint).
+# search_jobs writes a SearchRun row, so it is not read-only.
+# send_digest sends a message to the user's connected channel: destructive.
+TOOL_ANNOTATIONS: dict[str, tuple[str, bool, bool]] = {
+    "search_jobs": ("Search jobs", False, False),
+    "scan_resume": ("Scan resume text", True, False),
+    "scan_library_resume": ("Scan stored resume", True, False),
+    "get_applications": ("List applications", True, False),
+    "create_application": ("Create application", False, False),
+    "generate_resume": ("Generate resume", False, False),
+    "generate_cover_letter": ("Generate cover letter", False, False),
+    "get_digest": ("Get digest", True, False),
+    "send_digest": ("Send digest", False, True),
+    "add_contact": ("Add contact", False, False),
+    "add_followup": ("Add follow-up", False, False),
+}
 
 
 # ── Tool registry ───────────────────────────────────────────────────────

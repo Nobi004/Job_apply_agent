@@ -9,7 +9,7 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from src.integrations.mcp_server import router as mcp_router
+from src.integrations.mcp_server import router as mcp_router, well_known_router
 from src.integrations.oauth import seed_default_clients
 
 from ..auth import hash_password
@@ -179,6 +179,7 @@ app.include_router(integrations_schema_router)  # GET /gpt-schema.json (public)
 app.include_router(integrations_router)
 app.include_router(integration_logs_router, dependencies=[Depends(require_verified)])
 app.include_router(mcp_router)
+app.include_router(well_known_router)
 
 
 @app.api_route("/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
