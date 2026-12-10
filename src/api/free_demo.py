@@ -1,13 +1,16 @@
 """Isolated Azure F1 free app; the shared public account stays read-only."""
 
-import os
 import json
-from pathlib import Path
+import os
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
+
+from src.integrations.mcp_server import router as mcp_router
+from src.integrations.oauth import seed_default_clients
 
 from ..auth import hash_password
 from ..db import create_session, init_models
@@ -15,10 +18,51 @@ from ..models.candidate import CandidateProfile
 from ..models.job import Job
 from ..models.user import Subscription, User
 from .deps import require_verified
-from .middleware import SecurityHeadersMiddleware
-from .routes import auth, dashboard, health, jobs, profile, applications, ats, networking, resumes, search, policy, notifications, tracking, feedback
-from .free_features import router as free_features_router
+from .error_handlers import register_oauth_error_handler
 from .free_admin import router as free_admin_router
+from .free_features import router as free_features_router
+from .middleware import SecurityHeadersMiddleware
+from .routes import (
+    applications,
+    ats,
+    auth,
+    dashboard,
+    feedback,
+    health,
+    jobs,
+    networking,
+    notifications,
+    policy,
+    profile,
+    resumes,
+    search,
+    tracking,
+)
+from .routes.integration_logs import router as integration_logs_router
+from .routes.integrations import router as integrations_router
+from .routes.openapi_export import router as integrations_schema_router
+
+
+def _add_missing_oauth_grant_columns() -> None:
+    """Bring a pre-PKCE oauth_grants table up to the current model.
+
+    The demo database under /home/careeros-demo persists across deploys and
+    SQLite's create_all never alters existing tables, so grants created by
+    older builds lack the PKCE columns and every token-exchange query fails.
+    Mirrors the seed_default_clients workaround below (same root cause).
+    """
+    db = create_session()
+    try:
+        conn = db.connection()
+        cols = {row[1] for row in conn.exec_driver_sql("PRAGMA table_info(oauth_grants)").fetchall()}
+        if not cols:  # table not created yet; create_all already made it current
+            return
+        for column in ("code_challenge", "code_challenge_method"):
+            if column not in cols:
+                conn.exec_driver_sql(f"ALTER TABLE oauth_grants ADD COLUMN {column} TEXT")
+        db.commit()
+    finally:
+        db.close()
 
 
 @asynccontextmanager
@@ -30,6 +74,7 @@ async def lifespan(app):
         raise RuntimeError("Demo database must be isolated under /home/careeros-demo")
     os.makedirs("/home/careeros-demo", exist_ok=True)
     init_models()
+    _add_missing_oauth_grant_columns()
     auth.init_login_limiter(None)
     db = create_session()
     try:
@@ -49,6 +94,8 @@ async def lifespan(app):
                            description="Fictional sample listing for exploring the CareerOS interface.",
                            tags="Python,SQL,React", employment_type="full-time", total_score=85-index*5))
             db.commit()
+        # Connector clients (SQLite create_all never runs the alembic seed).
+        seed_default_clients(db)
     finally:
         db.close()
     yield
@@ -56,6 +103,7 @@ async def lifespan(app):
 
 app = FastAPI(title="CareerOS Free Demo", lifespan=lifespan, docs_url=None, redoc_url=None)
 app.add_middleware(SecurityHeadersMiddleware)
+register_oauth_error_handler(app)
 
 
 @app.middleware("http")
@@ -65,7 +113,11 @@ async def demo_policy(request: Request, call_next):
         return await call_next(request)
     # The public shared account stays read-only; personal accounts can use free features.
     allowed = {"/auth/login", "/auth/refresh", "/auth/logout"}
-    if request.method not in {"GET", "HEAD", "OPTIONS"} and request.url.path not in allowed | {'/telegram/webhook'}:
+    # /authorize is a GET but issues an OAuth grant — treat it as mutating so
+    # the shared demo account cannot connect a connector and write through
+    # opaque tokens this middleware cannot decode.
+    mutating = request.method not in {"GET", "HEAD", "OPTIONS"} or request.url.path.startswith('/integrations/authorize')
+    if mutating and request.url.path not in allowed | {'/telegram/webhook'}:
         from ..auth import decode_access_token
         token = request.headers.get('authorization', '').removeprefix('Bearer ') or request.cookies.get('careeros_at', '')
         payload = decode_access_token(token) if token else None
@@ -120,6 +172,13 @@ for route in feedback.router.routes:
         free_analytics.routes.append(route)
 for router in (dashboard.router, jobs.router, profile.router, free_applications, ats.router, networking.router, resumes.router, free_search, policy.router, free_notifications, free_analytics):
     app.include_router(router, dependencies=[Depends(require_verified)])
+
+# AI connector (ChatGPT Actions + Claude MCP): each route carries its own auth —
+# OAuth protocol endpoints are public, tool routes validate the connector token.
+app.include_router(integrations_schema_router)  # GET /gpt-schema.json (public)
+app.include_router(integrations_router)
+app.include_router(integration_logs_router, dependencies=[Depends(require_verified)])
+app.include_router(mcp_router)
 
 
 @app.api_route("/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])

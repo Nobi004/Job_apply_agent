@@ -129,3 +129,42 @@ def test_free_staff_login_does_not_enroll_and_is_rate_limited(client):
 @pytest.mark.parametrize('path', ['/exports', '/report-schedules', '/data-requests', '/platform/pauses'])
 def test_free_admin_excludes_integrations_and_background_work(client, path):
     assert client.post('/admin/v1' + path, json={}).status_code == 403
+
+
+def test_startup_adds_missing_pkce_columns_to_old_oauth_grants(monkeypatch):
+    """A pre-PKCE demo database must be upgraded in place at startup.
+
+    The live /home/careeros-demo SQLite file persists across deploys and
+    create_all never alters existing tables; without this recovery every
+    token-exchange query 500s on the missing code_challenge columns.
+    """
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    with engine.begin() as conn:
+        # Old (pre-PKCE) oauth_grants shape as created by the previous build.
+        conn.exec_driver_sql(
+            "CREATE TABLE oauth_grants ("
+            "id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, client_id INTEGER NOT NULL, "
+            "token_hash TEXT NOT NULL, scopes TEXT NOT NULL, "
+            "expires_at DATETIME NOT NULL, revoked_at DATETIME, created_at DATETIME)"
+        )
+        conn.exec_driver_sql(
+            "INSERT INTO oauth_grants (user_id, client_id, token_hash, scopes, expires_at) "
+            "VALUES (1, 1, 'hash', 'ats:scan', '2030-01-01 00:00:00')"
+        )
+    monkeypatch.setattr(free_demo, "create_session", sessionmaker(bind=engine))
+    try:
+        free_demo._add_missing_oauth_grant_columns()
+        with engine.connect() as conn:
+            cols = {row[1] for row in conn.exec_driver_sql("PRAGMA table_info(oauth_grants)").fetchall()}
+            assert {"code_challenge", "code_challenge_method"} <= cols
+            # Existing rows survive the in-place upgrade.
+            assert conn.exec_driver_sql("SELECT COUNT(*) FROM oauth_grants").scalar() == 1
+        # Idempotent: a second startup pass is a no-op.
+        free_demo._add_missing_oauth_grant_columns()
+    finally:
+        engine.dispose()
+
+
+def test_startup_recovery_is_noop_on_current_schema(client):
+    """Current-shape databases (fresh create_all) are left untouched."""
+    free_demo._add_missing_oauth_grant_columns()  # client fixture already booted lifespan

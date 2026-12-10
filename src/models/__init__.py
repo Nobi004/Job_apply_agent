@@ -28,9 +28,11 @@ from .candidate import (
 )
 from .event import DomainEvent
 from .feedback import MatchFeedback
+from .integration_command_log import IntegrationCommandLog
 from .job import Company, Job, JobRequirement
 from .networking import Contact, FollowUpSchedule, Interview, OutreachMessage
 from .notification import NotificationPreference
+from .oauth import OAuthClient, OAuthGrant
 from .outcome import Outcome
 from .policy import AgentPolicy
 from .resume import Resume
@@ -121,4 +123,7 @@ __all__ = [
     "OutreachTemplate",
     "MarketSnapshot",
     "SavedSearch",
+    "OAuthClient",
+    "OAuthGrant",
+    "IntegrationCommandLog",
 ]

@@ -19,6 +19,14 @@ export default function LoginPage() {
     setError("");
     try {
       await login(data.email, data.password);
+      // OAuth round-trip (ChatGPT connector): return to the saved same-site
+      // path — e.g. /api/integrations/authorize?... — via a full page load
+      // so the backend's 302 to the connector callback actually navigates.
+      const next = new URLSearchParams(window.location.search).get("next");
+      if (next && next.startsWith("/") && !next.startsWith("//")) {
+        window.location.href = next;
+        return;
+      }
       router.push("/career-home");
     } catch (err: any) {
       if (err.resend) {

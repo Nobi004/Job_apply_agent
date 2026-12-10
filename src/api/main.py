@@ -12,9 +12,12 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from src.integrations.mcp_server import router as mcp_router
+
 from ..config import VERSION
 from ..logging_config import get_logger, setup_logging
 from .deps import get_current_user, require_verified
+from .error_handlers import register_oauth_error_handler
 from .middleware import RateLimitMiddleware, SecurityHeadersMiddleware
 from .middleware.idempotency import IdempotencyMiddleware
 from .middleware.logging import RequestLoggingMiddleware
@@ -32,8 +35,11 @@ from .routes.auth import router as auth_router
 from .routes.billing import router as billing_router
 from .routes.dashboard import router as dashboard_router
 from .routes.feedback import router as feedback_router
+from .routes.integration_logs import router as integration_logs_router
+from .routes.integrations import router as integrations_router
 from .routes.intelligence import router as intelligence_router
 from .routes.notifications import router as notifications_router
+from .routes.openapi_export import router as integrations_schema_router
 from .routes.orchestration import router as orchestration_router
 from .routes.outreach import router as outreach_router
 from .routes.profile import router as profile_router
@@ -100,6 +106,14 @@ async def lifespan(app: FastAPI):
     if "sqlite" in db_url:
         init_models()
         logger.info("SQLite: tables initialized via create_all")
+        # Connector clients live in the alembic seed; SQLite skips alembic.
+        from ..integrations.oauth import seed_default_clients
+
+        seed_db = create_session()
+        try:
+            seed_default_clients(seed_db)
+        finally:
+            seed_db.close()
     else:
         logger.info("PostgreSQL: using Alembic migrations (run entrypoint.sh)")
 
@@ -185,6 +199,16 @@ app.include_router(policy_router, dependencies=[_auth_required])
 app.include_router(notifications_router, dependencies=[_auth_required])
 app.include_router(ats_router, dependencies=[_auth_required])
 app.include_router(intelligence_router, dependencies=[_auth_required])
+# Integrations router carries NO router-level auth: each route declares its
+# own. The OAuth protocol endpoints (/authorize, /token) must be reachable
+# unauthenticated (browser session or public client), and tool routes accept
+# the connector's opaque OAuth access token, not a session JWT.
+app.include_router(integrations_router)
+app.include_router(integration_logs_router, dependencies=[_auth_required])
+# Public schema discovery (no auth — needed for GPT Actions import)
+app.include_router(integrations_schema_router)
+# MCP server for Claude (auth handled per-request via Bearer token)
+app.include_router(mcp_router)
 app.include_router(outreach_router, dependencies=[_auth_required])
 app.include_router(orchestration_router, dependencies=[_service_auth])
 app.include_router(tracking_router, dependencies=[_service_auth])
@@ -196,6 +220,9 @@ app.include_router(telegram_router, dependencies=[_service_auth])
 
 
 # ── Global exception handler ───────────────────────────────────────────
+register_oauth_error_handler(app)
+
+
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
     """Catch-all exception handler — never expose internals."""
