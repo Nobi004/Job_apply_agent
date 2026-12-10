@@ -2,6 +2,7 @@
 
 import logging
 import os
+import secrets
 from datetime import datetime, timedelta, timezone
 
 import requests
@@ -21,6 +22,7 @@ from ...auth.tokens import (
     rotate_refresh_token,
 )
 from ...models.candidate import CandidateProfile
+from ...models.job import Job
 from ...models.user import AuditLog, Subscription, User
 from ..deps import get_current_user, get_db
 from ..middleware.rate_limiter import RateLimiter
@@ -330,6 +332,68 @@ def login(
         remember=data.remember,
     )
     _set_session_cookies(response, pair, remember=data.remember)
+    return _token_response(db, user, pair)
+
+
+# Judge demo account: one shared, writable account with sample data, opened
+# only through POST /auth/demo-login. Its password is random and never shown,
+# so password login cannot reach it. Enable with DEMO_LOGIN_ENABLED=true.
+DEMO_JUDGE_EMAIL = "judge.demo@example.com"
+DEMO_JUDGE_NAME = "Judge Demo"
+
+
+def _ensure_demo_judge(db: Session) -> User:
+    user = db.query(User).filter(User.email == DEMO_JUDGE_EMAIL).first()
+    if user is not None:
+        return user
+    user = User(
+        email=DEMO_JUDGE_EMAIL,
+        username="judge-demo",
+        full_name=DEMO_JUDGE_NAME,
+        hashed_password=hash_password(secrets.token_urlsafe(32)),
+        email_verified_at=datetime.now(timezone.utc),
+    )
+    db.add(user)
+    db.flush()
+    db.add(Subscription(user_id=user.id, plan="free"))
+    db.add(CandidateProfile(user_id=user.id, name=DEMO_JUDGE_NAME, email=user.email))
+    for index, title in enumerate(("Python Backend Developer", "Frontend Developer", "Data Analyst")):
+        db.add(
+            Job(
+                user_id=user.id,
+                title=title,
+                company_name="Example Company (fictional)",
+                source="demo",
+                location="Remote",
+                remote=True,
+                url=f"https://example.com/demo-job-{index}",
+                description="Fictional sample listing for exploring the CareerOS interface.",
+                tags="Python,SQL,React",
+                employment_type="full-time",
+                total_score=85 - index * 5,
+            )
+        )
+    db.commit()
+    return user
+
+
+@router.post("/demo-login", response_model=TokenResponse)
+def demo_login(request: Request, response: Response, db: Session = Depends(get_db)):
+    """Sign in as the judge demo account. Returns 404 unless DEMO_LOGIN_ENABLED=true."""
+    if os.getenv("DEMO_LOGIN_ENABLED", "").strip().lower() != "true":
+        raise HTTPException(status_code=404, detail="Not found")
+    client_ip = request.client.host if request.client else "unknown"
+    user = _ensure_demo_judge(db)
+    _audit(db, user.id, "auth.demo_login", client_ip)  # type: ignore[arg-type]
+    pair = create_token_pair(
+        db,
+        user.id,  # type: ignore[arg-type]
+        client_ip,
+        request.headers.get("user-agent", ""),
+        remember=False,
+    )
+    _set_session_cookies(response, pair, remember=False)
+    db.commit()
     return _token_response(db, user, pair)
 
 

@@ -147,7 +147,7 @@ def demo_release():
 app.include_router(free_admin_router)
 session_router = APIRouter()
 for route in auth.router.routes:
-    if route.path in {"/auth/login", "/auth/refresh", "/auth/logout", "/auth/me", "/auth/google/login", "/auth/google/callback"}:
+    if route.path in {"/auth/login", "/auth/refresh", "/auth/logout", "/auth/me", "/auth/demo-login", "/auth/google/login", "/auth/google/callback"}:
         session_router.routes.append(route)
 app.include_router(session_router)
 app.include_router(free_features_router)

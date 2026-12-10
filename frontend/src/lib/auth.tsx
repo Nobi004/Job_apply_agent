@@ -2,13 +2,14 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { usePathname } from "next/navigation";
-import { User, getMe, login as apiLogin, register as apiRegister, removeToken, setToken } from "./api";
+import { User, getMe, demoLogin as apiDemoLogin, login as apiLogin, register as apiRegister, removeToken, setToken } from "./api";
 
 interface AuthContextType {
   user: User | null;
   candidateId: number | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
+  loginAsDemo: () => Promise<void>;
   register: (email: string, username: string, password: string, fullName?: string) => Promise<void>;
   logout: () => void;
 }
@@ -79,6 +80,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const loginAsDemo = useCallback(async () => {
+    const res = await apiDemoLogin();
+    setToken(res.access_token);
+    setRefreshToken(res.refresh_token);
+    setUser(res.user);
+    if (res.candidate_id) {
+      setCandidateId(res.candidate_id);
+      setCandidateIdState(res.candidate_id);
+    }
+  }, []);
+
   const register = useCallback(
     async (email: string, username: string, password: string, fullName?: string) => {
       const res = await apiRegister({
@@ -109,7 +121,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, candidateId, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, candidateId, loading, login, loginAsDemo, register, logout }}>
       {children}
     </AuthContext.Provider>
   );

@@ -301,6 +301,12 @@ export async function login(data: {
   });
 }
 
+export async function demoLogin(): Promise<TokenResponse> {
+  return apiFetch<TokenResponse>("/auth/demo-login", {
+    method: "POST",
+  });
+}
+
 export async function getMe(): Promise<User> {
   return apiFetch<User>("/auth/me");
 }
