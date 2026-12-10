@@ -51,12 +51,12 @@ def upgrade() -> None:
     op.execute(
         "INSERT INTO oauth_clients (name, redirect_uri, scopes, is_active, created_at) "
         "VALUES ('chatgpt', 'https://chatgpt.com/a/gpt-actions/oauth/callback', "
-        "'jobs:read,jobs:write,ats:scan,applications:read,applications:write,documents:generate,digest:read,digest:write,outreach:write', 1, datetime('now'))"
+        "'jobs:read,jobs:write,ats:scan,applications:read,applications:write,documents:generate,digest:read,digest:write,outreach:write', TRUE, CURRENT_TIMESTAMP)"
     )
     op.execute(
         "INSERT INTO oauth_clients (name, redirect_uri, scopes, is_active, created_at) "
         "VALUES ('claude', 'https://claude.ai/api/mcp/auth/callback', "
-        "'jobs:read,jobs:write,ats:scan,applications:read,applications:write,documents:generate,digest:read,digest:write,outreach:write', 1, datetime('now'))"
+        "'jobs:read,jobs:write,ats:scan,applications:read,applications:write,documents:generate,digest:read,digest:write,outreach:write', TRUE, CURRENT_TIMESTAMP)"
     )
 
 
