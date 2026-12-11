@@ -156,7 +156,7 @@ The repository contains broader modules and routes that must not be interpreted 
 - src/api/routes/auth.py and src/auth/oauth_google.py — customer auth/OAuth implementation.
 - src/api/routes/profile.py, src/api/routes/search.py, src/api/routes/jobs.py, src/api/routes/applications.py, src/api/routes/resumes.py, src/api/routes/ats.py, src/api/routes/networking.py — feature APIs.
 - frontend/src/lib/auth.tsx and frontend/src/app/(admin)/layout.tsx — frontend session/route boundaries.
-- docs/deployment/FREE_FEATURE_VERIFICATION.md and docs/deployment/AZURE_FREE_DEMO.md — deployment boundaries and feature evidence.
+- docs/deployment/FREE_FEATURE_VERIFICATION.md — deployment boundaries and feature evidence.
 
 ## Change-control rule
 

@@ -71,13 +71,7 @@ requests. Authenticated staff browser testing remains pending. These checks do
 not establish perfect reliability or exhaustive coverage of all source modules.
 
 Documentation-only commits may be newer than the deployed application revision.
-Use [the frontend release marker](https://careeros-app.azurewebsites.net/demo-release.json)
-and [the proxied backend release marker](https://careeros-app.azurewebsites.net/api/demo/release)
-to identify the deployed code.
-
-See [Azure setup](docs/deployment/AZURE_FREE_DEMO.md),
-[CI/CD](docs/deployment/AZURE_CICD.md),
-[earlier feature audit](docs/deployment/MANUAL_AUDIT_2026-10-11.md), and
+See [earlier feature audit](docs/deployment/MANUAL_AUDIT_2026-10-11.md) and
 [code comparison](docs/deployment/CODE_PARITY_2026-10-11.md).
 The earlier audit and migration records describe historical states; the verified
 release summary above records the later fixes and current frontend CI target.

@@ -1,6 +1,7 @@
 """Verify the free deployment cannot start paid work or change demo data."""
 
 import os
+import secrets
 from unittest.mock import patch
 
 import pytest
@@ -12,12 +13,15 @@ from sqlalchemy.pool import StaticPool
 from src.api import free_demo
 from src.models.base import Base
 
+DEMO_PASSWORD = secrets.token_urlsafe(24)
+
 
 @pytest.fixture()
 def client(monkeypatch):
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     Base.metadata.create_all(engine)
     monkeypatch.setenv("FREE_DEMO", "true")
+    monkeypatch.setenv("FREE_DEMO_PASSWORD", DEMO_PASSWORD)
     monkeypatch.setenv("DATABASE_URL", "sqlite:////home/careeros-demo/demo.db")
     monkeypatch.setattr(free_demo, "init_models", lambda: None)
     monkeypatch.setattr(free_demo, "create_session", sessionmaker(bind=engine))
@@ -38,7 +42,7 @@ def client(monkeypatch):
 
 
 def test_demo_login_and_fictional_jobs(client):
-    response = client.post("/auth/login", json={"email": "demo@example.com", "password": "CareerOS-Demo-2026!"})
+    response = client.post("/auth/login", json={"email": "demo@example.com", "password": DEMO_PASSWORD})
     assert response.status_code == 200
     token = response.json()["access_token"]
     response = client.get("/jobs", headers={"Authorization": f"Bearer {token}"})
@@ -48,7 +52,7 @@ def test_demo_login_and_fictional_jobs(client):
 
 @pytest.mark.parametrize("path", ["/search/now", "/applications/1/generate-resume", "/resumes", "/profile", "/auth/register", "/telegram/send-digest"])
 def test_mutations_are_disabled(client, path):
-    response = client.post('/auth/login', json={'email': 'demo@example.com', 'password': 'CareerOS-Demo-2026!'})
+    response = client.post('/auth/login', json={'email': 'demo@example.com', 'password': DEMO_PASSWORD})
     client.headers['Authorization'] = 'Bearer ' + response.json()['access_token']
     assert client.post(path, json={}).status_code == 403
 
@@ -78,6 +82,7 @@ def test_google_login_redirects_without_paid_services(client, monkeypatch):
 
 def test_demo_entrypoint_refuses_non_demo_database(monkeypatch):
     monkeypatch.setenv("FREE_DEMO", "true")
+    monkeypatch.setenv("FREE_DEMO_PASSWORD", DEMO_PASSWORD)
     monkeypatch.setenv("DATABASE_URL", "postgresql://production")
     with pytest.raises(RuntimeError, match="isolated"):
         with TestClient(free_demo.app):
@@ -96,7 +101,7 @@ def test_free_staff_auth_is_separate_and_revocable(client, monkeypatch):
                               hashed_password=hash_password('FictionalStaffPassword!123')))
         db.commit()
     assert client.get('/admin/v1/users').status_code == 401
-    demo = client.post('/auth/login', json={'email': 'demo@example.com', 'password': 'CareerOS-Demo-2026!'})
+    demo = client.post('/auth/login', json={'email': 'demo@example.com', 'password': DEMO_PASSWORD})
     assert client.get('/admin/v1/users', headers={'Authorization': 'Bearer ' + demo.json()['access_token']}).status_code == 401
     assert client.post('/admin/v1/auth/login', json={'email': 'owner@example.com', 'password': 'incorrect'}).status_code == 401
     staff = client.post('/admin/v1/auth/login', json={'email': 'owner@example.com', 'password': 'FictionalStaffPassword!123'})

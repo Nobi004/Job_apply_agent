@@ -62,10 +62,46 @@ function toFriendlyError(err: unknown): Error {
   return new Error("Unexpected error, please retry");
 }
 
+// ── Silent session refresh ────────────────────────────────────────────
+// Access tokens expire after about an hour. On a 401 we rotate the refresh
+// token once and retry the request. Refresh tokens rotate on every use, so
+// concurrent 401s share one in-flight refresh; a second use of the old token
+// would look like reuse and revoke the session.
+let refreshInFlight: Promise<boolean> | null = null;
+
+const NO_REFRESH_PATHS = ["/auth/login", "/auth/refresh", "/auth/demo-login", "/auth/logout"];
+
+function tryRefreshSession(): Promise<boolean> {
+  if (refreshInFlight) return refreshInFlight;
+  refreshInFlight = (async () => {
+    const refresh = typeof window !== "undefined" ? localStorage.getItem("careeros_refresh_token") : null;
+    if (!refresh) return false;
+    try {
+      const res = await fetch(`${API_BASE}/auth/refresh`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh_token: refresh }),
+        credentials: "include",
+      });
+      if (!res.ok) return false;
+      const data = (await res.json()) as TokenResponse;
+      setToken(data.access_token);
+      if (data.refresh_token) localStorage.setItem("careeros_refresh_token", data.refresh_token);
+      return true;
+    } catch {
+      return false;
+    } finally {
+      refreshInFlight = null;
+    }
+  })();
+  return refreshInFlight;
+}
+
 // ── API Fetch with JWT ────────────────────────────────────────────────
 async function apiFetch<T>(
   path: string,
-  options: RequestInit = {}
+  options: RequestInit = {},
+  retried = false
 ): Promise<T> {
   const token = getToken();
   const headers: Record<string, string> = {
@@ -91,6 +127,9 @@ async function apiFetch<T>(
     clearTimeout(timeoutId);
 
     if (res.status === 401) {
+      if (!retried && !NO_REFRESH_PATHS.includes(path) && (await tryRefreshSession())) {
+        return apiFetch<T>(path, options, true);
+      }
       handleUnauthorized();
     }
 
@@ -298,6 +337,12 @@ export async function login(data: {
   return apiFetch<TokenResponse>("/auth/login", {
     method: "POST",
     body: JSON.stringify(data),
+  });
+}
+
+export async function demoLogin(): Promise<TokenResponse> {
+  return apiFetch<TokenResponse>("/auth/demo-login", {
+    method: "POST",
   });
 }
 

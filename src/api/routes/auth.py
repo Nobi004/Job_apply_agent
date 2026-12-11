@@ -2,6 +2,7 @@
 
 import logging
 import os
+import secrets
 from datetime import datetime, timedelta, timezone
 
 import requests
@@ -21,6 +22,8 @@ from ...auth.tokens import (
     rotate_refresh_token,
 )
 from ...models.candidate import CandidateProfile
+from ...models.job import Job
+from ...models.search_preferences import SearchPreferences
 from ...models.user import AuditLog, Subscription, User
 from ..deps import get_current_user, get_db
 from ..middleware.rate_limiter import RateLimiter
@@ -330,6 +333,104 @@ def login(
         remember=data.remember,
     )
     _set_session_cookies(response, pair, remember=data.remember)
+    return _token_response(db, user, pair)
+
+
+# Judge demo account: one shared, writable account with sample data, opened
+# only through POST /auth/demo-login. Its password is random and never shown,
+# so password login cannot reach it. Enable with DEMO_LOGIN_ENABLED=true.
+DEMO_JUDGE_EMAIL = "judge.demo@example.com"
+DEMO_JUDGE_NAME = "Judge Demo"
+
+
+# Sample jobs with a full fit breakdown, so the job page shows real bars.
+# Keys match the Job model's fit columns; values are fictional.
+_DEMO_JOBS = (
+    ("Python Backend Developer", 85, {"role_fit": 88, "skill_fit": 86, "experience_fit": 80, "seniority_fit": 82,
+                                      "location_fit": 90, "compensation_fit": 70, "domain_fit": 75,
+                                      "company_fit": 72, "sponsorship_fit": 60, "career_growth": 78}),
+    ("Frontend Developer", 80, {"role_fit": 82, "skill_fit": 78, "experience_fit": 76, "seniority_fit": 80,
+                                "location_fit": 90, "compensation_fit": 68, "domain_fit": 70,
+                                "company_fit": 74, "sponsorship_fit": 60, "career_growth": 72}),
+    ("Data Analyst", 75, {"role_fit": 74, "skill_fit": 72, "experience_fit": 70, "seniority_fit": 76,
+                          "location_fit": 90, "compensation_fit": 66, "domain_fit": 68,
+                          "company_fit": 70, "sponsorship_fit": 60, "career_growth": 68}),
+)
+
+
+def _ensure_demo_search_keywords(db: Session, user_id: int) -> None:
+    """Give the judge account search keywords so Search Now returns matches out of the box."""
+    prefs = db.query(SearchPreferences).filter_by(user_id=user_id).first()
+    if prefs is None:
+        db.add(SearchPreferences(user_id=user_id, keywords="python, fastapi, backend", frequency="manual",
+                                 min_match_score=0.0))
+    elif not (prefs.keywords or "").strip():
+        prefs.keywords = "python, fastapi, backend"  # type: ignore[assignment]
+
+
+def _ensure_demo_judge(db: Session) -> User:
+    user = db.query(User).filter(User.email == DEMO_JUDGE_EMAIL).first()
+    if user is not None:
+        # Backfill: earlier demo rows were seeded without sub-scores (all 0).
+        for title, total, fits in _DEMO_JOBS:
+            job = db.query(Job).filter_by(user_id=user.id, title=title).first()
+            if job is not None and not job.role_fit and not job.skill_fit:
+                for field, value in fits.items():
+                    setattr(job, field, float(value))
+                job.total_score = float(total)  # type: ignore[assignment]
+        _ensure_demo_search_keywords(db, user.id)
+        db.commit()
+        return user
+    user = User(
+        email=DEMO_JUDGE_EMAIL,
+        username="judge-demo",
+        full_name=DEMO_JUDGE_NAME,
+        hashed_password=hash_password(secrets.token_urlsafe(32)),
+        email_verified_at=datetime.now(timezone.utc),
+    )
+    db.add(user)
+    db.flush()
+    db.add(Subscription(user_id=user.id, plan="free"))
+    db.add(CandidateProfile(user_id=user.id, name=DEMO_JUDGE_NAME, email=user.email))
+    for index, (title, total, fits) in enumerate(_DEMO_JOBS):
+        db.add(
+            Job(
+                user_id=user.id,
+                title=title,
+                company_name="Example Company (fictional)",
+                source="demo",
+                location="Remote",
+                remote=True,
+                url=f"https://example.com/demo-job-{index}",
+                description="Fictional sample listing for exploring the CareerOS interface.",
+                tags="Python,SQL,React",
+                employment_type="full-time",
+                total_score=float(total),
+                **{field: float(value) for field, value in fits.items()},
+            )
+        )
+    _ensure_demo_search_keywords(db, user.id)
+    db.commit()
+    return user
+
+
+@router.post("/demo-login", response_model=TokenResponse)
+def demo_login(request: Request, response: Response, db: Session = Depends(get_db)):
+    """Sign in as the judge demo account. Returns 404 unless DEMO_LOGIN_ENABLED=true."""
+    if os.getenv("DEMO_LOGIN_ENABLED", "").strip().lower() != "true":
+        raise HTTPException(status_code=404, detail="Not found")
+    client_ip = request.client.host if request.client else "unknown"
+    user = _ensure_demo_judge(db)
+    _audit(db, user.id, "auth.demo_login", client_ip)  # type: ignore[arg-type]
+    pair = create_token_pair(
+        db,
+        user.id,  # type: ignore[arg-type]
+        client_ip,
+        request.headers.get("user-agent", ""),
+        remember=False,
+    )
+    _set_session_cookies(response, pair, remember=False)
+    db.commit()
     return _token_response(db, user, pair)
 
 

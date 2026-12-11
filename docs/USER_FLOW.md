@@ -328,7 +328,7 @@ Do not infer that a feature is available merely because its page, client functio
 - Resume and networking tools: [resume routes](../src/api/routes/resumes.py), [ATS routes](../src/api/routes/ats.py), [networking routes](../src/api/routes/networking.py)
 - Dashboard/analytics/Telegram: [dashboard routes](../src/api/routes/dashboard.py), [free features](../src/api/free_features.py), [frontend Telegram page](../frontend/src/app/(dashboard)/telegram/page.tsx)
 - Staff/admin separation and route allow-list: [src/api/free_admin.py](../src/api/free_admin.py), [full admin routes](../src/api/routes/admin/__init__.py), [admin layout](../frontend/src/app/(admin)/layout.tsx)
-- Deployment boundaries: [project context](./PROJECT_CONTEXT.md), [free feature verification](./deployment/FREE_FEATURE_VERIFICATION.md), [Azure free demo configuration](./deployment/AZURE_FREE_DEMO.md), [README](../README.md)
+- Deployment boundaries: [project context](./PROJECT_CONTEXT.md), [free feature verification](./deployment/FREE_FEATURE_VERIFICATION.md), [README](../README.md)
 
 ## Maintenance rule
 

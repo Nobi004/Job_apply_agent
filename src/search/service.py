@@ -80,6 +80,9 @@ class PersonalizedSearchService:
                 len(strategy.keywords),
                 len(strategy.sources),
             )
+            if not strategy.keywords:
+                # Without keywords the aggregator returns nothing; say why instead of a silent 0.
+                return self._fail(search_run, "Add a role, skill, or keyword in Search settings before searching")
 
             # 3. Run aggregator
             source_config = self._build_source_config(strategy)
