@@ -127,7 +127,10 @@ def search_now(user: User = Depends(private_user), db: Session = Depends(get_db)
             continue
         job_id = repo.save({'url': url, 'title': item.get('title', ''), 'company': item.get('company_name', ''),
                             'location': item.get('candidate_required_location', ''), 'source': 'Remotive',
-                            'description': description[:20000], 'tags': item.get('tags', []), 'match_score': score})
+                            'description': description[:20000], 'tags': item.get('tags', []), 'match_score': score,
+                            # Rule-based estimate: title hits a role term, and skill coverage.
+                            'fit_breakdown': {'role_fit': 100 if any(t in item.get('title', '').lower() for t in terms) else 60,
+                                              'skill_fit': score}})
         if job_id:
             _upsert_job_state(db, user.id, job_id)
             personal_score = db.get(FreeJobScore, (user.id, job_id))
