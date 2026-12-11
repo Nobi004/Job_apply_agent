@@ -239,7 +239,6 @@ If you find a security issue, report it privately through a GitHub security advi
 ## Documentation
 
 - [Project verification report](docs/PROJECT_VERIFICATION_REPORT.md): what was checked on the live app.
-- [Connector readiness audit](docs/ANTHROPIC_DIRECTORY_READINESS.md): the connector's status against Anthropic's directory requirements.
 - [Architecture](docs/ARCHITECTURE.md) and [user flow](docs/USER_FLOW.md).
 
 ---
