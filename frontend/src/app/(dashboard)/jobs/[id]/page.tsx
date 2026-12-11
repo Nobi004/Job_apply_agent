@@ -370,7 +370,7 @@ export default function JobDetailPage() {
         <h2 className="text-lg font-semibold text-white mb-4">
           {process.env.NEXT_PUBLIC_FREE_DEMO === 'true' ? 'Keyword match estimate' : 'Score Breakdown'}
         </h2>
-        {process.env.NEXT_PUBLIC_FREE_DEMO === 'true' ? <p className="text-sm text-white/60">This free score measures how many of your listed skills occur in the job description. Without listed skills, 70 is a neutral starting value. It is not an interview prediction or a detailed fit assessment.</p> : <div className="space-y-3">
+        {process.env.NEXT_PUBLIC_FREE_DEMO === 'true' ? <p className="text-sm text-white/60">This free score measures how many of your listed skills occur in the job description. Without listed skills, 70 is a neutral starting value. It is not an interview prediction or a detailed fit assessment.</p> : /Scraper$/.test(job.source ?? '') ? <p className="text-sm text-white/60">Score breakdown is not shown for shared listings yet. The overall match score still ranks this job.</p> : <div className="space-y-3">
           <ScoreBar label="Role Fit" value={Math.round(job.role_fit)} />
           <ScoreBar label="Skill Fit" value={Math.round(job.skill_fit)} />
           <ScoreBar

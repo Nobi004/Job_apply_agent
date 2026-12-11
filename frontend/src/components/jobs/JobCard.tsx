@@ -86,7 +86,7 @@ export default function JobCard({ job, onApply, onSave, onIgnore, saved, hideSco
       </div>
 
       {/* Score breakdown */}
-      {freeMode ? <p className="text-xs text-white/50 mb-3">Keyword match estimate; 70 is neutral without listed skills.</p> : <div className="space-y-1 mb-3">
+      {freeMode ? <p className="text-xs text-white/50 mb-3">Keyword match estimate; 70 is neutral without listed skills.</p> : /Scraper$/.test(job.source ?? "") ? <p className="text-xs text-white/50 mb-3">Score breakdown is not shown for shared listings yet.</p> : <div className="space-y-1 mb-3">
         <ScoreBar label="Role" value={Math.round(job.role_fit)} />
         <ScoreBar label="Skills" value={Math.round(job.skill_fit)} />
         <ScoreBar label="Exp" value={Math.round(job.experience_fit)} />
