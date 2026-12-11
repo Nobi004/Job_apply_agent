@@ -19,7 +19,7 @@ Claude connects to CareerOS through a streamable HTTP MCP server at
    https://careeros-api-nobi-btamg4h3eegbb8cx.indiasouthcentral-01.azurewebsites.net/integrations/mcp
    ```
 
-   (use the exact Azure API origin from `docs/deployment/AZURE_FREE_DEMO.md`).
+   (use the live API origin for your deployment).
 3. Authentication: the server requires a CareerOS **OAuth access token** as
    `Authorization: Bearer <token>` on every JSON-RPC call. Obtain it with the
    same authorization-code + PKCE flow documented in
