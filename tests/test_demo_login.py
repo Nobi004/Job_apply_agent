@@ -54,6 +54,55 @@ def test_demo_login_reuses_one_account_and_sample_jobs(unauth_client, monkeypatc
         db.close()
 
 
+def test_demo_jobs_have_fit_breakdown(unauth_client, monkeypatch):
+    monkeypatch.setenv("DEMO_LOGIN_ENABLED", "true")
+    assert unauth_client.post("/auth/demo-login").status_code == 200
+    db = create_session()
+    try:
+        user = db.query(User).filter(User.email == DEMO_JUDGE_EMAIL).first()
+        jobs = db.query(Job).filter_by(user_id=user.id).all()
+        assert len(jobs) == 3
+        for job in jobs:
+            assert job.role_fit and job.skill_fit and job.career_growth
+    finally:
+        db.close()
+
+
+def test_judge_account_has_search_keywords(unauth_client, monkeypatch):
+    from src.models.search_preferences import SearchPreferences
+
+    monkeypatch.setenv("DEMO_LOGIN_ENABLED", "true")
+    assert unauth_client.post("/auth/demo-login").status_code == 200
+    db = create_session()
+    try:
+        user = db.query(User).filter(User.email == DEMO_JUDGE_EMAIL).first()
+        prefs = db.query(SearchPreferences).filter_by(user_id=user.id).first()
+        assert prefs is not None and "python" in prefs.keywords
+    finally:
+        db.close()
+
+
+def test_existing_demo_jobs_without_breakdown_are_backfilled(unauth_client, monkeypatch):
+    monkeypatch.setenv("DEMO_LOGIN_ENABLED", "true")
+    assert unauth_client.post("/auth/demo-login").status_code == 200
+    db = create_session()
+    try:
+        user = db.query(User).filter(User.email == DEMO_JUDGE_EMAIL).first()
+        job = db.query(Job).filter_by(user_id=user.id, title="Data Analyst").first()
+        job.role_fit = 0
+        job.skill_fit = 0
+        db.commit()
+    finally:
+        db.close()
+    assert unauth_client.post("/auth/demo-login").status_code == 200
+    db = create_session()
+    try:
+        job = db.query(Job).filter_by(title="Data Analyst").first()
+        assert job.role_fit == 74 and job.skill_fit == 72
+    finally:
+        db.close()
+
+
 def test_judge_account_cannot_log_in_with_password(unauth_client, monkeypatch):
     monkeypatch.setenv("DEMO_LOGIN_ENABLED", "true")
     assert unauth_client.post("/auth/demo-login").status_code == 200
