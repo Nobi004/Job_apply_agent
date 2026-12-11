@@ -2,6 +2,7 @@
 
 import json
 import os
+import secrets
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -81,7 +82,7 @@ async def lifespan(app):
         user = db.query(User).filter_by(email="demo@example.com").first()
         if user is None:
             user = User(email="demo@example.com", username="demo", full_name="Demo Candidate",
-                        hashed_password=hash_password(os.getenv("FREE_DEMO_PASSWORD", "CareerOS-Demo-2026!")),
+                        hashed_password=hash_password(os.getenv("FREE_DEMO_PASSWORD") or secrets.token_urlsafe(32)),
                         email_verified_at=datetime.now(timezone.utc))
             db.add(user)
             db.flush()

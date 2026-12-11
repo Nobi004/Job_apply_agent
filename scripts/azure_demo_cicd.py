@@ -1,3 +1,4 @@
+import os
 """Deploy only existing F1 demo apps, then verify the packaged release.
 
 Uses Azure CLI's current login; never changes plans, secrets, or database data.
@@ -86,7 +87,7 @@ def verify(release):
             if request(UI + '/api/health')['status'] != 'ok':
                 raise ValueError('Frontend proxy unhealthy')
             token = request(UI + '/api/auth/login', {
-                'email': 'demo@example.com', 'password': 'CareerOS-Demo-2026!',
+                'email': 'demo@example.com', 'password': os.environ['FREE_DEMO_PASSWORD'],
             })['access_token']
             request(UI + '/api/jobs', token=token)
             print(f'Verified backend, frontend, database, proxy, login and jobs for {release}')

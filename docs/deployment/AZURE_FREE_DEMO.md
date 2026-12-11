@@ -20,7 +20,7 @@ It creates a dedicated SQLite database at `/home/careeros-demo/demo.db`.
 The frontend runs the built Next.js standalone server on the same Free F1 plan.
 No existing PostgreSQL database or user data is used.
 
-Demo credentials: `demo@example.com` / `CareerOS-Demo-2026!`.
+Demo credentials are kept outside the repo; set `FREE_DEMO_PASSWORD` for the deployment (see the judge credentials file, not committed).
 These credentials are public and the data is fictional. Use Google sign-in for your own separate account.
 
 Staff administration is available at `/admin/login` with separately provisioned

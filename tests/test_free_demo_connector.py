@@ -1,6 +1,7 @@
 """Connector (ChatGPT/Claude) availability on the Azure free demo entrypoint."""
 
 import os
+import secrets
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
@@ -13,11 +14,14 @@ from src.api.deps import get_db
 from src.models.base import Base
 from src.models.oauth import OAuthClient
 
+DEMO_PASSWORD = secrets.token_urlsafe(24)
+
 
 def _make_client(monkeypatch):
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     Base.metadata.create_all(engine)
     monkeypatch.setenv("FREE_DEMO", "true")
+    monkeypatch.setenv("FREE_DEMO_PASSWORD", DEMO_PASSWORD)
     monkeypatch.setenv("DATABASE_URL", "sqlite:////home/careeros-demo/demo.db")
     monkeypatch.setattr(free_demo, "init_models", lambda: None)
     monkeypatch.setattr(free_demo, "create_session", sessionmaker(bind=engine))
@@ -79,7 +83,7 @@ def test_demo_anonymous_authorize_redirects_to_login(monkeypatch):
 
 def test_demo_shared_account_cannot_authorize_connector(monkeypatch):
     for api, engine in _make_client(monkeypatch):
-        login = api.post("/auth/login", json={"email": "demo@example.com", "password": "CareerOS-Demo-2026!"})
+        login = api.post("/auth/login", json={"email": "demo@example.com", "password": DEMO_PASSWORD})
         assert login.status_code == 200
         token = login.json()["access_token"]
         r = api.get(
