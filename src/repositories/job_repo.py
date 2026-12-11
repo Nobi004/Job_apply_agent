@@ -31,6 +31,14 @@ class JobRepository:
 
         existing = self.get_by_url(url)
         if existing:
+            # Rows saved before fit breakdowns existed have skill_fit 0; fill them in.
+            fit = job_data.get("fit_breakdown", {})
+            if fit and not existing.skill_fit:
+                for field in ("role_fit", "skill_fit", "experience_fit", "seniority_fit", "location_fit",
+                              "compensation_fit", "domain_fit", "company_fit", "sponsorship_fit", "career_growth"):
+                    if field in fit:
+                        setattr(existing, field, fit[field])
+                self.session.commit()
             return existing.id  # type: ignore[return-value]
 
         tags = job_data.get("tags", [])
