@@ -1,487 +1,248 @@
-# CareerOS — Personalized Job Discovery Platform
+# CareerOS
 
-An AI-powered career agent that discovers, ranks, explains, and tracks job opportunities personalized to your profile. Not an "apply everywhere" bot — a personal career agent that understands your skills, preferences, and career goals.
+CareerOS is a career workspace for job seekers. It searches several job sources, scores each listing against your profile, tracks your applications, checks your resume against a role, and keeps your outreach organised. It does not apply to jobs for you.
 
-[![CI](https://github.com/Nobi004/Job_apply_agent/actions/workflows/deploy-azure-demo.yml/badge.svg)](https://github.com/Nobi004/Job_apply_agent/actions/workflows/deploy-azure-demo.yml)
-[![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+Built for the **TechArenaX Vibe Coding Challenge, Season 01**, under the Empower People theme (Career & Work Productivity). Team: **Q-Bit Coders (TAX-018)**.
 
-## Current free Azure deployment
+[![CI](https://github.com/Nobi004/Job_apply_agent/actions/workflows/ci.yml/badge.svg)](https://github.com/Nobi004/Job_apply_agent/actions/workflows/ci.yml)
+[![Python 3.11](https://img.shields.io/badge/python-3.11-blue.svg)](https://www.python.org/downloads/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-Live website: **[CareerOS](https://careeros-app.azurewebsites.net/)**.
+---
 
-| Entry point | Link | Access |
+## Try it
+
+**Live app:** https://careeros-seven-eta.vercel.app/
+
+**For judges:** open the link, click **Sign in**, then **Try the judge demo account**. No password is needed. You land on Career Home with sample data already in the account.
+
+The judge account is a shared, sample-data account. Please don't enter personal information in it.
+
+---
+
+## What it does
+
+| Area | What you can do | Notes |
 | --- | --- | --- |
-| Landing page | [careeros-app.azurewebsites.net](https://careeros-app.azurewebsites.net/) | Public |
-| Customer login | [Sign in](https://careeros-app.azurewebsites.net/login) | Google account |
-| Career workspace | [Career Home](https://careeros-app.azurewebsites.net/career-home) | Signed-in customer |
-| Staff panel | [Admin login](https://careeros-app.azurewebsites.net/admin/login) | Separate staff credentials; customer Google login does not grant staff access |
+| Jobs | Browse listings, open details, save or ignore jobs | Listings come from the sources below |
+| Search | Run **Search Now** on demand, or set a **Daily** or **Every 2 Days** schedule | Search Now takes about 30 to 40 seconds |
+| Fit scores | See a Role, Skill, Experience and other breakdown for each job | Shared listings show an overall score only (see Limitations) |
+| Applications | Track an application through its stages | Tracking does not send anything to the employer |
+| Resume | Upload a resume and run an ATS keyword check against a role | Rule-based, no AI provider |
+| Outreach | Keep contacts and draft outreach messages | |
+| Analytics | See your pipeline and conversion numbers | Shows zeros until you have applications |
+| Telegram | Connect Telegram for digest messages | Optional |
+| Sign-in | Google sign-in, plus the judge demo account | |
 
-Use this address when sharing the platform. Earlier `careeros` and
-`careeros-demo-ui-nobi` addresses are historical; a legacy redirect cutover has
-not been verified. The backend app is `careeros-api-nobi`; the frontend proxies
-customer API requests through `/api`.
+### Job sources
 
-The maintained CareerOS application is synchronized on `main` and
-`codex/azure-free-demo`. Azure deploys from `codex/azure-free-demo`; pushes and
-pull requests on `main` run the same free-app build checks without deploying.
-AWS and Render deployment workflows are manual-only.
+Searches query the sources you enable in Search settings. The supported sources are RemoteOK, Remotive, YC Work at a Startup, Wellfound, StartupJobs, LinkedIn (Bangladesh), Facebook Groups, and BDTechJobs.
 
-GitHub Actions uses passwordless Azure OIDC and deploys the existing backend and
-`careeros-app` frontend. The current frontend's scoped Website Contributor
-permission is configured. Application secrets stay in Azure app settings and
-are excluded from repository artifacts. The workflow checks F1 hosting, HTTPS,
-disabled billing, tests, lint, types and production builds before deployment,
-then restarts the apps and verifies release revisions and health.
+### Fit scoring
 
-The live app uses Azure F1, SQLite, included local resume storage, on-demand
-Remotive search, local ATS/skill analysis, interview templates and Telegram.
-Paid AI, billing, continuous scheduling and automatic application submission
-are disabled. Free hosting quotas and the documented feature limits apply.
+Each job gets ten fit values, combined into one score with these weights:
 
-### What works in the live free app
+| Factor | Weight | Factor | Weight |
+| --- | --- | --- | --- |
+| Role fit | 20% | Seniority fit | 10% |
+| Skill fit | 20% | Location fit | 8% |
+| Experience fit | 15% | Compensation fit | 7% |
+| Domain fit | 5% | Company fit | 5% |
+| Sponsorship fit | 5% | Career growth | 5% |
 
-- Google sign-in, personal profile and preference updates.
-- Job browsing/details, saved jobs, unsaving and ignored-job persistence.
-- On-demand Remotive searches and connected Telegram test messages/digests.
-- Resume uploads/parsing, local heuristic ATS and skill-gap analysis.
-- Interview preparation templates, outreach drafts, contacts and follow-ups.
-- Manual application tracking, lifecycle views and scoped personal analytics.
+Search Now results use a simpler keyword estimate: a role term in the title, and the share of your skills that appear in the description.
 
-Tracking an application does **not** submit it to an employer. Apply through the
-listing's original source. Free searches use a cached Remotive feed, with listings
-delayed by 24 hours and public-feed refreshes at most every six hours. Analysis
-uses local rules/templates rather than a paid AI model. Resume files use the
-app's persistent local storage; Azure Blob Storage is not used by this deployment.
+---
 
-Email/password customer registration, password recovery, email delivery, paid
-AI resume/cover-letter generation, continuous workers and automatic schedules
-remain unavailable. Azure F1 and GitHub Actions allowances have quotas; this is
-not a guarantee of unlimited capacity or uninterrupted availability.
+## Not included
 
-### Latest verified release — October 11, 2026
+- **Automatic applications.** CareerOS never submits an application to an employer. You apply through the original listing.
+- **AI generation in the free tier.** The backend has AI provider settings, but resume and cover-letter generation are not available to free-tier users.
+- **Email sign-up, password recovery and paid plans.** These are turned off in the deployed app.
+- **Per-user scores on shared listings.** Scraper listings are stored once for all users, so their breakdown is hidden. The overall score still ranks them.
 
-Application commit `ed23e1d72037b02c7a491a0d923edb7634198999` passed
-[build and deployment](https://github.com/Nobi004/Job_apply_agent/actions/runs/38126074197).
-Both live release markers matched that commit and API health passed. Validation
-included 51 Python and 15 frontend regression cases, lint, type checks and a
-production build. Browser checks exercised the customer workflows above,
-including populated analytics, a fictional resume upload and Telegram delivery
-requests. Authenticated staff browser testing remains pending. These checks do
-not establish perfect reliability or exhaustive coverage of all source modules.
+---
 
-Documentation-only commits may be newer than the deployed application revision.
-See [earlier feature audit](docs/deployment/MANUAL_AUDIT_2026-10-11.md) and
-[code comparison](docs/deployment/CODE_PARITY_2026-10-11.md).
-The earlier audit and migration records describe historical states; the verified
-release summary above records the later fixes and current frontend CI target.
-For reusable context in another AI tool, see [the project memory prompt](docs/PROJECT_CONTEXT.md).
-The architecture below also describes full-platform modules that are not
-all enabled in the free Azure deployment.
+## Limitations
+
+- Search Now fit values are keyword estimates, not the full matching model.
+- Listings from the Remotive feed are delayed by about 24 hours, and the feed refreshes at most every six hours.
+- The full automated test suite has 13 Windows-only failures caused by SQLite file locks. The Linux CI workflow covers the deployed paths. The SQLite removal is planned after the competition.
+- The backend runs as one instance on a single VPS. It isn't built for high traffic.
+
+---
 
 ## Architecture
 
 ```
-                 ┌──────────────────┐
-                 │      USER        │
-                 └────────┬─────────┘
-                          │
-                          ▼
-                ┌──────────────────┐
-                │ Career Profile   │
-                │ Preferences      │
-                └────────┬─────────┘
-                         │
-                         ▼
-                ┌──────────────────┐
-                │ Search Strategy  │
-                └────────┬─────────┘
-                         │
-             ┌───────────┼───────────┐
-             ▼           ▼           ▼
-          LinkedIn    Remotive    Wellfound
-             │           │           │
-             └───────────┼───────────┘
-                         ▼
-                ┌──────────────────┐
-                │ Normalization    │
-                └────────┬─────────┘
-                         ▼
-                ┌──────────────────┐
-                │ Deduplication    │
-                └────────┬─────────┘
-                         ▼
-                ┌──────────────────┐
-                │ Personal Ranking │
-                └────────┬─────────┘
-                         ▼
-                ┌──────────────────┐
-                │ Job Memory       │
-                └────────┬─────────┘
-                         │
-              ┌──────────┴──────────┐
-              ▼                     ▼
-        Telegram Digest         Dashboard
-              │                     │
-              └──────────┬──────────┘
-                         ▼
-                   User Feedback
-                         │
-                         ▼
-                Application Prep
-                         │
-                  ┌──────┴──────┐
-                  ▼             ▼
-               Resume      Cover Letter
-                  │             │
-                  └──────┬──────┘
-                         ▼
-                  User Applies
-                         │
-                         ▼
-                 Application Tracker
+Browser
+   │
+   ▼
+Vercel (Next.js 14 frontend)
+   │  /api/* is rewritten to the backend (BACKEND_URL)
+   ▼
+Reverse proxy on the VPS
+   │
+   ▼
+Docker Compose on the VPS
+   ├── web        FastAPI backend (migrations run on start)
+   ├── scheduler  runs scheduled searches for accounts with a schedule
+   ├── bot        Telegram worker
+   ├── postgres   PostgreSQL 16 (production database)
+   └── redis      rate limiting and cache
 ```
 
-## Full-platform features (source modules)
+The frontend calls `/api/...`, and Next.js forwards those calls to the backend. The backend routes have no `/api` prefix, for example `/auth/login` and `/search/now`.
 
-This section describes the broader codebase. It is not the live free feature
-list; use **What works in the live free app** above for deployment availability.
+### Stack
 
-### Personalized Search Engine
-- **8 Job Sources** — LinkedIn, Remotive, Wellfound, YC Work at a Startup, RemoteOK, StartupJobs, Facebook Groups, BDTechJobs
-- **SearchStrategy Builder** — Synonym expansion, keyword optimization from your profile
-- **10-Factor Scoring** — Role fit, skill match, experience, seniority, location, compensation, domain, company preference, sponsorship, career growth
-- **Deduplication** — Exact hash + fuzzy similarity matching across sources
-- **Job Memory** — Tracks what you've seen, saved, ignored, or applied to
+| Layer | Technology |
+| --- | --- |
+| Frontend | Next.js 14, React 18, Tailwind CSS, TypeScript |
+| Backend | FastAPI, SQLAlchemy 2, Pydantic v2 |
+| Database | PostgreSQL 16 in production; SQLite for local runs and tests |
+| Migrations | Alembic |
+| Scheduling | APScheduler |
+| Sign-in | Google OAuth, JWT access and refresh tokens |
+| Deployment | Vercel (frontend), Docker Compose on a VPS (backend), GitHub Actions |
 
-### Telegram Integration
-- **Deep Link Connection** — Connect your Telegram account with one click
-- **Personalized Digest** — Daily job matches with skill gaps and explanations
-- **Interactive Actions** — Save, ignore, or prepare application directly from Telegram
+---
 
-### Application Workspace
-- **Document Generation** — AI-powered resume and cover letter generation per job
-- **Status Tracking** — Full lifecycle: discovered → matched → saved → preparing → applied → interview → offer
-- **Download Center** — Export resume/cover letter as PDF or DOCX
+## Repository layout
 
-### Scheduler
-- **Automated Searches** — Daily or every-2-days search runs
-- **User Timezone** — Searches run at your preferred hour
-- **Duplicate Protection** — Prevents concurrent search runs for the same user
+```
+Job_apply_agent/
+├── src/
+│   ├── api/            FastAPI app and routes (auth, jobs, search, applications, ...)
+│   ├── models/         SQLAlchemy models
+│   ├── search/         Search service, strategy, and job-source scrapers
+│   ├── matching/       Fit scorer, ranker and deduplication
+│   ├── scheduler/      Scheduled search runner
+│   ├── alerts/         Telegram alerts and digests
+│   └── integrations/   MCP connector and OAuth
+├── frontend/           Next.js app (src/app pages, src/components, src/lib/api.ts)
+├── alembic/            Database migrations
+├── tests/              pytest suite
+├── docs/               Deployment notes and reports
+├── docker-compose.yml          Base services
+├── docker-compose.dev.yml      Local ports for development
+├── docker-compose.pipra.yml    Production overlay for the VPS
+├── Dockerfile          Backend image
+└── Dockerfile.frontend Frontend image
+```
 
-### Dashboard
-- **Profile Management** — Skills, experience, career preferences
-- **Search Settings** — Frequency, sources, keywords, minimum match score
-- **Job Browser** — Grid view with match scores, save/ignore actions
-- **Application Tracker** — Status updates, document generation, notes
+---
 
-## Quick Start
+## Run it locally
 
-### Docker Compose (Recommended)
+### Option 1: Docker Compose
 
 ```bash
 git clone https://github.com/Nobi004/Job_apply_agent.git
 cd Job_apply_agent
-
 cp .env.example .env
-# Edit .env with your API keys (at minimum: JWT_SECRET_KEY, TELEGRAM_BOT_TOKEN)
-
+# Set JWT_SECRET_KEY and POSTGRES_PASSWORD in .env
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
-# API:  http://localhost:8000
-# Docs: http://localhost:8000/docs
-# Frontend: http://localhost:3000
-# (Host ports live in docker-compose.dev.yml only — the base file publishes
-# nothing so dev bindings can never leak into prod/staging overlays.)
 ```
 
-**Services:**
-| Service | Port | Description |
-|---------|------|-------------|
-| `postgres` | 5432 | PostgreSQL 16 database |
-| `redis` | 6379 | Redis 7 cache/rate-limiting |
-| `web` | 8000 | FastAPI backend |
-| `frontend` | 3000 | Next.js 14 dashboard |
-| `bot` | — | Telegram bot worker |
+The API is on http://localhost:8000 (docs at `/docs`). Check `docker-compose.dev.yml` for the frontend port.
 
-### Local Development
+### Option 2: Run the pieces yourself
 
 ```bash
-git clone https://github.com/Nobi004/Job_apply_agent.git
-cd Job_apply_agent
-
-pip install -r requirements.txt
-pip install -r requirements-dev.txt
-
+pip install -r requirements.txt -r requirements-dev.txt
 cp .env.example .env
-# Edit .env with your API keys
-
-# Run FastAPI server
 uvicorn src.api.main:app --reload --port 8000
+```
 
-# Run Next.js frontend (separate terminal)
+In a second terminal:
+
+```bash
 cd frontend
 npm install
 npm run dev
 ```
 
-## Full-platform API Reference
+The frontend reads `BACKEND_URL` (default `http://localhost:8000`) to know where to send `/api` requests.
 
-These routes describe full-platform interfaces. Some are disabled or replaced
-in free mode; their presence here does not establish live availability.
-
-### Authentication
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/auth/register` | POST | Create account |
-| `/api/auth/login` | POST | Get JWT token |
-| `/api/auth/me` | GET | Get current user |
-
-### Profile
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/profile/` | GET | Get candidate profile |
-| `/api/profile/` | POST | Create/update profile |
-| `/api/profile/skills` | GET | List skills |
-| `/api/profile/skills` | POST | Add skill |
-| `/api/profile/experience` | GET | List experience |
-| `/api/profile/experience` | POST | Add experience |
-| `/api/profile/preferences` | GET | Get career preferences |
-| `/api/profile/preferences` | POST | Update preferences |
-| `/api/profile/search-settings` | GET | Get search preferences |
-| `/api/profile/search-settings` | POST | Update search preferences |
-
-### Search
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/search/now` | POST | Trigger manual search |
-| `/api/search/runs` | GET | Search run history |
-| `/api/search/runs/{id}` | GET | Get specific run details |
-| `/api/search/metrics` | GET | Search metrics and source health |
-| `/api/search/scheduler/health` | GET | Scheduler status |
-| `/api/search/jobs/{id}/save` | POST | Save a job |
-| `/api/search/jobs/{id}/ignore` | POST | Ignore a job |
-| `/api/search/jobs/{id}/open` | POST | Mark job as opened |
-
-### Applications
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/applications/` | GET | List all applications |
-| `/api/applications/` | POST | Create application |
-| `/api/applications/{id}` | GET | Get application details |
-| `/api/applications/{id}/status` | PATCH | Update status |
-| `/api/applications/{id}/generate-resume` | POST | Generate tailored resume |
-| `/api/applications/{id}/generate-cover-letter` | POST | Generate cover letter |
-| `/api/applications/{id}/download/{doc_type}` | GET | Download document |
-
-### Telegram
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/telegram/status` | GET | Connection status |
-| `/api/telegram/deep-link` | GET | Get deep link URL |
-| `/api/telegram/disconnect` | POST | Disconnect Telegram |
-| `/api/telegram/settings` | GET | Get notification settings |
-| `/api/telegram/settings` | POST | Update settings |
-| `/api/telegram/test` | POST | Send test message |
-| `/api/telegram/send-digest` | POST | Send digest now |
-
-### Dashboard
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/dashboard/stats` | GET | Dashboard statistics |
-| `/api/dashboard/pipeline` | GET | Application pipeline |
-| `/api/dashboard/activity` | GET | Recent activity |
-
-### Other
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/health` | GET | Health check |
-| `/version` | GET | API version |
-| `/metrics` | GET | Event metrics (auth required) |
-| `/api/billing/subscription` | GET | Get subscription |
-| `/api/billing/subscribe` | POST | Subscribe to plan |
-| `/api/billing/cancel` | POST | Cancel subscription |
-| `/api/ats/scan` | POST | Scan resume against job |
-| `/api/ats/optimize` | POST | Get optimization suggestions |
-| `/api/ats/skill-gap` | POST | Analyze skill gaps |
-| `/api/intelligence/market/analyze` | POST | Market analysis |
-| `/api/intelligence/negotiate` | POST | Salary negotiation |
-| `/api/intelligence/trends/analyze` | POST | Skill trends |
-| `/api/outreach/generate` | POST | Generate outreach |
-| `/api/outreach/linkedin/plan` | POST | LinkedIn strategy |
-
-## Project Structure
-
-```
-Job_apply_agent/
-├── src/
-│   ├── api/                   # FastAPI application
-│   │   ├── main.py            # App entry point, middleware, lifespan
-│   │   ├── deps.py            # Auth dependencies (JWT, user extraction)
-│   │   ├── routes/            # 20 route modules
-│   │   │   ├── auth.py        # Register, login, /me
-│   │   │   ├── profile.py     # Profile CRUD, skills, experience
-│   │   │   ├── search.py      # Search trigger, runs, metrics, job actions
-│   │   │   ├── applications.py # Application lifecycle, doc generation
-│   │   │   ├── telegram.py    # Telegram connection, settings, digest
-│   │   │   ├── dashboard.py   # Stats, pipeline, activity
-│   │   │   ├── billing.py     # Subscription management
-│   │   │   ├── health.py      # Health check, version
-│   │   │   └── ...            # ATS, intelligence, outreach, orchestration, tracking
-│   │   └── schemas/           # Pydantic v2 request/response models
-│   ├── models/                # 14 SQLAlchemy model files (30+ tables)
-│   │   ├── user.py            # User, Subscription, AuditLog
-│   │   ├── candidate.py       # CandidateProfile, Skills, Experience, Education
-│   │   ├── job.py             # Company, Job, JobRequirement
-│   │   ├── application.py     # Application, ApplicationEvent, ApplicationDocument
-│   │   ├── search_preferences.py
-│   │   ├── search_run.py
-│   │   ├── user_job_state.py
-│   │   ├── user_telegram.py
-│   │   └── ...
-│   ├── search/                # Personalized search pipeline
-│   │   ├── service.py         # PersonalizedSearchService (main orchestrator)
-│   │   ├── strategy.py        # SearchStrategy builder with synonym expansion
-│   │   ├── base.py            # BaseScraper with retry, rate limiting, UA rotation
-│   │   ├── aggregator.py      # Multi-source job aggregation
-│   │   ├── remote/            # RemoteOK, Remotive, YC, Wellfound, StartupJobs
-│   │   └── bangladesh/        # LinkedIn BD, Facebook Groups, BDTechJobs
-│   ├── matching/              # Scoring and ranking
-│   │   ├── personalized_scorer.py  # 10-factor weighted scoring
-│   │   ├── fit_scorer.py      # JobFitScorer with FitBreakdown
-│   │   ├── explainer.py       # "Why This Job?" explanations
-│   │   ├── ranker.py          # Weighted ranking formula
-│   │   └── deduplicator.py    # Exact + fuzzy dedup, history filtering
-│   ├── scheduler/             # Background job scheduling
-│   │   ├── personalized_scheduler.py  # APScheduler for daily/every-2-day runs
-│   │   └── job_scheduler.py   # Generic job scheduler
-│   ├── alerts/                # Notifications
-│   │   ├── telegram.py        # TelegramAlerter (per-user messages)
-│   │   └── personalized_digest.py  # Digest message builder
-│   ├── config.py              # Settings (Pydantic BaseSettings + JSON config)
-│   ├── db.py                  # SQLAlchemy engine, sessions, health check
-│   ├── auth.py                # JWT token creation/verification
-│   └── logging_config.py      # Structured logging setup
-├── frontend/                  # Next.js 14 dashboard
-│   └── src/
-│       ├── app/(dashboard)/   # 13 pages
-│       │   ├── profile/       # Profile management
-│       │   ├── search-settings/  # Search preferences
-│       │   ├── telegram/      # Telegram connection
-│       │   ├── saved-jobs/    # Saved jobs grid
-│       │   ├── jobs/[id]/     # Job detail with apply/generate
-│       │   └── applications/[id]/  # Application workspace
-│       ├── components/        # UI components
-│       └── lib/api.ts         # API client with 30+ functions
-├── alembic/                   # Database migrations
-├── config/
-│   └── settings.json          # Non-sensitive config (search sources, keywords)
-├── docker-compose.yml         # 5 services with security hardening
-├── Dockerfile                 # FastAPI multi-stage build
-├── Dockerfile.frontend        # Next.js standalone build
-├── entrypoint.sh              # Runs Alembic migrations on startup
-├── requirements.txt           # Python dependencies (pinned versions)
-└── .env.example               # All environment variables documented
-```
-
-## Environment Variables
-
-| Variable | Description | Required | Default |
-|----------|-------------|----------|---------|
-| `DATABASE_URL` | PostgreSQL or SQLite URL | Yes | `sqlite:///data/careeros.db` |
-| `JWT_SECRET_KEY` | Secret for JWT tokens | Yes | — |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | Token expiry | No | `60` |
-| `TELEGRAM_ENABLED` | Enable Telegram bot | No | `false` |
-| `TELEGRAM_BOT_TOKEN` | Telegram bot token | For bot | — |
-| `TELEGRAM_BOT_USERNAME` | Bot username | For bot | — |
-| `CORS_ORIGINS` | Allowed CORS origins | No | `http://localhost:3000` |
-| `LLM_PROVIDER` | LLM provider | Yes | `ollama` |
-| `LLM_MODEL` | Model name | Yes | — |
-| `LLM_API_KEY` | API key for LLM | If not local | — |
-| `OPENROUTER_API_KEY` | OpenRouter fallback | No | — |
-| `OLLAMA_BASE_URL` | Ollama server URL | No | `http://localhost:11434` |
-| `LLM_MAX_TOKENS` | Max tokens | No | `2000` |
-| `LLM_TEMPERATURE` | Temperature | No | `0.7` |
-| `APIFY_TOKEN` | Apify token (YC scraper) | No | — |
-| `DB_POOL_SIZE` | PostgreSQL pool size | No | `5` |
-| `DB_MAX_OVERFLOW` | Max overflow connections | No | `10` |
-| `SMTP_HOST` | Email SMTP host | For email | `smtp.gmail.com` |
-| `SMTP_USER` | SMTP username | For email | — |
-| `SMTP_PASSWORD` | SMTP password | For email | — |
-| `EMAIL_FROM` | Sender email address | For email | — |
-| `SENTRY_DSN` | Sentry error tracking | No | — |
-| `REDIS_URL` | Redis URL | No | `redis://localhost:6379/0` |
-| `ENVIRONMENT` | App environment | No | `development` |
-| `LOG_JSON` | JSON log format | No | `false` |
-| `LOG_LEVEL` | Log level | No | `INFO` |
-
-## How Personalized Search Works
-
-1. **Build Strategy** — Your profile (skills, roles, location, salary) + preferences (sources, keywords) are compiled into a `SearchStrategy` with synonym expansion
-2. **Search Sources** — All enabled sources are queried concurrently with retry, rate limiting, and error isolation
-3. **Normalize** — Different field formats (LinkedIn vs Remotive vs YC) are normalized into a consistent schema
-4. **Deduplicate** — Exact URL matching + fuzzy title/company similarity (threshold 0.65)
-5. **Filter History** — Jobs you've already seen, saved, ignored, or applied to are filtered out
-6. **Score** — 10-factor weighted scoring: Role Fit (30%), Skill Fit (25%), Experience Fit (15%), Location (10%), Tech Stack (10%), Company (5%), Salary (5%)
-7. **Rank** — Final formula: Match Score (70%) + Freshness (10%) + Novelty (10%) + Preference (10%)
-8. **Notify** — Results sent to your Telegram digest and stored in the dashboard
-9. **Track** — `SearchRun` records metrics: sources attempted, jobs discovered, matched, recommended
-
-## How Telegram Integration Works
-
-1. **Connect** — Click the deep link in Dashboard → Telegram to associate your chat
-2. **Receive Digest** — After each search, receive a personalized message with top matches
-3. **Take Action** — Use inline buttons to Save, Ignore, or Prepare Application
-4. **Customize** — Toggle notifications, digest frequency, and content in settings
-
-## Development
+### Database migrations
 
 ```bash
-# Run all tests
-pytest tests/ -v
-
-# Run with coverage
-pytest tests/ --cov=src --cov-report=html
-
-# Lint
-flake8 src/ --max-line-length=88
-
-# Format
-black src/
-
-# Sort imports
-isort src/
-
-# Type checking
-mypy src/
-
-# Database migrations
 alembic upgrade head
-alembic downgrade base
-alembic revision --autogenerate -m "description"
-
-# Docker (dev overlay publishes host ports; see docker-compose.dev.yml)
-docker-compose build
-docker-compose -f docker-compose.yml -f docker-compose.dev.yml up -d
-docker-compose logs -f web
-docker-compose down
 ```
 
-## Tech Stack
+---
 
-| Component | Technology |
-|-----------|-----------|
-| Backend | FastAPI + SQLAlchemy 2.x + Pydantic v2 |
-| Database | SQLite (live Azure F1); PostgreSQL 16 supported by full-platform Docker setup |
-| Migrations | Alembic |
-| Frontend | Next.js 14 + React 18 + Tailwind CSS |
-| Auth | JWT (python-jose) + PBKDF2 password hashing |
-| Scheduler | APScheduler |
-| Scraping | aiohttp + BeautifulSoup4 |
-| Telegram | python-telegram-bot |
-| LLM | OpenAI / Anthropic / Ollama / LiteLLM |
-| Container | Docker Compose (5 services) |
-| Monitoring | Sentry + structured logging |
+## Configuration
+
+Copy `.env.example` to `.env` and fill in the values you need. The main ones:
+
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | PostgreSQL URL in production. Defaults to SQLite for local runs. |
+| `JWT_SECRET_KEY` | Signs access tokens. Required. |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | Access-token lifetime. The frontend refreshes expired tokens. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | Google sign-in |
+| `FRONTEND_URL`, `CORS_ORIGINS` | Where the frontend is served, and which origins may call the API |
+| `DEMO_LOGIN_ENABLED` | Set to `true` on the backend to allow the judge demo sign-in. Off by default. |
+| `NEXT_PUBLIC_DEMO_LOGIN` | Set to `true` on the frontend to show the judge demo button |
+| `BACKEND_URL` | Frontend only. The backend that the `/api` rewrite forwards to. |
+| `FREE_DEMO_PASSWORD` | Password for the shared free-demo account. A random value is used if unset. |
+| `TELEGRAM_ENABLED`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` | Optional Telegram integration |
+| `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY`, `OPENROUTER_API_KEY` | AI provider settings. The free tier does not use them. |
+| `STORAGE_BACKEND`, `LOCAL_STORAGE_ROOT` | Where resume files are stored |
+| `BILLING_ENABLED` | Keep `false` for the free deployment |
+| `LOG_LEVEL`, `LOG_JSON` | Logging |
+
+Never commit `.env` or any file that contains real secrets.
+
+---
+
+## Tests
+
+```bash
+pytest tests/ -q
+```
+
+Lint and type checks:
+
+```bash
+flake8 src/ --max-line-length=88
+cd frontend && npm run lint && npm run typecheck
+```
+
+The last full run was on Windows and gave 1376 passed, 13 failed, and 2 skipped. All 13 failures are SQLite file-lock errors during temp-directory cleanup. The deployed paths are covered by the Linux CI workflow.
+
+---
+
+## Deployment
+
+- **Backend:** when CI passes on `main`, `deploy-backend.yml` updates the code on the VPS, rebuilds the `web` and `scheduler` containers, and waits for `/health` to respond. If the check fails, it rolls back to the previous commit.
+- **Frontend:** deployed to Vercel from the repository with `vercel --prod`. Production variables live in the Vercel project.
+- **Nightly:** `nightly.yml` runs the full test suite every day.
+
+To deploy the backend by hand, run `docker compose -f docker-compose.yml -f docker-compose.pipra.yml up -d --build web scheduler` on the server.
+
+---
+
+## Security notes
+
+- The judge demo account has a random, unused password. It can only be entered through the demo sign-in path, and only while `DEMO_LOGIN_ENABLED=true`.
+- Passwords are hashed. Access tokens expire, and refresh tokens rotate on every use.
+- The free-demo password is read from `FREE_DEMO_PASSWORD`.
+- A shared demo password appeared in earlier commits of this repository. If any deployment still uses it, rotate it.
+
+If you find a security issue, report it privately through a GitHub security advisory rather than a public issue.
+
+---
+
+## Documentation
+
+- [Project verification report](docs/PROJECT_VERIFICATION_REPORT.md): what was checked on the live app.
+- [Architecture](docs/ARCHITECTURE.md) and [user flow](docs/USER_FLOW.md).
+
+---
 
 ## License
 
-MIT License
+MIT. See [LICENSE](LICENSE).
