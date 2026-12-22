@@ -2,7 +2,7 @@ from pathlib import Path
 from typing import Dict, Optional
 
 
-def _candidate_signature(session=None, candidate_profile=None):
+def _candidate_signature(user_id: int, session=None, candidate_profile=None):
     """Resolve candidate contact header/footer from CandidateProfile.
 
     Prefers explicit candidate_profile, then DB lookup via EvidenceStore,
@@ -26,7 +26,7 @@ def _candidate_signature(session=None, candidate_profile=None):
             session = _create_session()
             close_after = True
         try:
-            prof = session.query(CandidateProfile).first()
+            prof = session.query(CandidateProfile).filter_by(user_id=user_id).first()
             if prof and getattr(prof, "email", None):
                 location = prof.location or ""
                 phone = prof.phone or ""
@@ -49,7 +49,6 @@ class CoverLetterGenerator:
 
     TEMPLATE = """{name}
 {contact_header}
-github.com/Nobi004  |  linkedin.com/in/nobi004
 
 {position}
 {company}
@@ -68,9 +67,9 @@ Thanks for reading.
 {name}
 {contact_footer}"""
 
-    def generate(self, job: Dict, candidate_profile: Optional[object] = None) -> str:
-        self.OUTPUT_DIR.mkdir(exist_ok=True)
-
+    def generate(
+        self, job: Dict, user_id: int, application_id: int, candidate_profile: Optional[object] = None
+    ) -> str:
         company = job.get("company", "Your Company")
         position = job.get("title", "AI Engineer")
         location = job.get("location", "Remote")
@@ -78,7 +77,7 @@ Thanks for reading.
         hook = self._get_hook(job, position, company)
         body = self._get_body(job)
 
-        name, contact_header, contact_footer = _candidate_signature(candidate_profile=candidate_profile)
+        name, contact_header, contact_footer = _candidate_signature(user_id, candidate_profile=candidate_profile)
 
         cover_letter = self.TEMPLATE.format(
             name=name,
@@ -91,8 +90,9 @@ Thanks for reading.
             body=body,
         )
 
-        company_slug = company.replace(" ", "_").replace("/", "_")
-        filepath = self.OUTPUT_DIR / f"cover_letter_{company_slug}.txt"
+        output_dir = self.OUTPUT_DIR / str(user_id)
+        output_dir.mkdir(parents=True, exist_ok=True)
+        filepath = output_dir / f"{application_id}.txt"
         with open(filepath, "w", encoding="utf-8") as f:
             f.write(cover_letter)
 

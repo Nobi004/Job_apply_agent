@@ -572,10 +572,9 @@ def generate_cover_letter(
             cover_letter_text = engine_instance.generate(job_dict)
 
             # Save to file
-            output_dir = Path(__file__).parent.parent.parent.parent / "data" / "cover_letters"
+            output_dir = Path(__file__).parent.parent.parent.parent / "data" / "cover_letters" / str(user_id)
             output_dir.mkdir(parents=True, exist_ok=True)
-            company_slug = (job.company_name or "unknown").replace(" ", "_").replace("/", "_")
-            filepath = output_dir / f"cover_letter_{company_slug}.txt"
+            filepath = output_dir / f"{app_id}.txt"
             with open(filepath, "w", encoding="utf-8") as f:
                 f.write(cover_letter_text)
 
@@ -583,7 +582,7 @@ def generate_cover_letter(
             from ...apply.cover_letter import CoverLetterGenerator
 
             generator = CoverLetterGenerator()
-            filepath = generator.generate(job_dict)  # type: ignore[assignment]
+            filepath = generator.generate(job_dict, user_id=user_id, application_id=app_id)  # type: ignore[assignment]
 
         if filepath and os.path.exists(str(filepath)):
             app.cover_letter_path = str(filepath)  # type: ignore[assignment]
