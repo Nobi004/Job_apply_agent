@@ -14,7 +14,6 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from ..ai.features.ats_scanner import ATSScanner
-from ..apply.resume_generator import ResumeGenerator
 from ..models.application import ApplicationStatus
 from ..models.candidate import CandidateProfile
 from ..models.integration_command_log import IntegrationCommandLog
@@ -240,6 +239,13 @@ def svc_generate_resume(db: Session, *, user_id: int, application_id: int, resum
         "url": job.url or "",
     }
 
+    from ..config import get_settings
+
+    if not get_settings().legacy_resume_generator_enabled:
+        raise IntegrationServiceError("CV builder is being rebuilt", status_code=503)
+
+    from ..apply.resume_generator import ResumeGenerator
+
     generator = ResumeGenerator()
     result = generator.generate(job_dict)
 
@@ -282,6 +288,8 @@ def svc_generate_cover_letter(
         "description": job.description or "",
         "url": job.url or "",
     }
+
+    from ..apply.resume_generator import ResumeGenerator
 
     generator = ResumeGenerator()
     result = generator.generate(job_dict)

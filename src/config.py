@@ -95,6 +95,9 @@ class Settings(BaseSettings):
     # Billing / payments (free-mode kill switch — reversible, no deletions)
     billing_enabled: bool = Field(False, alias="BILLING_ENABLED")
 
+    # Single-user Node CV generator; off until the CV builder is rebuilt (C6)
+    legacy_resume_generator_enabled: bool = Field(False, alias="LEGACY_RESUME_GENERATOR_ENABLED")
+
     model_config = {"env_file": ".env", "extra": "ignore", "populate_by_name": True}
 
     @field_validator("jwt_secret_key")

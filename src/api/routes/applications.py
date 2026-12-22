@@ -427,8 +427,12 @@ def generate_resume(
     import uuid as _uuid
 
     from ...admin.pauses import PauseActive, require_unpaused_strict
+    from ...config import get_settings
     from ...entitlements import guard, settle_failure, settle_success
     from ...models.resume import Resume
+
+    if not get_settings().legacy_resume_generator_enabled:
+        raise HTTPException(status_code=503, detail="CV builder is being rebuilt")
 
     try:
         require_unpaused_strict(repo.session, "generation")

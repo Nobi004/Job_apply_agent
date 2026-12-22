@@ -16,6 +16,7 @@ from fastapi.testclient import TestClient
 from src.api.deps import get_current_candidate_id, get_current_user, get_current_user_id, get_db
 from src.api.main import app
 from src.auth import create_access_token, hash_password
+from src.config import get_settings
 from src.db import create_session, get_engine
 from src.models.application import Application, ApplicationStatus
 from src.models.base import Base
@@ -168,7 +169,8 @@ class TestResumeGeneration:
 
         with patch("src.apply.resume_generator.ResumeGenerator") as MockRG:
             MockRG.return_value = mock_generator
-            with patch("os.path.exists", return_value=True):
+            enabled = patch.object(get_settings(), "legacy_resume_generator_enabled", True)
+            with enabled, patch("os.path.exists", return_value=True):
                 r = client.post(
                     f"/applications/{app_id}/generate-resume",
                     headers=_auth(token),
