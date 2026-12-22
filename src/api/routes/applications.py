@@ -204,6 +204,20 @@ def get_documents(
     return [DocumentResponse.model_validate(d.__dict__) for d in docs]
 
 
+def _is_own_document_path(file_path: str, user_id: int) -> bool:
+    """True for the user's own R2 key, or a file in their folder under data/."""
+    from ...config import get_data_dir
+    from ...storage.base import validate_key
+
+    try:
+        if file_path.startswith("users/"):
+            return validate_key(file_path).startswith(f"users/{user_id}/")
+        parts = Path(file_path).resolve().relative_to(get_data_dir().resolve()).parts
+    except (OSError, ValueError):
+        return False
+    return len(parts) > 2 and parts[0] in ("cover_letters", "resumes", "users") and parts[1] == str(user_id)
+
+
 @router.post("/{app_id}/documents", response_model=DocumentResponse, status_code=201)
 def add_document(
     app_id: int,
@@ -218,6 +232,8 @@ def add_document(
     app = repo.get_by_id(app_id, user_id=user_id)
     if not app:
         raise HTTPException(status_code=404, detail="Application not found")
+    if not _is_own_document_path(file_path, user_id):
+        raise HTTPException(status_code=400, detail="Invalid document path")
     doc = repo.add_document(app_id, doc_type, file_path, quality_score, truth_level)
     repo.session.commit()
     return DocumentResponse.model_validate(doc.__dict__)

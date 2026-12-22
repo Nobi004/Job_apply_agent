@@ -281,13 +281,13 @@ class TestApplicationDocuments:
         app_id = r.json()["id"]
 
         r = client.post(
-            f"/applications/{app_id}/documents?doc_type=resume&file_path=/data/test.pdf&quality_score=85&truth_level=GENERATED",
+            f"/applications/{app_id}/documents?doc_type=resume&file_path=users/{user_id}/test.pdf&quality_score=85&truth_level=GENERATED",
             headers=_auth(token),
         )
         assert r.status_code == 201
         data = r.json()
         assert data["doc_type"] == "resume"
-        assert data["file_path"] == "/data/test.pdf"
+        assert data["file_path"] == f"users/{user_id}/test.pdf"
 
     def test_list_documents(self):
         client, token, user_id, job_id = _setup()
@@ -300,11 +300,11 @@ class TestApplicationDocuments:
         app_id = r.json()["id"]
 
         client.post(
-            f"/applications/{app_id}/documents?doc_type=resume&file_path=/data/r.pdf",
+            f"/applications/{app_id}/documents?doc_type=resume&file_path=users/{user_id}/r.pdf",
             headers=_auth(token),
         )
         client.post(
-            f"/applications/{app_id}/documents?doc_type=cover_letter&file_path=/data/cl.txt",
+            f"/applications/{app_id}/documents?doc_type=cover_letter&file_path=users/{user_id}/cl.txt",
             headers=_auth(token),
         )
 
