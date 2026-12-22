@@ -1,5 +1,6 @@
 """Telegram bot for controlling the job search agent."""
 
+import hashlib
 import logging
 from datetime import datetime, timezone
 from typing import Optional
@@ -23,6 +24,7 @@ from .config import load_config
 from .db import create_session, init_models
 from .matching.deduplicator import deduplicate, filter_applied
 from .matching.scorer import JobScorer
+from .models.telegram_link_code import TelegramLinkCode
 from .models.user_telegram import UserTelegramConfig
 from .networking.crm import NetworkingCRM
 from .networking.followup import FollowUpEngine
@@ -72,22 +74,35 @@ class JobSearchBot:
     async def start_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Handle /start command.
 
-        Supports deep link: /start user_{user_id} for Telegram connection.
+        Supports deep link: /start link_{code} for Telegram connection.
         """
         args = context.args if context.args else []
 
         if args and args[0].startswith("user_"):
+            await update.message.reply_text("This link is outdated, create a new one in CareerOS")
+        elif args and args[0].startswith("link_"):
             # Deep link connection flow
-            try:
-                user_id = int(args[0].replace("user_", ""))
-            except ValueError:
-                await update.message.reply_text("❌ Invalid connection link. Please try again from the web dashboard.")
-                return
-
+            code_hash = hashlib.sha256(args[0].removeprefix("link_").encode()).hexdigest()
             chat_id = str(update.effective_chat.id)
             init_models()
             session = create_session()
+            user_id = None
             try:
+                now = datetime.now(timezone.utc).replace(tzinfo=None)
+                link = session.query(TelegramLinkCode).filter_by(code_hash=code_hash).first()
+                # Conditional update, so two concurrent /start calls cannot both use the code.
+                claimed = link and session.query(TelegramLinkCode).filter(
+                    TelegramLinkCode.id == link.id,
+                    TelegramLinkCode.used_at.is_(None),
+                    TelegramLinkCode.expires_at > now,
+                ).update({"used_at": now}, synchronize_session=False)
+                if not claimed:
+                    await update.message.reply_text(
+                        "❌ Invalid connection link. Please try again from the web dashboard."
+                    )
+                    return
+                user_id = link.user_id
+
                 config = session.query(UserTelegramConfig).filter_by(user_id=user_id).first()
 
                 if not config:
@@ -108,7 +123,7 @@ class JobSearchBot:
                 await alerter.send_connection_confirmation(chat_id, user_name)
 
             except Exception as e:
-                logger.error("Failed to connect Telegram for user %d: %s", user_id, e)
+                logger.error("Failed to connect Telegram for user %s: %s", user_id, e)
                 await update.message.reply_text("❌ Connection failed. Please try again or contact support.")
             finally:
                 session.close()
