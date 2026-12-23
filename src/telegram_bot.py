@@ -407,6 +407,12 @@ class JobSearchBot:
 
     async def resume_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Handle /resume <id> command - generate resume."""
+        from .config import get_settings
+
+        if not get_settings().legacy_resume_generator_enabled:
+            await update.message.reply_text("CV builder is being rebuilt. Use the cover letter from /apply for now.")
+            return
+
         if not context.args:
             await update.message.reply_text("Usage: /resume <job_id>\n\nUse /jobs to see job IDs.")
             return
