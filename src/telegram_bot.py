@@ -314,29 +314,35 @@ class JobSearchBot:
         init_models()
         session = create_session()
         try:
+            link = (
+                session.query(UserTelegramConfig)
+                .filter_by(chat_id=str(update.effective_chat.id), connected=True)
+                .order_by(UserTelegramConfig.connected_at.desc())
+                .first()
+            )
+            user_id = link.user_id if link else None
             job_repo = JobRepository(session)
             job_model = job_repo.get_by_id(int(job_id) if job_id.isdigit() else job_id)
             job = job_repo.to_dict(job_model) if job_model else None
         finally:
             session.close()
 
+        if user_id is None:
+            await update.message.reply_text(
+                "❌ This chat is not linked to an account. Link it from the web dashboard first."
+            )
+            return
+
         if not job:
             await update.message.reply_text(f"❌ Job with ID {job_id} not found.")
             return
 
-        # Generate resume for this job
-        resume_gen = ResumeGenerator()
-        try:
-            resume_paths = resume_gen.generate(job)
-            pdf_path = resume_paths.get("pdf", "")
-        except Exception as e:
-            logger.error(f"Resume generation error: {e}")
-            pdf_path = ""
-
-        # Generate cover letter
+        # Generate cover letter from the linked user's own profile
+        job["company"] = job.get("company_name") or "Unknown"
+        job["location"] = job.get("location") or ""
         cover_gen = CoverLetterGenerator()
         try:
-            cover_path = cover_gen.generate(job)
+            cover_path = cover_gen.generate(job, user_id=user_id)
         except Exception as e:
             logger.error(f"Cover letter error: {e}")
             cover_path = ""
@@ -348,15 +354,8 @@ class JobSearchBot:
             f"📍 {job.get('location', 'N/A')}\n"
             f"🎯 Score: {job.get('match_score', 0)}%\n\n"
             f"🔗 [View Job]({job.get('url', '')})\n\n"
-            f"📝 *Your Info:*\n"
-            f"Name: {self.config['user']['name']}\n"
-            f"Email: {self.config['user']['email']}\n"
-            f"Phone: {self.config['user']['phone']}\n"
-            f"Location: {self.config['user']['location']}\n\n"
         )
 
-        if pdf_path:
-            apply_text += f"📄 Resume: {pdf_path}\n"
         if cover_path:
             apply_text += f"✉️ Cover Letter: {cover_path}\n"
 

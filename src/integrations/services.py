@@ -289,28 +289,24 @@ def svc_generate_cover_letter(
         "url": job.url or "",
     }
 
-    from ..apply.resume_generator import ResumeGenerator
+    from ..apply.cover_letter import CoverLetterGenerator
+    from ..models.candidate import CandidateProfile
 
-    generator = ResumeGenerator()
-    result = generator.generate(job_dict)
+    if not db.query(CandidateProfile).filter_by(user_id=user_id).first():
+        raise IntegrationServiceError("Candidate profile not found. Complete your profile first.", status_code=400)
 
-    pdf_path = result.get("pdf", "")
-    if pdf_path:
-        from pathlib import Path
+    path = CoverLetterGenerator().generate(job_dict, user_id=user_id, application_id=application_id)
 
-        if Path(pdf_path).exists():
-            app.cover_letter_path = pdf_path
-            db.add_document(
-                application_id,
-                doc_type="cover_letter",
-                file_path=pdf_path,
-                quality_score=0,
-                truth_level="GENERATED",
-            )
-            db.commit()
-            return {"application_id": application_id, "cover_letter_path": pdf_path, "generated": True}
-
-    raise IntegrationServiceError("Cover letter generation failed", status_code=500)
+    app.cover_letter_path = path
+    repo.add_document(
+        application_id,
+        doc_type="cover_letter",
+        file_path=path,
+        quality_score=0,
+        truth_level="GENERATED",
+    )
+    db.commit()
+    return {"application_id": application_id, "cover_letter_path": path, "generated": True}
 
 
 # ── Digest ──────────────────────────────────────────────────────────────

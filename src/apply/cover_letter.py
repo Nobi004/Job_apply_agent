@@ -2,45 +2,34 @@ from pathlib import Path
 from typing import Dict, Optional
 
 
-def _candidate_signature(user_id: int, session=None, candidate_profile=None):
+def _load_profile(user_id: int):
+    """Return the requesting user's CandidateProfile, or None."""
+    from src.db import create_session
+    from src.models.candidate import CandidateProfile
+
+    session = create_session()
+    try:
+        return session.query(CandidateProfile).filter_by(user_id=user_id).first()
+    except Exception:
+        return None
+    finally:
+        session.close()
+
+
+def _candidate_signature(user_id: int, candidate_profile=None):
     """Resolve candidate contact header/footer from CandidateProfile.
 
-    Prefers explicit candidate_profile, then DB lookup via EvidenceStore,
-    falls back to template placeholders without hardcoded PII.
+    Falls back to template placeholders without hardcoded PII.
     """
-    try:
-        if candidate_profile is not None:
-            name = getattr(candidate_profile, "name", None) or "{{name}}"
-            email = getattr(candidate_profile, "email", None) or "{{email}}"
-            phone = getattr(candidate_profile, "phone", None) or "{{phone}}"
-            location = getattr(candidate_profile, "location", None) or ""
-            header = "  |  ".join(p for p in [location, phone, email] if p)
-            footer = "  |  ".join(p for p in [email, phone] if p)
-            return name, header or "{{location}}  |  {{phone}}  |  {{email}}", footer or "{{email}}  |  {{phone}}"
-        # DB-backed lookup via EvidenceStore
-        from src.db import create_session as _create_session
-        from src.models.candidate import CandidateProfile
-
-        close_after = False
-        if session is None:
-            session = _create_session()
-            close_after = True
-        try:
-            prof = session.query(CandidateProfile).filter_by(user_id=user_id).first()
-            if prof and getattr(prof, "email", None):
-                location = prof.location or ""
-                phone = prof.phone or ""
-                email = prof.email or ""
-                name = prof.name or "{{name}}"
-                header = "  |  ".join(p for p in [location, phone, email] if p)
-                footer = "  |  ".join(p for p in [email, phone] if p)
-                return name, header or "{{location}}  |  {{phone}}  |  {{email}}", footer or "{{email}}  |  {{phone}}"
-        finally:
-            if close_after:
-                session.close()
-    except Exception:
-        pass
-    return "{{name}}", "{{location}}  |  {{phone}}  |  {{email}}", "{{email}}  |  {{phone}}"
+    if candidate_profile is None:
+        return "{{name}}", "{{location}}  |  {{phone}}  |  {{email}}", "{{email}}  |  {{phone}}"
+    name = getattr(candidate_profile, "name", None) or "{{name}}"
+    email = getattr(candidate_profile, "email", None) or "{{email}}"
+    phone = getattr(candidate_profile, "phone", None) or ""
+    location = getattr(candidate_profile, "location", None) or ""
+    header = "  |  ".join(p for p in [location, phone, email] if p)
+    footer = "  |  ".join(p for p in [email, phone] if p)
+    return name, header, footer
 
 
 class CoverLetterGenerator:
@@ -56,11 +45,7 @@ class CoverLetterGenerator:
 
 Hi,
 
-{hook}
-
 {body}
-
-I'm based in Bangladesh and fully available for remote work across time zones. Happy to walk through any of the systems I've built or jump on a short call if useful.
 
 Thanks for reading.
 
@@ -68,14 +53,18 @@ Thanks for reading.
 {contact_footer}"""
 
     def generate(
-        self, job: Dict, user_id: int, application_id: int, candidate_profile: Optional[object] = None
+        self,
+        job: Dict,
+        user_id: int,
+        application_id: Optional[int] = None,
+        candidate_profile: Optional[object] = None,
     ) -> str:
         company = job.get("company", "Your Company")
         position = job.get("title", "AI Engineer")
         location = job.get("location", "Remote")
 
-        hook = self._get_hook(job, position, company)
-        body = self._get_body(job)
+        if candidate_profile is None:
+            candidate_profile = _load_profile(user_id)
 
         name, contact_header, contact_footer = _candidate_signature(user_id, candidate_profile=candidate_profile)
 
@@ -86,78 +75,29 @@ Thanks for reading.
             position=position,
             company=company,
             location=location,
-            hook=hook,
-            body=body,
+            body=self._get_body(position, company, candidate_profile),
         )
 
         output_dir = self.OUTPUT_DIR / str(user_id)
         output_dir.mkdir(parents=True, exist_ok=True)
-        filepath = output_dir / f"{application_id}.txt"
+        filename = application_id if application_id is not None else f"job-{int(job.get('id') or 0)}"
+        filepath = output_dir / f"{filename}.txt"
         with open(filepath, "w", encoding="utf-8") as f:
             f.write(cover_letter)
 
         return str(filepath)
 
-    def _get_hook(self, job: Dict, position: str, company: str) -> str:
-        description = job.get("description", "").lower()
+    def _get_body(self, position: str, company: str, profile: Optional[object]) -> str:
+        """Body built only from the job and this user's own profile; missing fields are omitted."""
+        paragraphs = [f"I'm applying for the {position} role at {company}."]
 
-        if "agentic" in description or "agent" in description:
-            return (
-                f"I've been building production agentic systems for the past year, "
-                f"and the {position} role at {company} looks like the exact problem "
-                f"space I want to go deeper on."
-            )
-        elif "rag" in description or "retrieval" in description:
-            return (
-                f"My recent work has been heavily focused on RAG pipelines and "
-                f"vector retrieval systems. The {position} role at {company} "
-                f"aligns well with what I've been building in production."
-            )
-        elif "llm" in description or "language model" in description:
-            return (
-                f"I've spent the past year shipping production LLM applications "
-                f"- from multi-agent orchestration to evaluation tooling. The "
-                f"{position} role at {company} is exactly the kind of work I want "
-                f"to do more of."
-            )
-        else:
-            return (
-                f"I'm applying for the {position} role at {company} because I've "
-                f"spent the past year building production AI systems, and this "
-                f"feels like the exact problem space I want to go deeper on."
-            )
+        title = (getattr(profile, "title", None) or "").strip()
+        if title:
+            paragraphs.append(f"My professional title: {title}.")
 
-    def _get_body(self, job: Dict) -> str:
-        description = job.get("description", "").lower()
+        summary = (getattr(profile, "summary", None) or "").strip()
+        if summary:
+            paragraphs.append(summary)
 
-        highlights = [
-            "I designed and shipped a LangGraph multi-agent system that turns "
-            "natural language into validated SQL, with tool use and multi-step reasoning.",
-            "I built Driftgate, a lightweight Go CLI for LLM regression testing, "
-            "because I got tired of agents quietly breaking after prompt or model changes.",
-            "On the product side, I launched Voice Mind, a RAG voice assistant that "
-            "hit 1,000+ installs in its first week, and an open-source event-driven "
-            "agent runtime (AURA) with proper governance and capability controls.",
-        ]
-
-        if "typescript" in description or "ts" in description:
-            highlights.append(
-                "I know the role leans on TypeScript and coding agents; my strongest "
-                "production work so far is in Python, but I'm a fast learner and "
-                "already spend a lot of time reading agent research and iterating on "
-                "orchestration patterns."
-            )
-
-        if "evaluation" in description or "eval" in description:
-            highlights.append(
-                "The evaluation and reliability side of the job is something I care "
-                "about deeply - I've built tooling specifically for this."
-            )
-
-        body = "Most of my recent work has been around making AI systems actually reliable. "
-        body += " ".join(highlights[:3])
-
-        if len(highlights) > 3:
-            body += " " + " ".join(highlights[3:])
-
-        return body
+        paragraphs.append("I'd be happy to jump on a short call if useful.")
+        return "\n\n".join(paragraphs)
