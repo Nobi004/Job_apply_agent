@@ -204,6 +204,20 @@ def get_documents(
     return [DocumentResponse.model_validate(d.__dict__) for d in docs]
 
 
+def _is_own_document_path(file_path: str, user_id: int) -> bool:
+    """True for the user's own R2 key, or a file in their folder under data/."""
+    from ...config import get_data_dir
+    from ...storage.base import validate_key
+
+    try:
+        if file_path.startswith("users/"):
+            return validate_key(file_path).startswith(f"users/{user_id}/")
+        parts = Path(file_path).resolve().relative_to(get_data_dir().resolve()).parts
+    except (OSError, ValueError):
+        return False
+    return len(parts) > 2 and parts[0] in ("cover_letters", "resumes", "users") and parts[1] == str(user_id)
+
+
 @router.post("/{app_id}/documents", response_model=DocumentResponse, status_code=201)
 def add_document(
     app_id: int,
@@ -218,6 +232,8 @@ def add_document(
     app = repo.get_by_id(app_id, user_id=user_id)
     if not app:
         raise HTTPException(status_code=404, detail="Application not found")
+    if not _is_own_document_path(file_path, user_id):
+        raise HTTPException(status_code=400, detail="Invalid document path")
     doc = repo.add_document(app_id, doc_type, file_path, quality_score, truth_level)
     repo.session.commit()
     return DocumentResponse.model_validate(doc.__dict__)
@@ -427,8 +443,12 @@ def generate_resume(
     import uuid as _uuid
 
     from ...admin.pauses import PauseActive, require_unpaused_strict
+    from ...config import get_settings
     from ...entitlements import guard, settle_failure, settle_success
     from ...models.resume import Resume
+
+    if not get_settings().legacy_resume_generator_enabled:
+        raise HTTPException(status_code=503, detail="CV builder is being rebuilt")
 
     try:
         require_unpaused_strict(repo.session, "generation")
@@ -572,10 +592,9 @@ def generate_cover_letter(
             cover_letter_text = engine_instance.generate(job_dict)
 
             # Save to file
-            output_dir = Path(__file__).parent.parent.parent.parent / "data" / "cover_letters"
+            output_dir = Path(__file__).parent.parent.parent.parent / "data" / "cover_letters" / str(user_id)
             output_dir.mkdir(parents=True, exist_ok=True)
-            company_slug = (job.company_name or "unknown").replace(" ", "_").replace("/", "_")
-            filepath = output_dir / f"cover_letter_{company_slug}.txt"
+            filepath = output_dir / f"{app_id}.txt"
             with open(filepath, "w", encoding="utf-8") as f:
                 f.write(cover_letter_text)
 
@@ -583,7 +602,7 @@ def generate_cover_letter(
             from ...apply.cover_letter import CoverLetterGenerator
 
             generator = CoverLetterGenerator()
-            filepath = generator.generate(job_dict)  # type: ignore[assignment]
+            filepath = generator.generate(job_dict, user_id=user_id, application_id=app_id)  # type: ignore[assignment]
 
         if filepath and os.path.exists(str(filepath)):
             app.cover_letter_path = str(filepath)  # type: ignore[assignment]

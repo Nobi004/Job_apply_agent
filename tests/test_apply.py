@@ -58,5 +58,5 @@ class TestCoverLetterGenerator:
         gen = CoverLetterGenerator()
         with patch("pathlib.Path.mkdir"):
             with patch("builtins.open", MagicMock()):
-                result = gen.generate(sample_job)
+                result = gen.generate(sample_job, user_id=1, application_id=1)
                 assert result.endswith(".txt")

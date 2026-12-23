@@ -16,6 +16,7 @@ from fastapi.testclient import TestClient
 from src.api.deps import get_current_candidate_id, get_current_user, get_current_user_id, get_db
 from src.api.main import app
 from src.auth import create_access_token, hash_password
+from src.config import get_settings
 from src.db import create_session, get_engine
 from src.models.application import Application, ApplicationStatus
 from src.models.base import Base
@@ -168,7 +169,8 @@ class TestResumeGeneration:
 
         with patch("src.apply.resume_generator.ResumeGenerator") as MockRG:
             MockRG.return_value = mock_generator
-            with patch("os.path.exists", return_value=True):
+            enabled = patch.object(get_settings(), "legacy_resume_generator_enabled", True)
+            with enabled, patch("os.path.exists", return_value=True):
                 r = client.post(
                     f"/applications/{app_id}/generate-resume",
                     headers=_auth(token),
@@ -279,13 +281,13 @@ class TestApplicationDocuments:
         app_id = r.json()["id"]
 
         r = client.post(
-            f"/applications/{app_id}/documents?doc_type=resume&file_path=/data/test.pdf&quality_score=85&truth_level=GENERATED",
+            f"/applications/{app_id}/documents?doc_type=resume&file_path=users/{user_id}/test.pdf&quality_score=85&truth_level=GENERATED",
             headers=_auth(token),
         )
         assert r.status_code == 201
         data = r.json()
         assert data["doc_type"] == "resume"
-        assert data["file_path"] == "/data/test.pdf"
+        assert data["file_path"] == f"users/{user_id}/test.pdf"
 
     def test_list_documents(self):
         client, token, user_id, job_id = _setup()
@@ -298,11 +300,11 @@ class TestApplicationDocuments:
         app_id = r.json()["id"]
 
         client.post(
-            f"/applications/{app_id}/documents?doc_type=resume&file_path=/data/r.pdf",
+            f"/applications/{app_id}/documents?doc_type=resume&file_path=users/{user_id}/r.pdf",
             headers=_auth(token),
         )
         client.post(
-            f"/applications/{app_id}/documents?doc_type=cover_letter&file_path=/data/cl.txt",
+            f"/applications/{app_id}/documents?doc_type=cover_letter&file_path=users/{user_id}/cl.txt",
             headers=_auth(token),
         )
 

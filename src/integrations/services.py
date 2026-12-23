@@ -14,7 +14,6 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from ..ai.features.ats_scanner import ATSScanner
-from ..apply.resume_generator import ResumeGenerator
 from ..models.application import ApplicationStatus
 from ..models.candidate import CandidateProfile
 from ..models.integration_command_log import IntegrationCommandLog
@@ -240,6 +239,13 @@ def svc_generate_resume(db: Session, *, user_id: int, application_id: int, resum
         "url": job.url or "",
     }
 
+    from ..config import get_settings
+
+    if not get_settings().legacy_resume_generator_enabled:
+        raise IntegrationServiceError("CV builder is being rebuilt", status_code=503)
+
+    from ..apply.resume_generator import ResumeGenerator
+
     generator = ResumeGenerator()
     result = generator.generate(job_dict)
 
@@ -283,26 +289,24 @@ def svc_generate_cover_letter(
         "url": job.url or "",
     }
 
-    generator = ResumeGenerator()
-    result = generator.generate(job_dict)
+    from ..apply.cover_letter import CoverLetterGenerator
+    from ..models.candidate import CandidateProfile
 
-    pdf_path = result.get("pdf", "")
-    if pdf_path:
-        from pathlib import Path
+    if not db.query(CandidateProfile).filter_by(user_id=user_id).first():
+        raise IntegrationServiceError("Candidate profile not found. Complete your profile first.", status_code=400)
 
-        if Path(pdf_path).exists():
-            app.cover_letter_path = pdf_path
-            db.add_document(
-                application_id,
-                doc_type="cover_letter",
-                file_path=pdf_path,
-                quality_score=0,
-                truth_level="GENERATED",
-            )
-            db.commit()
-            return {"application_id": application_id, "cover_letter_path": pdf_path, "generated": True}
+    path = CoverLetterGenerator().generate(job_dict, user_id=user_id, application_id=application_id)
 
-    raise IntegrationServiceError("Cover letter generation failed", status_code=500)
+    app.cover_letter_path = path
+    repo.add_document(
+        application_id,
+        doc_type="cover_letter",
+        file_path=path,
+        quality_score=0,
+        truth_level="GENERATED",
+    )
+    db.commit()
+    return {"application_id": application_id, "cover_letter_path": path, "generated": True}
 
 
 # ── Digest ──────────────────────────────────────────────────────────────
