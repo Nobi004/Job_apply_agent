@@ -48,6 +48,7 @@ from src.models.search_preferences import SearchPreferences
 from src.models.search_run import SearchRun
 from src.models.user_job_state import UserJobState
 from src.models.user_telegram import UserTelegramConfig
+from src.models.telegram_link_code import TelegramLinkCode
 
 config = context.config
 

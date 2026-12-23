@@ -38,6 +38,7 @@ from .policy import AgentPolicy
 from .resume import Resume
 from .search_preferences import SearchPreferences
 from .search_run import SearchRun
+from .telegram_link_code import TelegramLinkCode
 from .usage import MarketSnapshot, OutreachTemplate, SavedSearch, UserUsage
 from .user import AuditLog, Subscription, User
 from .user_job_state import UserJobState
@@ -118,6 +119,7 @@ __all__ = [
     "SearchRun",
     "UserJobState",
     "UserTelegramConfig",
+    "TelegramLinkCode",
     # Usage
     "UserUsage",
     "OutreachTemplate",

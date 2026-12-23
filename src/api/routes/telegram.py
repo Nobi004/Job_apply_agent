@@ -1,6 +1,8 @@
 """Telegram routes — connection management and settings."""
 
-from datetime import datetime, timezone
+import hashlib
+import secrets
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
@@ -8,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from ...alerts.telegram import TelegramAlerter
 from ...config import load_config
+from ...models.telegram_link_code import TelegramLinkCode
 from ...models.user_telegram import UserTelegramConfig
 from ..deps import get_current_user_id, get_db
 
@@ -53,14 +56,8 @@ def get_telegram_status(
     config = db.query(UserTelegramConfig).filter_by(user_id=user_id).first()
 
     if not config or not config.connected:
-        # Build deep link even if not connected
-        app_config = load_config()
-        bot_username = app_config.get("alerts", {}).get("telegram", {}).get("bot_username", "")
-        deep_link = f"https://t.me/{bot_username}?start=user_{user_id}" if bot_username else None
-        return TelegramStatusResponse(
-            connected=False,
-            deep_link=deep_link,
-        )
+        # Links carry a one-time code, so only /deep-link creates them.
+        return TelegramStatusResponse(connected=False)
 
     return TelegramStatusResponse(
         connected=True,
@@ -74,10 +71,12 @@ def get_telegram_status(
 @router.get("/deep-link", response_model=TelegramDeepLinkResponse)
 def get_deep_link(
     user_id: int = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
 ):
     """Generate a Telegram deep link for connecting the bot.
 
-    The link opens Telegram and sends /start user_{user_id} to the bot.
+    The link opens Telegram and sends /start link_{code} to the bot. The code
+    works once, for 10 minutes; only its SHA-256 hash is stored.
     """
     app_config = load_config()
     bot_username = app_config.get("alerts", {}).get("telegram", {}).get("bot_username", "")
@@ -88,7 +87,16 @@ def get_deep_link(
             detail="Telegram bot username not configured. Set TELEGRAM_BOT_USERNAME in .env",
         )
 
-    deep_link = f"https://t.me/{bot_username}?start=user_{user_id}"
+    code = secrets.token_urlsafe(32)
+    db.add(
+        TelegramLinkCode(
+            user_id=user_id,
+            code_hash=hashlib.sha256(code.encode()).hexdigest(),
+            expires_at=datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(minutes=10),
+        )
+    )
+    db.commit()
+    deep_link = f"https://t.me/{bot_username}?start=link_{code}"
 
     return TelegramDeepLinkResponse(
         deep_link=deep_link,
