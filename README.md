@@ -2,7 +2,7 @@
 
 CareerOS is a career workspace for job seekers. It searches several job sources, scores each listing against your profile, tracks your applications, checks your resume against a role, and keeps your outreach organised. It does not apply to jobs for you.
 
-Built for the **TechArenaX Vibe Coding Challenge, Season 01**, under the Empower People theme (Career & Work Productivity). Team: **Q-Bit Coders (TAX-018)**.
+Built for the **TechArenaX Vibe Coding Challenge, Season 01**, under the Empower People theme (Career & Work Productivity). Designed and built solo by Md. Mahmudun Nobi, entered as **Q-Bit Coders (TAX-018)**.
 
 [![CI](https://github.com/Nobi004/Job_apply_agent/actions/workflows/ci.yml/badge.svg)](https://github.com/Nobi004/Job_apply_agent/actions/workflows/ci.yml)
 [![Python 3.11](https://img.shields.io/badge/python-3.11-blue.svg)](https://www.python.org/downloads/)
